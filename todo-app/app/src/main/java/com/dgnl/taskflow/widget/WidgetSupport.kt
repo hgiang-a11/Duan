@@ -31,7 +31,6 @@ internal object WidgetColors {
     const val TODAY_TEXT = 0xFF2ECC8F.toInt()
     const val SUNDAY = 0xFFFF8E8E.toInt()
     const val DEADLINE_TEXT = 0xFFFF9AA8.toInt()
-    const val CONFLICT = 0xFFF2C94C.toInt()
     const val GRID = 0xFF0C0F15.toInt()
     const val ITEM = 0xFF161B25.toInt()
     const val DAY_HEADER = 0xFF1C56B0.toInt()

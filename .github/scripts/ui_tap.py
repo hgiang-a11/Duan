@@ -46,18 +46,51 @@ def find(root, target, exact_only=False):
     return None
 
 
+# Hop thoai he thong "... isn't responding" (vi du Pixel Launcher bi treo tren may ao cham)
+# che het man hinh va lam moi lan bam deu truot: bam "Wait" de dong no roi lam tiep.
+ANR_MARKERS = ("t responding", "not responding", "không phản hồi")
+WAIT_LABELS = ("Wait", "Chờ", "Đợi")
+
+
+def dismiss_system_dialog(root):
+    """Dong hop thoai "khong phan hoi" neu dang hien. Tra ve True neu da dong."""
+    title = next((t for t in (n.get("text", "") for n in root.iter("node"))
+                  if any(m in t for m in ANR_MARKERS)), None)
+    if title is None:
+        return False
+    for label in WAIT_LABELS:
+        node = find(root, label, exact_only=True)
+        point = center(node) if node is not None else None
+        if point:
+            subprocess.run(["adb", "shell", "input", "tap", str(point[0]), str(point[1])], timeout=30)
+            print(f"dong hop thoai he thong '{title}' (bam '{label}')")
+            break
+    else:
+        subprocess.run(["adb", "shell", "input", "keyevent", "4"], timeout=30)
+        print(f"dong hop thoai he thong '{title}' (phim Back)")
+    time.sleep(2)
+    return True
+
+
 def with_node(target, action, exact_only=False, tries=8):
-    for _ in range(tries):
+    attempt = 0
+    dialogs = 0
+    while attempt < tries:
         try:
             root = dump()
         except Exception:  # man hinh dang chuyen canh, thu lai
+            attempt += 1
             time.sleep(1.5)
+            continue
+        if dialogs < 6 and dismiss_system_dialog(root):
+            dialogs += 1
             continue
         node = find(root, target, exact_only)
         point = center(node) if node is not None else None
         if point:
             action(point)
             return 0
+        attempt += 1
         time.sleep(1.5)
     print(f"khong tim thay '{target}' tren man hinh")
     return 1
@@ -69,7 +102,14 @@ def main():
         print(__doc__)
         return 2
     if args[0] == "--dump":
-        data = dump_raw()
+        for _ in range(6):
+            data = dump_raw()
+            try:
+                if dismiss_system_dialog(ET.fromstring(data.decode("utf-8", "replace"))):
+                    continue
+            except ET.ParseError:
+                pass
+            break
         with open(args[1], "wb") as f:
             f.write(data)
         return 0 if data else 1

@@ -123,7 +123,8 @@ class WidgetModelTest {
             tasks = listOf(
                 Task(title = "Báo cáo", startDate = monday, dueDate = monday + 4),
                 Task(title = "Lớp A", startDate = monday + 1, startMinute = 13 * 60, endMinute = 15 * 60),
-                Task(title = "Lớp B", startDate = monday + 1, startMinute = 13 * 60 + 30, endMinute = 14 * 60)
+                Task(title = "Lớp B", startDate = monday + 1, startMinute = 13 * 60 + 30, endMinute = 14 * 60),
+                Task(title = "Lớp C", startDate = monday + 1, startMinute = 14 * 60 + 15, endMinute = 14 * 60 + 45)
             )
         )
         val grid = buildWeekGrid(listOf(board), monday, today)
@@ -137,7 +138,13 @@ class WidgetModelTest {
         val cell = grid.rows.first { it.hour == 13 }.cells[1]
         assertEquals(CellKind.START, cell.kind)
         assertEquals("Lớp A", cell.text)
-        assertEquals(1, cell.more)
+        assertEquals(1, cell.more) // Lop B cung bat dau trong 13h nen bi an
+
+        // 14h: Lop C bat dau, Lop A van dang dien ra (da hien o hang tren) nen khong tinh "+1".
+        val next = grid.rows.first { it.hour == 14 }.cells[1]
+        assertEquals(CellKind.START, next.kind)
+        assertEquals("Lớp C", next.text)
+        assertEquals(0, next.more)
     }
 
     @Test

@@ -60,6 +60,10 @@ adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
 adb shell input keyevent 82 || true
 adb shell svc power stayon true || true
 adb shell settings put system screen_off_timeout 1800000 || true
+# May ao cham hay lam trinh man hinh chinh (Pixel Launcher) bi treo va hien hop thoai
+# "isn't responding" che het man hinh. Tat hop thoai loi cua he thong; ui_tap.py van tu dong
+# bam "Wait" neu hop thoai van hien.
+adb shell settings put global hide_error_dialogs 1 || true
 note "Android API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), mui gio $(adb shell getprop persist.sys.timezone | tr -d '\r')"
 
 note "Cai ban tu kiem tra"
@@ -124,13 +128,19 @@ case "$widgets" in
     if grep -qiE "Problem loading widget|Can.t load widget|Couldn.t add widget" "$OUT/widgets-ui.xml"; then
       fail "Tien ich bao loi khi hien (Problem/Can't load widget)"
     fi
-    has "Nhắc thử" || fail "Tien ich 2x2 khong hien viec cua hom nay (Nhac thu)"
+    # Tien ich 2x2 cao vua 3 viec dau tien cua hom nay (Day som, Tap the duc, An sang)
+    has "Tập thể dục" || fail "Tien ich 2x2 khong hien viec cua hom nay (Tap the duc)"
     has "7h" || fail "Tien ich 4x2 khong hien luoi gio"
     grep -q 'text="Tuần [0-9]' "$OUT/widgets-ui.xml" || fail "Tien ich 4x2 khong co dong tuan"
     # Luot luoi lich tuan len de xem cac gio sau, luot danh sach 2x2 xuong cac ngay sau
     python3 .github/scripts/ui_tap.py --swipe-up "9h" 260 || fail "Khong luot duoc tien ich 4x2"
-    python3 .github/scripts/ui_tap.py --swipe-up "Nhắc thử" 260 || true
+    python3 .github/scripts/ui_tap.py --swipe-up "Ăn sáng" 300 || fail "Khong luot duoc tien ich 2x2"
     shot 09-widgets-scrolled 2
+    python3 .github/scripts/ui_tap.py --dump "$OUT/widgets-scrolled-ui.xml" >/dev/null || true
+    grep -qE 'text="(1[1-9]|2[0-3])h"' "$OUT/widgets-scrolled-ui.xml" \
+      || fail "Luot tien ich 4x2 nhung khong thay cac gio sau (11h tro di)"
+    grep -qE 'text="(Ngày mai · |T[2-7] [0-9]{2}/|CN [0-9]{2}/)' "$OUT/widgets-scrolled-ui.xml" \
+      || fail "Luot tien ich 2x2 nhung khong thay cac ngay sau"
     # Sang tuan sau: nut "Hôm nay" phai hien ra
     if tap "›"; then
       sleep 3

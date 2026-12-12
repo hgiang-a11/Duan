@@ -237,13 +237,13 @@ private class WeekFactory(
         }
     }
 
-    /** Ten viec, gach ngang neu da xong; them "+1" (mau vang) neu cung o con viec khac. */
+    /** Ten viec, gach ngang neu da xong; them "+1" (mau xanh nhat) neu cung gio con viec khac bat dau. */
     private fun withMore(cell: WeekCell, text: String): CharSequence {
         val body: CharSequence = if (cell.done) struck(text) else text
         if (cell.more <= 0) return body
         val prefix = "+${cell.more} "
         return SpannableStringBuilder(prefix).append(body).apply {
-            setSpan(ForegroundColorSpan(WidgetColors.CONFLICT), 0, prefix.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(WidgetColors.TIME_BLUE), 0, prefix.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(StyleSpan(Typeface.BOLD), 0, prefix.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }

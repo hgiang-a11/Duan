@@ -162,7 +162,7 @@ data class WeekCell(
     val boardId: String? = null,
     val taskId: String? = null,
     val done: Boolean = false,
-    /** So viec khac cung nam trong o nay (hien them "+1"...). */
+    /** So viec khac cung bat dau trong gio nay ma o hep khong hien ten (hien them "+1"...). */
     val more: Int = 0
 )
 
@@ -229,7 +229,9 @@ private fun cellAt(day: Long, items: List<CalendarItem>, from: Int, to: Int, tod
     if (overlapping.isEmpty()) return WeekCell(day, CellKind.EMPTY)
 
     // Uu tien viec bat dau trong gio nay (de khong bi che boi viec dang dien ra tu truoc).
-    val starting = overlapping.firstOrNull { it.start >= from }
+    // "+1" chi dem cac viec cung bat dau trong gio nay: viec dang dien ra tu truoc da hien o hang tren.
+    val startingHere = overlapping.filter { it.start >= from }
+    val starting = startingHere.firstOrNull()
     if (starting != null) {
         return WeekCell(
             day = day,
@@ -239,7 +241,7 @@ private fun cellAt(day: Long, items: List<CalendarItem>, from: Int, to: Int, tod
             boardId = starting.board.id,
             taskId = starting.task.id,
             done = isDoneOn(starting.task, starting.repeating, day, today),
-            more = overlapping.size - 1
+            more = startingHere.size - 1
         )
     }
 
