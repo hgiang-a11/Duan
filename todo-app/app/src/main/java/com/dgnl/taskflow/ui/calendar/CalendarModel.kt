@@ -6,6 +6,7 @@ import com.dgnl.taskflow.data.displayEndMinute
 import com.dgnl.taskflow.data.occursOn
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.WeekFields
 
 /*
  * Phan tinh toan cua man hinh lich (khong dung Compose) de de kiem thu.
@@ -115,4 +116,71 @@ fun monthGrid(anyDayInMonth: Long): List<Long> {
     val first = LocalDate.ofEpochDay(anyDayInMonth).withDayOfMonth(1).toEpochDay()
     val start = weekStartOf(first)
     return (0 until 42).map { start + it }
+}
+
+/** Cac gio hien tren lich: tu [first] gio den [last] gio (khong gom gio [last]). */
+data class HourWindow(val first: Int, val last: Int) {
+    val hours: Int get() = last - first
+    val startMinute: Int get() = first * 60
+    val endMinute: Int get() = last * 60
+}
+
+/**
+ * Khung gio can hien cho mot tuan: mac dinh tu [defaultFirst] gio den [defaultLast] gio,
+ * tu mo rong neu co viec som hon hoac muon hon (de khong viec nao bi khuat).
+ */
+fun visibleHourWindow(
+    itemsByDay: List<List<CalendarItem>>,
+    defaultFirst: Int = 6,
+    defaultLast: Int = 22
+): HourWindow {
+    var first = defaultFirst
+    var last = defaultLast
+    itemsByDay.forEach { items ->
+        items.forEach { item ->
+            first = minOf(first, item.start / 60)
+            last = maxOf(last, (item.end + 59) / 60)
+        }
+    }
+    return HourWindow(first.coerceIn(0, 23), last.coerceIn(first + 1, 24))
+}
+
+private fun two(n: Int): String = if (n < 10) "0$n" else "$n"
+
+/** So thu tu cua tuan trong nam (theo chuan ISO, tuan bat dau tu thu Hai). */
+fun weekNumberOf(weekStart: Long): Int =
+    LocalDate.ofEpochDay(weekStart).get(WeekFields.ISO.weekOfWeekBasedYear())
+
+/** Giong o chon tuan cua thoi khoa bieu: "Tuần 50 [từ ngày 07/12/2026 đến ngày 13/12/2026]". */
+fun weekSelectorLabel(weekStart: Long): String {
+    val a = LocalDate.ofEpochDay(weekStart)
+    val b = LocalDate.ofEpochDay(weekStart + 6)
+    return "Tuần ${weekNumberOf(weekStart)} [từ ngày ${two(a.dayOfMonth)}/${two(a.monthValue)}/${a.year} " +
+        "đến ngày ${two(b.dayOfMonth)}/${two(b.monthValue)}/${b.year}]"
+}
+
+/** Ngan gon cho tien ich: "Tuần 50 · 07/12 – 13/12". */
+fun weekShortLabel(weekStart: Long): String {
+    val a = LocalDate.ofEpochDay(weekStart)
+    val b = LocalDate.ofEpochDay(weekStart + 6)
+    return "Tuần ${weekNumberOf(weekStart)} · ${two(a.dayOfMonth)}/${two(a.monthValue)} – ${two(b.dayOfMonth)}/${two(b.monthValue)}"
+}
+
+/** Gio gon cho o lich hep: "7:00–9:30", hoac "7:00" neu khong co gio ket thuc. */
+fun compactTimeRange(start: Int, end: Int?): String {
+    fun f(m: Int) = "${m / 60}:${two(m % 60)}"
+    return if (end != null && end > start) "${f(start)}–${f(end)}" else f(start)
+}
+
+/** Ten thu: 0 = thu Hai ... 6 = Chu nhat. */
+val VN_WEEKDAYS: List<String> = listOf("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật")
+val VN_WEEKDAYS_SHORT: List<String> = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+
+/** Chi so thu trong tuan cua mot ngay: 0 = thu Hai ... 6 = Chu nhat. */
+fun weekdayIndex(day: Long): Int = LocalDate.ofEpochDay(day).dayOfWeek.value - 1
+
+/** "07/12" */
+fun dayMonthText(day: Long): String {
+    val d = LocalDate.ofEpochDay(day)
+    return "${two(d.dayOfMonth)}/${two(d.monthValue)}"
 }

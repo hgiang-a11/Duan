@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O dau tien cua mot viec trong tien ich lich tuan (mau nhan 5): vach mau o tren + nen nhat. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FF22C1DC" />
+        </shape>
+    </item>
+    <item android:top="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF134451" />
+        </shape>
+    </item>
+</layer-list>

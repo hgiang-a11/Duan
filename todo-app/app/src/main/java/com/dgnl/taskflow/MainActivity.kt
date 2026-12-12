@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
 
     private val app by lazy { application as TaskFlowApp }
 
-    /** Yeu cau mo mot man hinh cu the (vi du bam vao thong bao nhac viec). */
+    /** Yeu cau mo mot man hinh cu the (bam vao thong bao nhac viec, vao tien ich lich...). */
     private val openRequest = MutableStateFlow<OpenRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,7 +33,6 @@ class MainActivity : ComponentActivity() {
                 val request by openRequest.collectAsState()
                 TaskFlowRoot(
                     repository = app.repository,
-                    assistant = { app.assistant },
                     openRequest = request,
                     onOpenRequestHandled = { openRequest.value = null }
                 )
@@ -65,11 +64,19 @@ class MainActivity : ComponentActivity() {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
                 openRequest.value = OpenRequest.Task(intent.getStringExtra(EXTRA_BOARD_ID), taskId)
             }
+
+            // Bam vao tien ich lich tren man hinh chinh.
+            ACTION_OPEN_CALENDAR -> {
+                val day = intent.getLongExtra(EXTRA_DAY, Long.MIN_VALUE)
+                openRequest.value = OpenRequest.Calendar(day.takeIf { it != Long.MIN_VALUE })
+            }
         }
     }
 
     companion object {
         const val ACTION_OPEN_TASK = "com.dgnl.taskflow.action.OPEN_TASK"
+        const val ACTION_OPEN_CALENDAR = "com.dgnl.taskflow.action.OPEN_CALENDAR"
+        const val EXTRA_DAY = "day"
         const val EXTRA_BOARD_ID = "board_id"
         const val EXTRA_TASK_ID = "task_id"
     }

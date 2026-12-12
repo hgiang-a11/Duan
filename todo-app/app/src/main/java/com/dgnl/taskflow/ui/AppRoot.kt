@@ -26,10 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dgnl.taskflow.assistant.AssistantController
 import com.dgnl.taskflow.data.TaskRepository
 import com.dgnl.taskflow.data.TaskStatus
-import com.dgnl.taskflow.ui.assistant.AssistantScreen
 import com.dgnl.taskflow.ui.board.BoardScreen
 import com.dgnl.taskflow.ui.calendar.CalendarScreen
 import com.dgnl.taskflow.ui.calendar.weekStartOf
@@ -54,17 +52,19 @@ sealed interface Screen {
         val presetEnd: Int? = null
     ) : Screen
     data object Calendar : Screen
-    data object Assistant : Screen
 }
 
-/** Yeu cau mo thang mot man hinh tu ben ngoai (vi du bam vao thong bao). */
+/** Yeu cau mo thang mot man hinh tu ben ngoai (bam vao thong bao, vao tien ich...). */
 sealed interface OpenRequest {
     data class Task(val boardId: String?, val taskId: String) : OpenRequest
+
+    /** Mo man hinh lich o tuan chua ngay [day] (null = tuan hien tai). */
+    data class Calendar(val day: Long?) : OpenRequest
 }
 
 private fun depthOf(screen: Screen): Int = when (screen) {
     Screen.Home -> 0
-    is Screen.BoardView, Screen.Calendar, Screen.Assistant -> 1
+    is Screen.BoardView, Screen.Calendar -> 1
     is Screen.Editor -> 2
 }
 
@@ -77,8 +77,6 @@ private fun boardOf(screen: Screen): String? = when (screen) {
 @Composable
 fun TaskFlowRoot(
     repository: TaskRepository,
-    /** Tro ly Claude, chi tao khi mo man hinh tro ly lan dau. */
-    assistant: () -> AssistantController,
     openRequest: OpenRequest? = null,
     onOpenRequestHandled: () -> Unit = {}
 ) {
@@ -117,7 +115,7 @@ fun TaskFlowRoot(
         }
     }
 
-    // Mo thang mot viec (tu thong bao nhac viec).
+    // Mo thang mot viec (tu thong bao nhac viec, tien ich) hoac man hinh lich (tu tien ich).
     LaunchedEffect(openRequest, state.loaded) {
         val request = openRequest ?: return@LaunchedEffect
         if (!state.loaded) return@LaunchedEffect
@@ -133,6 +131,12 @@ fun TaskFlowRoot(
                         Screen.Editor(board.id, task.id, task.status)
                     )
                 }
+            }
+
+            is OpenRequest.Calendar -> {
+                calendarWeek = weekStartOf(request.day ?: LocalDate.now().toEpochDay())
+                stack.filterIsInstance<Screen.Editor>().forEach { stateHolder.removeState(it.toString()) }
+                stack = listOf(Screen.Home, Screen.Calendar)
             }
         }
         onOpenRequestHandled()
@@ -182,8 +186,7 @@ fun TaskFlowRoot(
                             boards = state.boards,
                             repository = repository,
                             onOpenBoard = { boardId -> push(Screen.BoardView(boardId)) },
-                            onOpenCalendar = { push(Screen.Calendar) },
-                            onOpenAssistant = { push(Screen.Assistant) }
+                            onOpenCalendar = { push(Screen.Calendar) }
                         )
 
                         is Screen.BoardView -> {
@@ -209,7 +212,7 @@ fun TaskFlowRoot(
 
                         Screen.Calendar -> CalendarScreen(
                             boards = state.boards,
-                            repository = repository,
+                            onCreateBoard = { name, accent -> repository.createBoard(name, accent) },
                             weekStart = calendarWeek,
                             onWeekChange = { calendarWeek = it },
                             onBack = { pop() },
@@ -227,18 +230,6 @@ fun TaskFlowRoot(
                                         presetEnd = (minute + 60).coerceAtMost(23 * 60 + 59)
                                     )
                                 )
-                            }
-                        )
-
-                        Screen.Assistant -> AssistantScreen(
-                            controller = remember { assistant() },
-                            onBack = { pop() },
-                            onOpenTask = { boardId, taskId ->
-                                val board = state.boards.firstOrNull { it.id == boardId }
-                                val task = board?.tasks?.firstOrNull { it.id == taskId }
-                                if (board != null && task != null) {
-                                    push(Screen.Editor(board.id, task.id, task.status))
-                                }
                             }
                         )
 

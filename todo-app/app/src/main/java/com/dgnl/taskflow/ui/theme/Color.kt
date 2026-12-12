@@ -1,6 +1,7 @@
 package com.dgnl.taskflow.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.dgnl.taskflow.data.ACCENT_ARGB
 
 // Nen den chuyen nghiep
 val Ink = Color(0xFF07080B)          // nen chinh
@@ -24,15 +25,7 @@ val StatusDoingColor = Color(0xFFF5A524)
 val StatusDoneColor = Color(0xFF2ECC8F)
 
 // Mau nhan cho tung danh sach
-val AccentColors = listOf(
-    Color(0xFF4C8DFF), // xanh duong
-    Color(0xFF8B5CF6), // tim
-    Color(0xFF2ECC8F), // xanh la
-    Color(0xFFF5A524), // cam
-    Color(0xFFFF5470), // hong
-    Color(0xFF22C1DC), // xanh ngoc
-    Color(0xFFE2E8F0)  // bac
-)
+val AccentColors: List<Color> = ACCENT_ARGB.map { Color(it) }
 
 val AccentNames = listOf("Xanh dương", "Tím", "Xanh lá", "Cam", "Hồng", "Ngọc", "Bạc")
 

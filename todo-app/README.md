@@ -20,21 +20,55 @@ tải gói `TaskFlow-apk`, giải nén ra sẽ thấy file APK.
 *Cài đặt → Ứng dụng → Quyền đặc biệt → Cài ứng dụng không rõ nguồn gốc* → bật cho trình duyệt
 hoặc app quản lý file đang dùng → quay lại và bấm Cài đặt.
 
-### Bản 1.1.0 cài song song với bản 1.0
+### Cài bản mới lên máy đã có bản cũ
 
-Bản 1.0 được ký (đóng dấu chữ ký số) bằng một khoá tạm đã bị mất, nên Android không cho cài bản
-mới đè lên nó. Vì vậy bản 1.1.0 dùng **tên gói mới** (`com.dgnl.taskflow.app`): cài vào sẽ thành
-**một app TaskFlow thứ hai**, bản cũ và dữ liệu cũ vẫn còn nguyên.
+Bản 1.0 được ký (đóng dấu chữ ký số) bằng một khoá tạm đã bị mất, nên từ bản 1.1.0 app dùng
+**tên gói mới** (`com.dgnl.taskflow.app`): cài vào sẽ thành **một app TaskFlow riêng**, bản 1.0 và
+dữ liệu cũ vẫn còn nguyên.
 
-Chuyển dữ liệu từ bản cũ sang: chụp màn hình các danh sách ở bản cũ → mở **Trợ lý Claude** ở bản
-mới → gửi ảnh kèm lời nhắn "tạo lại giống trong ảnh". Xong thì có thể gỡ bản cũ.
+Chưa đặt khoá ký riêng thì mỗi bản build trên GitHub lại ký bằng một khoá tạm khác, nên khi cài
+bản mới (ví dụ 1.2.0 lên 1.1.0) Android sẽ báo **xung đột gói / không cài được**: cần **gỡ bản cũ**
+rồi mới cài bản mới (dữ liệu trong bản cũ sẽ mất, nên ghi lại các việc quan trọng trước khi gỡ).
 
 Muốn các bản sau **cài đè lên được mà không mất dữ liệu**, cần đặt một khoá ký riêng một lần —
 xem mục [Khoá ký APK](#khoá-ký-apk) bên dưới.
 
 ---
 
-## Tính năng mới ở bản 1.1.0
+## Tính năng mới ở bản 1.2.0
+
+### Lịch tuần gọn trong một khung
+Lịch không còn chiếm cả màn hình mà nằm trong **một khung có viền**, giống trang thời khoá biểu
+của trường:
+- Trên cùng là tiêu đề **LỊCH DẠNG TUẦN** và ô chọn tuần
+  **"Tuần 50 [từ ngày 07/12/2026 đến ngày 13/12/2026]"** — bấm vào để chọn nhanh các tuần trước
+  / sau, hoặc mở **lịch tháng** để nhảy tới tuần bất kỳ.
+- **Chữ nhỏ gọn** hơn để một hàng ngang xem được cả 7 ngày. Nút **7 ngày | 5 ngày** đổi giữa cả
+  tuần và chỉ thứ 2 – thứ 6 (ô to hơn, dễ đọc hơn).
+- Cả trang cuộn lên xuống; dưới cùng của lưới lặp lại hàng thứ/ngày cho dễ dò.
+- Mũi tên **←** / **→** ở hai góc hàng thứ để sang tuần trước / sau, nút **Hôm nay** để quay về.
+
+### Hai tiện ích (widget) cho màn hình chính
+Cách thêm: **giữ ngón tay lên chỗ trống ở màn hình chính → Tiện ích (Widgets) → TaskFlow** → kéo
+tiện ích muốn dùng ra màn hình. Có thể giữ lên tiện ích để kéo to / nhỏ.
+
+| Tiện ích | Kích thước | Hiển thị |
+|---|---|---|
+| **Lịch sắp tới** | ô vuông 2x2 | Việc của **hôm nay và các ngày sau** (30 ngày), mỗi ngày một tiêu đề "Hôm nay · T7 12/12", "Ngày mai · CN 13/12"... **Lướt xuống** để xem các ngày tiếp theo. |
+| **Lịch tuần** | hình chữ nhật 4x2 | Lưới thời khoá biểu của cả tuần: 7 cột ngày × các hàng giờ, việc kéo dài nhiều giờ tô liền thành một khối (hàng đầu ghi tên, hàng sau ghi giờ rồi phòng học). **Lướt lên / xuống** để xem các giờ khác. Nút **‹ ›** đổi tuần, **Hôm nay** quay về tuần này. |
+
+- Chạm vào một việc trên tiện ích để mở thẳng việc đó trong app; chạm vào tên ngày, ô trống hoặc
+  tiêu đề để mở màn hình lịch đúng tuần đó.
+- Việc đã xong bị gạch ngang; việc của danh sách lặp lại mỗi ngày chỉ hiện "đã xong" cho hôm nay.
+- Tiện ích tự cập nhật ngay khi bạn thêm / sửa việc trong app, và tự chuyển sang ngày mới lúc 0h.
+
+### Bỏ trợ lý Claude
+Phần trợ lý Claude đã được gỡ khỏi app: app không còn xin quyền truy cập mạng, không cần khoá API,
+mọi dữ liệu chỉ nằm trên máy.
+
+---
+
+## Tính năng có từ bản 1.1.0
 
 ### Danh sách lặp lại mỗi ngày
 Ở trang chủ bấm **⋮** trên một danh sách (hoặc **⋮** ở góc trên khi đang mở danh sách) → chọn
@@ -53,30 +87,11 @@ Lần đầu đặt nhắc, app xin quyền gửi thông báo — hãy bấm **C
 giờ máy thì các lời nhắc vẫn được đặt lại tự động.
 
 ### Lịch tuần kiểu thời khoá biểu
-Ở trang chủ bấm ô **Lịch tuần**. Lịch có cột giờ màu xanh hai bên, hàng thứ/ngày ở trên, mũi tên
-**←** / **→** ở góc để sang tuần trước/sau, nút **Hôm nay**, và chế độ **3 ngày / Cả tuần**.
+Ở trang chủ bấm ô **Lịch tuần** (cách dùng khung lịch mới xem ở phần bản 1.2.0 phía trên).
 - Mỗi việc có giờ là một ô màu (theo màu danh sách), ghi tên, giờ và ghi chú (ví dụ phòng học).
 - Hai việc trùng giờ có viền vàng và chữ "Trùng giờ"; vạch đỏ chỉ giờ hiện tại.
 - Việc không có giờ nhưng có hạn hiện ở hàng **Hạn** phía trên.
 - **Chạm vào ô trống** để thêm việc đúng giờ đó; chạm vào một việc để sửa.
-- Chạm vào tên tuần ở trên để mở **lịch tháng** và nhảy tới tuần bất kỳ.
-
-### Trợ lý Claude
-Ở trang chủ bấm ô **Trợ lý Claude**, rồi nhắn bằng lời bình thường, ví dụ:
-- "Mai 7h sáng nhắc mình đi khám răng, nhắc trước 30 phút"
-- "Tạo danh sách Buổi sáng lặp lại mỗi ngày: dậy 6h, tập thể dục 6h15–6h45"
-- "Dời các việc quá hạn sang thứ 2 tuần sau", "Xoá các việc đã xong trong danh sách Đi chợ"
-- Gửi **ảnh thời khoá biểu** (nút **+** cạnh ô nhắn) để Claude tự thêm từng buổi học vào lịch.
-
-Mỗi thay đổi Claude làm hiện thành một dòng có dấu ✓ (chạm vào để mở việc đó) và có nút
-**Hoàn tác** để huỷ cả lượt vừa rồi. Có thể chọn Claude Opus 5.5 (mặc định, thông minh nhất),
-Sonnet 5.5 hoặc Haiku 5.5 (nhanh, rẻ) trong phần cài đặt của trợ lý.
-
-**Cần khoá API (API key — mã bí mật để dùng Claude qua mạng)** của Anthropic: vào
-console.anthropic.com (tài khoản này khác với tài khoản claude.ai) → **API Keys** → **Create Key**
-→ dán vào app. Mỗi lần hỏi tốn một ít tiền theo lượng chữ và ảnh, tính vào tài khoản Anthropic của
-bạn. Khoá chỉ nằm trên máy, được mã hoá bằng kho khoá phần cứng của Android. Nếu mẫu Opus hoặc
-Sonnet từ chối vì bộ lọc an toàn, máy chủ tự chuyển sang một mẫu dự phòng.
 
 ---
 
@@ -165,7 +180,8 @@ thì ô đó biến mất, thêm việc bằng dấu **+** ở đầu mục.
 | Lúc kéo thả, vị trí ngón tay chỉ được đọc ở bước đo đạc | Không vẽ lại toàn màn hình 60 lần mỗi giây |
 | Hiệu ứng chạy bằng `graphicsLayer` (lớp vẽ riêng) | Thẻ phóng to/thu nhỏ mà không phải đo lại bố cục |
 | Bản release bật rút gọn mã và tài nguyên (R8) | File APK nhỏ, khởi động nhanh hơn |
-| Ít thư viện | Compose + thư viện chuẩn của Android; thư viện của Anthropic chỉ chạy khi dùng trợ lý |
+| Ít thư viện | Chỉ Compose + thư viện chuẩn của Android |
+| Tiện ích màn hình chính dùng cơ chế sẵn có của Android | Không chạy nền liên tục, chỉ vẽ lại khi dữ liệu đổi hoặc lúc 0h |
 
 ---
 
@@ -175,9 +191,7 @@ Toàn bộ nằm trong một file `taskflow.json` ở vùng nhớ riêng của a
 Không có tài khoản, không cần mạng. File được ghi theo kiểu an toàn
 (ghi ra file tạm rồi mới đổi tên) nên mất điện giữa chừng cũng không hỏng dữ liệu.
 Nếu file bị hỏng, app giữ lại một bản sao (`taskflow.json.broken-...`) thay vì xoá mất.
-
-Ngoại lệ duy nhất là **Trợ lý Claude**: chỉ khi bạn nhắn cho trợ lý, tin nhắn, ảnh gửi kèm và
-các việc liên quan mới được gửi tới máy chủ của Anthropic để Claude xử lý.
+App không xin quyền truy cập mạng nên dữ liệu không rời khỏi máy.
 
 ---
 
@@ -214,9 +228,9 @@ Chạy các bài kiểm thử tự động (unit test — đoạn mã tự kiể
 
 ### Kiểm tra tự động trên GitHub
 Mỗi lần đẩy mã lên, GitHub Actions sẽ: chạy unit test → build bản release → mở **máy ảo Android
-8.0 và 14** → tự kiểm tra trợ lý Claude bằng một máy chủ giả (không ra mạng, không tốn tiền) →
-chụp màn hình các trang chính → chờ thông báo nhắc việc hiện lên → rồi mới đưa APK lên mục
-Releases. Ảnh chụp nằm ở bản phát hành `taskflow-ci`.
+8.0 và 14** → nạp dữ liệu mẫu, chụp màn hình các trang chính (cả lịch tuần 7 ngày / 5 ngày) →
+chờ thông báo nhắc việc hiện lên → đặt thử hai tiện ích màn hình chính, lướt và bấm đổi tuần →
+rồi mới đưa APK lên mục Releases. Ảnh chụp nằm ở bản phát hành `taskflow-ci`.
 
 Bản build `selftest` (thư mục `app/src/selftest`) chỉ dùng cho bước kiểm tra này, không phát hành.
 
@@ -236,8 +250,8 @@ Khoá ký là bí mật nên **không được để trong kho mã** (kho mã n�
    `TASKFLOW_KEY_ALIAS` (`taskflow`).
 4. Cất file `taskflow.p12` cẩn thận. Từ lần build sau, mọi bản đều ký bằng khoá này.
 
-Lần đầu chuyển sang khoá riêng vẫn phải gỡ app một lần; trước khi gỡ có thể chụp màn hình các
-danh sách để nhờ Trợ lý Claude tạo lại.
+Lần đầu chuyển sang khoá riêng vẫn phải gỡ app một lần (nhớ ghi lại các việc quan trọng trước
+khi gỡ).
 
 ---
 
@@ -252,16 +266,17 @@ danh sách để nhờ Trợ lý Claude tạo lại.
 | Công cụ build | Gradle 8.9 + Android Gradle Plugin 8.7.3 |
 | Lưu trữ | File JSON trong bộ nhớ riêng của app |
 | Nhắc việc | AlarmManager (bộ hẹn giờ của Android) + thông báo |
-| Trợ lý | Thư viện chính thức `anthropic-java` 3.21.0 |
+| Tiện ích màn hình chính | App Widget của Android (RemoteViews — giao diện app vẽ hộ lên màn hình chính) |
 
 ### Cấu trúc thư mục
 
 ```
 todo-app/app/src/main/java/com/dgnl/taskflow/
-├── MainActivity.kt          màn hình gốc (mở đúng việc khi chạm vào thông báo)
-├── TaskFlowApp.kt           khởi tạo kho dữ liệu, bộ nhắc việc, trợ lý
+├── MainActivity.kt          màn hình gốc (mở đúng việc / đúng tuần khi chạm thông báo, tiện ích)
+├── TaskFlowApp.kt           khởi tạo kho dữ liệu, bộ nhắc việc, cập nhật tiện ích
 ├── data/
 │   ├── Models.kt            Board, Task, TaskStatus, Priority
+│   ├── Palette.kt           bảng màu nhãn dùng chung (app, thông báo, tiện ích)
 │   ├── Schedule.kt          tính giờ, lần nhắc kế tiếp, đặt lại lúc 0h
 │   ├── TaskJson.kt          chuyển dữ liệu sang JSON và ngược lại
 │   └── TaskRepository.kt    đọc/ghi file + phát dữ liệu cho giao diện
@@ -269,17 +284,17 @@ todo-app/app/src/main/java/com/dgnl/taskflow/
 │   ├── ReminderScheduler.kt đặt/huỷ báo thức nhắc việc và báo thức 0h
 │   ├── Notifications.kt     tạo thông báo (nút "Đã xong")
 │   └── AlarmReceiver.kt     nhận báo thức, khởi động lại máy, đổi giờ
-├── assistant/
-│   ├── AssistantController.kt  trò chuyện với Claude, vòng lặp công cụ, hoàn tác
-│   ├── TaskTools.kt         các công cụ Claude dùng để đọc/sửa việc
-│   └── SecureStore.kt       cất khoá API đã mã hoá
+├── widget/
+│   ├── WidgetModel.kt       tính nội dung hai tiện ích (danh sách theo ngày, lưới tuần)
+│   ├── AgendaWidget.kt      tiện ích 2x2 "Lịch sắp tới"
+│   ├── WeekWidget.kt        tiện ích 4x2 "Lịch tuần" (nút đổi tuần)
+│   └── WidgetSupport.kt     màu, lệnh bấm, cập nhật mọi tiện ích
 └── ui/
     ├── AppRoot.kt           điều hướng giữa các màn hình
-    ├── home/                danh sách các to-do list + lối tắt Lịch tuần, Trợ lý
+    ├── home/                danh sách các to-do list + lối tắt Lịch tuần
     ├── board/               bảng 3 cột + toàn bộ phần kéo thả
     ├── task/                màn hình nhập/sửa việc (giờ, nhắc nhở)
-    ├── calendar/            lịch tuần kiểu thời khoá biểu + lịch tháng
-    ├── assistant/           màn hình trò chuyện với Claude
+    ├── calendar/            lịch tuần trong khung (chọn tuần, 7/5 ngày) + lịch tháng
     ├── common/              thành phần dùng chung, định dạng ngày tháng
     └── theme/               bảng màu nền đen
 ```

@@ -10,12 +10,13 @@ import com.dgnl.taskflow.data.Board
 import com.dgnl.taskflow.data.ReminderPlan
 import com.dgnl.taskflow.data.nextMidnightMillis
 import com.dgnl.taskflow.data.planReminder
+import com.dgnl.taskflow.widget.WidgetUpdater
 import java.time.ZoneId
 
 /**
  * Dat bao thuc (AlarmManager) cho:
  *  - tung viec co bat nhac nho (moi viec mot bao thuc, lan nhac gan nhat);
- *  - moc 0h moi dem, de dat lai cac danh sach lap lai moi ngay.
+ *  - moc 0h moi dem, de dat lai cac danh sach lap lai moi ngay va doi tien ich lich sang ngay moi.
  *
  * Moi lan du lieu thay doi, [sync] tinh lai toan bo va chi dat lai nhung bao thuc doi gio.
  * Lan dong bo dau tien sau khi app khoi dong se dat lai tat ca (vi khoi dong lai may
@@ -65,7 +66,9 @@ class ReminderScheduler(context: Context) {
         val prunedFired = fired.filterKeys { it in existing }
         if (prunedFired.size != fired.size) writeMap(KEY_FIRED, prunedFired)
 
-        scheduleMidnight(boards.any { it.repeatDaily }, nowMillis, zone, resetAll)
+        // Bao thuc 0h: dat lai danh sach lap lai moi ngay, va doi tien ich lich sang ngay moi.
+        val midnightNeeded = boards.any { it.repeatDaily } || runCatching { WidgetUpdater.hasWidgets(context) }.getOrDefault(false)
+        scheduleMidnight(midnightNeeded, nowMillis, zone, resetAll)
         fullSyncDone = true
     }
 

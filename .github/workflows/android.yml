@@ -164,14 +164,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG="taskflow-latest"
-          NOTES="TaskFlow 1.1.0: danh sách lặp lại mỗi ngày (0h tự đặt lại), giờ và nhắc việc bằng thông báo, lịch tuần kiểu thời khoá biểu, trợ lý Claude thêm/sửa việc. Tải TaskFlow-release.apk và cài lên điện thoại Android 8.0 trở lên."
+          NOTES="TaskFlow 1.2.0: lịch tuần gọn trong khung (chọn tuần từ ngày nào đến ngày nào, chữ nhỏ, xem 7 hoặc 5 ngày), hai tiện ích màn hình chính (Lịch sắp tới 2x2 và Lịch tuần 4x2), danh sách lặp lại mỗi ngày (0h tự đặt lại), giờ và nhắc việc bằng thông báo. Tải TaskFlow-release.apk và cài lên điện thoại Android 8.0 trở lên."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" artifacts/TaskFlow-release.apk --clobber
             gh release delete-asset "$TAG" TaskFlow-debug.apk -y || true
-            gh release edit "$TAG" --title "TaskFlow 1.1.0 - bản mới nhất" --notes "$NOTES"
+            gh release edit "$TAG" --title "TaskFlow 1.2.0 - bản mới nhất" --notes "$NOTES"
           else
             gh release create "$TAG" artifacts/TaskFlow-release.apk --target "$GITHUB_SHA" \
-              --title "TaskFlow 1.1.0 - bản mới nhất" --notes "$NOTES"
+              --title "TaskFlow 1.2.0 - bản mới nhất" --notes "$NOTES"
           fi
 
       - name: Luu anh chup kiem tra (ban phat hanh taskflow-ci)

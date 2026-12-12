@@ -55,7 +55,7 @@ class TaskRepository(
 
     /**
      * Bien doi toan bo du lieu mot cach nguyen tu tu trang thai MOI NHAT
-     * (dung cho tro ly Claude). [block] co the bi goi lai neu du lieu vua doi giua chung,
+     * (dung khi can thay nhieu cho mot luc). [block] co the bi goi lai neu du lieu vua doi giua chung,
      * nen no phai la ham thuan (khong tu thay doi gi ben ngoai).
      */
     fun transformBoards(block: (List<Board>) -> List<Board>) {
@@ -68,15 +68,6 @@ class TaskRepository(
                 return
             }
         }
-    }
-
-    /** Thay toan bo du lieu bang [replacement], chi khi du lieu hien tai van dung la [expected]. */
-    fun replaceBoardsIf(expected: List<Board>, replacement: List<Board>): Boolean {
-        val current = _state.value
-        if (current.boards != expected) return false
-        if (!_state.compareAndSet(current, current.copy(boards = replacement))) return false
-        persist()
-        return true
     }
 
     /** Tim mot viec theo id trong tat ca danh sach. */

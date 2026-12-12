@@ -85,4 +85,31 @@ class CalendarModelTest {
         val placed = layoutDay(listOf(first, second))
         assertTrue(placed.none { it.conflict })
     }
+
+    @Test
+    fun weekLabelsLikeTheTimetable() {
+        val week = LocalDate.of(2026, 12, 7).toEpochDay()
+        assertEquals(50, weekNumberOf(week))
+        assertEquals("Tuần 50 [từ ngày 07/12/2026 đến ngày 13/12/2026]", weekSelectorLabel(week))
+        assertEquals("Tuần 50 · 07/12 – 13/12", weekShortLabel(week))
+        // Tuan vat qua nam moi.
+        val newYear = LocalDate.of(2026, 12, 28).toEpochDay()
+        assertEquals("Tuần 53 [từ ngày 28/12/2026 đến ngày 03/01/2027]", weekSelectorLabel(newYear))
+    }
+
+    @Test
+    fun compactTimesAndHourWindow() {
+        assertEquals("7:00–9:30", compactTimeRange(7 * 60, 9 * 60 + 30))
+        assertEquals("7:00", compactTimeRange(7 * 60, null))
+        assertEquals("13:05", compactTimeRange(13 * 60 + 5, 13 * 60))
+
+        assertEquals(HourWindow(6, 22), visibleHourWindow(emptyList()))
+        val board = Board(name = "B")
+        val early = CalendarItem(board, Task(title = "Sớm"), monday, 5 * 60 + 30, 6 * 60)
+        val late = CalendarItem(board, Task(title = "Khuya"), monday, 23 * 60, 24 * 60)
+        val window = visibleHourWindow(listOf(listOf(early), listOf(late)))
+        assertEquals(HourWindow(5, 24), window)
+        assertEquals(19, window.hours)
+        assertEquals(5 * 60, window.startMinute)
+    }
 }

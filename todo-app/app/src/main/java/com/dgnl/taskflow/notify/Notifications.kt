@@ -16,6 +16,7 @@ import com.dgnl.taskflow.R
 import com.dgnl.taskflow.data.Board
 import com.dgnl.taskflow.data.ReminderPlan
 import com.dgnl.taskflow.data.Task
+import com.dgnl.taskflow.data.accentArgb
 import com.dgnl.taskflow.data.epochDayAt
 import com.dgnl.taskflow.data.formatDurationVi
 import com.dgnl.taskflow.data.formatMinuteOfDay
@@ -30,12 +31,6 @@ import kotlin.math.roundToLong
 object Notifications {
 
     const val CHANNEL_REMINDERS = "reminders"
-
-    /** Mau cua cac danh sach (giong bang mau trong giao dien), dung to mau bieu tuong thong bao. */
-    private val ACCENTS = intArrayOf(
-        0xFF4C8DFF.toInt(), 0xFF8B5CF6.toInt(), 0xFF2ECC8F.toInt(), 0xFFF5A524.toInt(),
-        0xFFFF5470.toInt(), 0xFF22C1DC.toInt(), 0xFFE2E8F0.toInt()
-    )
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -127,7 +122,7 @@ object Notifications {
 
         val notification = Notification.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_reminder)
-            .setColor(ACCENTS[board.accent.mod(ACCENTS.size)])
+            .setColor(accentArgb(board.accent))
             .setContentTitle(task.title.ifBlank { "(Chưa đặt tên)" })
             .setContentText(shortText)
             .setStyle(Notification.BigTextStyle().bigText(bigText))

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Chay thu TaskFlow tren may ao Android (GitHub Actions):
-#  1) tu kiem tra tro ly Claude voi may chu gia (khong ra mang, khong can khoa API)
-#  2) nap du lieu mau, mo cac man hinh chinh va chup lai
-#  3) cho thong bao nhac viec hien len
+#  1) nap du lieu mau, mo cac man hinh chinh va chup lai (lich tuan: 7 ngay, 5 ngay, cuon xuong)
+#  2) cho thong bao nhac viec hien len
+#  3) dat thu hai tien ich man hinh chinh (2x2 va 4x2): luot danh sach, bam doi tuan, chup lai
 #  4) cai ban release that, mo thu, kiem tra khong bi crash
 set -uo pipefail
 
@@ -19,7 +19,17 @@ note() { echo "== $*"; }
 fail() { echo "::error title=May ao Android API $API::$*"; FAILED=1; }
 shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 tap() { python3 .github/scripts/ui_tap.py "$1"; }
+has() { python3 .github/scripts/ui_tap.py --has "$1" >/dev/null; }
 back() { adb shell input keyevent 4; sleep 1.5; }
+
+# Vuot len giua man hinh (cuon noi dung xuong).
+swipe_page() {
+  local size w h
+  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+  w=${size%x*}; h=${size#*x}
+  adb shell input swipe $((w / 2)) $((h * 3 / 4)) $((w / 2)) $((h / 4)) 500
+  sleep 1.5
+}
 
 # Mo man hinh tu kiem tra o che do $1. Co "-S" (dung han app truoc khi mo): neu khong,
 # lan mo thu hai chi dua cua so cu len truoc, Android bo qua che do moi va khong chay gi ca.
@@ -59,37 +69,32 @@ if ! adb install -r -g artifacts/TaskFlow-selftest.apk; then
 fi
 adb logcat -c
 
-note "1) Tu kiem tra tro ly Claude (may chu gia tren 127.0.0.1)"
-start_selftest sdk
-result=$(wait_log sdk 240)
-adb logcat -d -s TaskFlowSelfTest:* AndroidRuntime:E > "$OUT/selftest-sdk.txt"
-echo "$result"
-case "$result" in
-  *"SELFTEST OK sdk"*) note "Tro ly Claude: OK" ;;
-  *)
-    fail "Tu kiem tra tro ly Claude that bai: $(grep -m1 -A2 'SELFTEST FAIL' "$OUT/selftest-sdk.txt" | tr '\n' ' ' | cut -c1-400)"
-    tail -80 "$OUT/selftest-sdk.txt"
-    ;;
-esac
-
-note "2) Du lieu mau va chup man hinh"
+note "1) Du lieu mau va chup man hinh"
 start_selftest seed
 seed=$(wait_log seed 60)
 echo "$seed"
 case "$seed" in *"SELFTEST OK seed"*) ;; *) fail "Khong nap duoc du lieu mau: $seed" ;; esac
 adb shell am start -W -n "$MAIN" >/dev/null
 shot 01-home 4
-if tap "Lịch tuần"; then shot 02-calendar 3; back; else fail "Khong mo duoc man hinh Lich tuan"; fi
-if tap "Trợ lý Claude"; then shot 03-assistant 3; back; else fail "Khong mo duoc Tro ly Claude"; fi
+if tap "Lịch tuần"; then
+  shot 02-calendar 3
+  has "LỊCH DẠNG TUẦN" || fail "Man hinh lich khong co khung LICH DANG TUAN"
+  if tap "5 ngày"; then shot 03-calendar-5days 3; tap "7 ngày" >/dev/null; sleep 1; else fail "Khong bam duoc nut 5 ngay"; fi
+  swipe_page
+  shot 04-calendar-scrolled 1
+  back
+else
+  fail "Khong mo duoc man hinh Lich tuan"
+fi
 if tap "Lịch học"; then
-  shot 04-board 3
-  if tap "Mỹ thuật cơ bản"; then shot 05-editor 3; back; else fail "Khong mo duoc man hinh sua viec"; fi
+  shot 05-board 3
+  if tap "Mỹ thuật cơ bản"; then shot 06-editor 3; back; else fail "Khong mo duoc man hinh sua viec"; fi
   back
 else
   fail "Khong mo duoc danh sach Lich hoc"
 fi
 
-note "3) Thong bao nhac viec"
+note "2) Thong bao nhac viec"
 got=0
 for i in $(seq 1 120); do
   if adb shell dumpsys notification 2>/dev/null | grep -q "pkg=$PKG"; then got=1; break; fi
@@ -98,13 +103,48 @@ done
 if [ "$got" = 1 ]; then
   note "Da co thong bao nhac viec sau ${i}s"
   adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-  shot 06-notification 3
+  shot 07-notification 3
   adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 else
   fail "Khong thay thong bao nhac viec sau 120 giay"
   adb shell dumpsys alarm | grep -A3 "$PKG" | head -40 || true
 fi
 adb shell dumpsys notification --noredact 2>/dev/null | grep -A20 "pkg=$PKG" | head -40 > "$OUT/notification.txt" || true
+
+note "3) Tien ich man hinh chinh (2x2 va 4x2)"
+adb shell appwidget grantbind --package "$PKG" --user 0 || fail "Khong cap duoc quyen gan tien ich cho ban tu kiem tra"
+start_selftest widgets
+widgets=$(wait_log widgets 40)
+echo "$widgets"
+case "$widgets" in
+  *"SELFTEST OK widgets"*)
+    sleep 6 # cho danh sach trong tien ich tai xong
+    shot 08-widgets 1
+    python3 .github/scripts/ui_tap.py --dump "$OUT/widgets-ui.xml" >/dev/null || true
+    if grep -qiE "Problem loading widget|Can.t load widget|Couldn.t add widget" "$OUT/widgets-ui.xml"; then
+      fail "Tien ich bao loi khi hien (Problem/Can't load widget)"
+    fi
+    has "Nhắc thử" || fail "Tien ich 2x2 khong hien viec cua hom nay (Nhac thu)"
+    has "7h" || fail "Tien ich 4x2 khong hien luoi gio"
+    grep -q 'text="Tuần [0-9]' "$OUT/widgets-ui.xml" || fail "Tien ich 4x2 khong co dong tuan"
+    # Luot luoi lich tuan len de xem cac gio sau, luot danh sach 2x2 xuong cac ngay sau
+    python3 .github/scripts/ui_tap.py --swipe-up "9h" 260 || fail "Khong luot duoc tien ich 4x2"
+    python3 .github/scripts/ui_tap.py --swipe-up "Nhắc thử" 260 || true
+    shot 09-widgets-scrolled 2
+    # Sang tuan sau: nut "Hôm nay" phai hien ra
+    if tap "›"; then
+      sleep 3
+      shot 10-widgets-next-week 1
+      has "Hôm nay" || fail "Bam tuan sau nhung khong thay nut Hom nay tren tien ich 4x2"
+    else
+      fail "Khong bam duoc nut tuan sau tren tien ich 4x2"
+    fi
+    ;;
+  *)
+    fail "Khong dat duoc tien ich: $(echo "$widgets" | cut -c1-300)"
+    adb logcat -d -s TaskFlowSelfTest:* AndroidRuntime:E | tail -40
+    ;;
+esac
 
 adb logcat -d > "$OUT/logcat-selftest.txt"
 check_crash "$OUT/logcat-selftest.txt" "$PKG"
@@ -113,9 +153,8 @@ note "4) Ban release that"
 if adb install -r -g artifacts/TaskFlow-release.apk; then
   adb logcat -c
   adb shell am start -W -n "$RELEASE_PKG/com.dgnl.taskflow.MainActivity" >/dev/null
-  shot 07-release-home 4
-  if tap "Lịch tuần"; then shot 08-release-calendar 3; back; else fail "Ban release: khong mo duoc Lich tuan"; fi
-  if tap "Trợ lý Claude"; then shot 09-release-assistant 3; back; else fail "Ban release: khong mo duoc Tro ly Claude"; fi
+  shot 11-release-home 4
+  if tap "Lịch tuần"; then shot 12-release-calendar 3; back; else fail "Ban release: khong mo duoc Lich tuan"; fi
   adb shell pidof "$RELEASE_PKG" >/dev/null || fail "Ban release da bi tat"
   adb logcat -d > "$OUT/logcat-release.txt"
   check_crash "$OUT/logcat-release.txt" "$RELEASE_PKG"

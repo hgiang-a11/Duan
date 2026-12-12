@@ -1,29 +1,43 @@
 package com.dgnl.taskflow.selftest
 
 import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.graphics.Color
-import android.graphics.Paint
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.util.TypedValue
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.dgnl.taskflow.TaskFlowApp
+import com.dgnl.taskflow.widget.AgendaWidgetProvider
+import com.dgnl.taskflow.widget.WeekWidgetProvider
+import com.dgnl.taskflow.widget.WidgetUpdater
 import kotlinx.coroutines.launch
-import java.io.File
 
 /**
  * Man hinh tu kiem tra, CHI co trong ban "selftest" (khong co trong APK phat hanh).
  * GitHub Actions mo man hinh nay tren may ao:
- *  - mode=sdk : chay [AssistantScenarios] voi may chu gia tren 127.0.0.1.
- *  - mode=seed: nap du lieu mau de chup man hinh va thu thong bao nhac viec.
+ *  - mode=seed   : nap du lieu mau de chup man hinh va thu thong bao nhac viec.
+ *  - mode=widgets: dat thu hai tien ich man hinh chinh (2x2 va 4x2) ngay tren man hinh nay
+ *                  de chup lai (can lenh "adb shell appwidget grantbind" truoc).
  * Ket qua ghi vao logcat voi the "TaskFlowSelfTest".
  */
 class SelfTestActivity : Activity() {
 
+    private var host: AppWidgetHost? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_SEED
+        if (mode == MODE_WIDGETS) {
+            showWidgets()
+            return
+        }
+
         val status = TextView(this).apply {
             textSize = 15f
             setPadding(48, 120, 48, 48)
@@ -34,16 +48,9 @@ class SelfTestActivity : Activity() {
         setContentView(status)
 
         val app = application as TaskFlowApp
-        val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_SDK
         app.appScope.launch {
             val line = try {
                 val summary = when (mode) {
-                    MODE_SDK -> AssistantScenarios(
-                        context = app,
-                        scope = app.appScope,
-                        log = { Log.i(TAG, it) },
-                        imageUri = writeTestImage()
-                    ).runAll()
                     MODE_SEED -> DemoData.seed(app)
                     else -> throw IllegalArgumentException("mode không hợp lệ: $mode")
                 }
@@ -56,31 +63,65 @@ class SelfTestActivity : Activity() {
         }
     }
 
-    /** Anh gia lap thoi khoa bieu de thu duong gui anh (thu nho, xoay, nen JPEG, base64). */
-    private fun writeTestImage(): Uri {
-        val bitmap = Bitmap.createBitmap(1800, 1200, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.WHITE)
-        val paint = Paint().apply {
-            isAntiAlias = true
-            color = Color.rgb(28, 86, 176)
+    /** Dat hai tien ich len man hinh nay giong nhu tren man hinh chinh cua dien thoai. */
+    private fun showWidgets() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(38, 56, 82)) // gia lam hinh nen
+            setPadding(dp(14), dp(36), dp(14), dp(14))
         }
-        canvas.drawRect(0f, 0f, 1800f, 160f, paint)
-        paint.color = Color.rgb(213, 232, 252)
-        canvas.drawRect(300f, 300f, 700f, 700f, paint)
-        paint.color = Color.BLACK
-        paint.textSize = 54f
-        canvas.drawText("Thu 2 - Tiet 1-3: Toan (Phong 2A08)", 320f, 400f, paint)
-        val file = File(cacheDir, "selftest-timetable.png")
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        bitmap.recycle()
-        return Uri.fromFile(file)
+        root.addView(TextView(this).apply {
+            text = "Tiện ích TaskFlow: Lịch sắp tới (2x2) và Lịch tuần (4x2)"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+        })
+        setContentView(root)
+
+        val line = try {
+            val manager = AppWidgetManager.getInstance(this)
+            val widgetHost = AppWidgetHost(this, HOST_ID).also { host = it }
+            widgetHost.startListening()
+            val specs: List<Triple<Class<out AppWidgetProvider>, Int, Int>> = listOf(
+                Triple(AgendaWidgetProvider::class.java, dp(184), dp(200)),
+                Triple(WeekWidgetProvider::class.java, ViewGroup.LayoutParams.MATCH_PARENT, dp(200))
+            )
+            val problems = ArrayList<String>()
+            specs.forEach { (provider, width, height) ->
+                val id = widgetHost.allocateAppWidgetId()
+                if (!manager.bindAppWidgetIdIfAllowed(id, ComponentName(this, provider))) {
+                    widgetHost.deleteAppWidgetId(id)
+                    problems += "không gắn được ${provider.simpleName}"
+                    return@forEach
+                }
+                val info = manager.getAppWidgetInfo(id)
+                if (info == null) {
+                    problems += "không đọc được thông tin ${provider.simpleName}"
+                    return@forEach
+                }
+                val view = widgetHost.createView(this, id, info)
+                root.addView(view, LinearLayout.LayoutParams(width, height).apply { topMargin = dp(14) })
+            }
+            WidgetUpdater.refreshAll(this)
+            if (problems.isEmpty()) "SELFTEST OK widgets: 2 widgets" else "SELFTEST FAIL widgets: " + problems.joinToString("; ")
+        } catch (e: Throwable) {
+            "SELFTEST FAIL widgets: " + Log.getStackTraceString(e)
+        }
+        line.lines().forEach { Log.i(TAG, it) }
     }
+
+    override fun onDestroy() {
+        runCatching { host?.stopListening() }
+        super.onDestroy()
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
         const val TAG = "TaskFlowSelfTest"
         const val EXTRA_MODE = "mode"
-        const val MODE_SDK = "sdk"
         const val MODE_SEED = "seed"
+        const val MODE_WIDGETS = "widgets"
+        private const val HOST_ID = 4711
     }
 }

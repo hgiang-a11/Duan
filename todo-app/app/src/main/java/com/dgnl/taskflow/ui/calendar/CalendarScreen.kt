@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -35,10 +36,13 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +62,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
@@ -71,9 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dgnl.taskflow.data.Board
-import com.dgnl.taskflow.data.MINUTES_PER_DAY
 import com.dgnl.taskflow.data.Task
-import com.dgnl.taskflow.data.TaskRepository
 import com.dgnl.taskflow.data.TaskStatus
 import com.dgnl.taskflow.data.formatMinuteOfDay
 import com.dgnl.taskflow.data.timeRangeText
@@ -82,6 +85,7 @@ import com.dgnl.taskflow.ui.theme.Danger
 import com.dgnl.taskflow.ui.theme.Ink
 import com.dgnl.taskflow.ui.theme.Line
 import com.dgnl.taskflow.ui.theme.LineSoft
+import com.dgnl.taskflow.ui.theme.Surface1
 import com.dgnl.taskflow.ui.theme.Surface2
 import com.dgnl.taskflow.ui.theme.TextHi
 import com.dgnl.taskflow.ui.theme.TextLow
@@ -92,37 +96,45 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /*
- * Man hinh lich tuan, dung theo kieu "thoi khoa bieu dang tuan":
- *  - cot xanh hai ben ghi gio, hang tieu de "Thu 2 (22/02)"...;
- *  - o goc trai/phai co mui ten "←" / "→" de lui/tien mot tuan (o ca hang dau va hang cuoi);
- *  - moi viec co gio la mot o xanh nhat vien xanh, ghi ten, gio va ghi chu;
- *  - viec trung gio vien vang ("Trùng giờ").
+ * Man hinh lich tuan, dung theo kieu "Thoi khoa bieu dang tuan" cua cong thong tin sinh vien:
+ *  - lich nam gon trong mot khung co tieu de "LỊCH DẠNG TUẦN";
+ *  - phia tren la o chon tuan "Tuần 50 [từ ngày 07/12/2026 đến ngày 13/12/2026]";
+ *  - cot xanh hai ben ghi gio; hang "Thứ 2 (07/12)" o tren va lap lai o hang cuoi;
+ *  - o goc co mui ten "←" / "→" de lui/tien mot tuan;
+ *  - chu nho de thay ca 7 ngay tren mot man hinh (co the doi sang 5 ngay, chu to hon).
  */
 
 private val HeaderBlue = Color(0xFF1C56B0)
 private val HeaderBlueDark = Color(0xFF173F80)
+private val FrameBorder = Color(0xFF2B4F8C)
 private val TodayGreen = Color(0xFF1F9D57)
 private val ConflictYellow = Color(0xFFF2C94C)
 private val SundayRed = Color(0xFFFF8E8E)
 private val GridBackground = Color(0xFF0C0F15)
+private val TimeBlue = Color(0xFFB9D3FF)
 
-private val SideWidth = 46.dp
-private val HeaderHeight = 44.dp
-private val DeadlineHeight = 30.dp
-private val HourHeight = 58.dp
+private val SideWidth = 30.dp
+private val HeaderHeight = 34.dp
+private val DeadlineHeight = 24.dp
+private val HourHeight = 44.dp
 
-private val VN_WEEKDAYS = listOf("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật")
-private val VN_WEEKDAYS_SHORT = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+/** So ngay hien vua man hinh: 7 (chu nho, ca tuan) hoac 5 (chu to hon, keo ngang de xem T7, CN). */
+enum class CalendarZoom(val visibleDays: Int, val label: String) {
+    WEEK(7, "7 ngày"),
+    FIVE(5, "5 ngày")
+}
 
 @Composable
 fun CalendarScreen(
     boards: List<Board>,
-    repository: TaskRepository,
+    /** Tao danh sach moi (khi chua co danh sach nao), tra ve id cua no. */
+    onCreateBoard: (name: String, accent: Int) -> String,
     weekStart: Long,
     onWeekChange: (Long) -> Unit,
     onBack: () -> Unit,
     onOpenTask: (Board, Task) -> Unit,
-    onCreateTask: (boardId: String, day: Long, startMinute: Int) -> Unit
+    onCreateTask: (boardId: String, day: Long, startMinute: Int) -> Unit,
+    initialZoom: CalendarZoom = CalendarZoom.WEEK
 ) {
     val now = rememberMinuteTicker()
     val today = remember(now) { LocalDate.now().toEpochDay() }
@@ -130,21 +142,20 @@ fun CalendarScreen(
     val days = remember(weekStart) { (0 until 7).map { weekStart + it } }
     val todayIndex = days.indexOf(today)
 
-    var compact by rememberSaveable { mutableStateOf(false) }
+    var zoom by rememberSaveable { mutableStateOf(initialZoom) }
     var monthPicker by rememberSaveable { mutableStateOf(false) }
+    var weekMenu by remember { mutableStateOf(false) }
     var pendingSlot by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     var askNewBoard by rememberSaveable { mutableStateOf(false) }
 
-    val placedByDay = remember(boards, weekStart) {
-        days.map { day -> layoutDay(itemsForDay(boards, day)) }
-    }
+    val itemsByDay = remember(boards, weekStart) { days.map { day -> itemsForDay(boards, day) } }
+    val placedByDay = remember(itemsByDay) { itemsByDay.map { layoutDay(it) } }
     val deadlinesByDay = remember(boards, weekStart) { days.map { day -> deadlinesForDay(boards, day) } }
-    val hasDeadlines = deadlinesByDay.any { it.isNotEmpty() }
-    val weekCount = placedByDay.sumOf { it.size }
+    val window = remember(itemsByDay) { visibleHourWindow(itemsByDay) }
+    val weekCount = itemsByDay.sumOf { it.size }
 
+    val pageScroll = rememberScrollState()
     val hScroll = rememberScrollState()
-    val vScroll = rememberScrollState()
-    val density = LocalDensity.current
 
     fun requestCreate(day: Long, minute: Int) {
         when (boards.size) {
@@ -164,40 +175,22 @@ fun CalendarScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // ---- Thanh tren cung (toi gian) ----
+        // ---- Thanh tren cung ----
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại", tint = TextMid)
             }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { monthPicker = true }
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Lịch", style = MaterialTheme.typography.titleLarge, color = TextHi)
-                    Icon(Icons.Filled.ArrowDropDown, "Chọn tuần", tint = TextLow)
-                }
-                Text(
-                    text = weekRangeText(weekStart) + if (weekCount > 0) " · $weekCount việc" else "",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextLow,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            SmallChip(
-                text = if (compact) "Cả tuần" else "3 ngày",
-                onClick = { compact = !compact }
+            Text(
+                "Lịch",
+                style = MaterialTheme.typography.titleLarge,
+                color = TextHi,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.width(6.dp))
             SmallChip(
                 text = "Hôm nay",
                 highlighted = todayIndex < 0,
@@ -205,108 +198,85 @@ fun CalendarScreen(
             )
         }
 
-        // ---- O lich ----
-        BoxWithConstraints(
+        // ---- Trang cuon doc, lich nam trong mot khung ----
+        Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .border(1.dp, HeaderBlueDark, RoundedCornerShape(10.dp))
+                .verticalScroll(pageScroll)
+                .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 16.dp)
         ) {
-            val gridWidth = maxWidth - SideWidth * 2
-            val dayWidth: Dp = if (compact) {
-                gridWidth / 7
-            } else {
-                maxOf(gridWidth / 3, 96.dp).coerceAtMost(gridWidth)
-            }
-            val shortLabels = dayWidth < 78.dp
-
-            // Tu cuon toi hom nay / gio dau tien co viec moi khi doi tuan hoac doi kieu xem.
-            LaunchedEffect(weekStart, compact) {
-                val dayPx = with(density) { dayWidth.toPx() }
-                val hourPx = with(density) { HourHeight.toPx() }
-                hScroll.scrollTo(if (todayIndex > 0 && !compact) (todayIndex * dayPx).toInt() else 0)
-                val firstStart = placedByDay.flatten().minOfOrNull { it.item.start }
-                val targetMinute = when {
-                    todayIndex >= 0 -> (nowMinute - 60).coerceAtLeast(0)
-                    firstStart != null -> (firstStart - 30).coerceAtLeast(0)
-                    else -> 7 * 60
-                }
-                vScroll.scrollTo((targetMinute / 60f * hourPx).toInt())
-            }
-
-            Column(Modifier.fillMaxSize().background(GridBackground)) {
-                // Hang tieu de: ← | Thu 2 (22/02) ... | →
-                Row(Modifier.fillMaxWidth().height(HeaderHeight)) {
-                    CornerArrow(left = true, onClick = { onWeekChange(weekStart - 7) })
-                    DayHeaderRow(
-                        days = days,
-                        today = today,
-                        dayWidth = dayWidth,
-                        short = shortLabels,
-                        scroll = hScroll,
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface1)
+                    .border(1.dp, FrameBorder, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 8.dp, vertical = 10.dp)
+            ) {
+                // Tieu de khung
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.DateRange, null, tint = accentAt(0), modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "LỊCH DẠNG TUẦN",
+                        color = TextHi,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.3.sp,
+                        maxLines = 1,
                         modifier = Modifier.weight(1f)
                     )
-                    CornerArrow(left = false, onClick = { onWeekChange(weekStart + 7) })
+                    ZoomToggle(zoom = zoom, onChange = { zoom = it })
                 }
+                Box(
+                    Modifier
+                        .padding(top = 9.dp, bottom = 10.dp)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(FrameBorder.copy(alpha = 0.7f))
+                )
 
-                if (hasDeadlines) {
-                    Row(Modifier.fillMaxWidth().height(DeadlineHeight)) {
-                        SideLabel("Hạn", DeadlineHeight)
-                        Row(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .horizontalScroll(hScroll)
-                        ) {
-                            deadlinesByDay.forEach { list ->
-                                DeadlineCell(list, dayWidth, onOpenTask)
-                            }
-                        }
-                        SideLabel("", DeadlineHeight)
-                    }
-                }
+                // O chon tuan (chi lay phan tuan, khong co phan hoc ky)
+                WeekSelector(
+                    weekStart = weekStart,
+                    today = today,
+                    expanded = weekMenu,
+                    onExpandedChange = { weekMenu = it },
+                    onPick = onWeekChange,
+                    onOpenMonthPicker = { monthPicker = true }
+                )
+                Spacer(Modifier.height(10.dp))
 
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    HourColumn(
-                        scroll = vScroll,
-                        left = true,
-                        onFooterClick = { onWeekChange(weekStart - 7) }
-                    )
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .verticalScroll(vScroll)
-                            .horizontalScroll(hScroll)
-                    ) {
-                        Column {
-                            GridBody(
-                                days = days,
-                                todayIndex = todayIndex,
-                                nowMinute = nowMinute,
-                                placedByDay = placedByDay,
-                                today = today,
-                                dayWidth = dayWidth,
-                                compact = compact,
-                                onTapSlot = { dayIndex, minute -> requestCreate(days[dayIndex], minute) },
-                                onOpenTask = onOpenTask
-                            )
-                            // Hang cuoi lap lai tieu de giong thoi khoa bieu.
-                            Row(Modifier.height(HeaderHeight)) {
-                                days.forEach { day ->
-                                    DayHeaderCell(day, today, dayWidth, shortLabels)
-                                }
-                            }
-                        }
-                    }
-                    HourColumn(
-                        scroll = vScroll,
-                        left = false,
-                        onFooterClick = { onWeekChange(weekStart + 7) }
-                    )
-                }
+                TimetableGrid(
+                    days = days,
+                    today = today,
+                    todayIndex = todayIndex,
+                    nowMinute = nowMinute,
+                    placedByDay = placedByDay,
+                    deadlinesByDay = deadlinesByDay,
+                    window = window,
+                    zoom = zoom,
+                    hScroll = hScroll,
+                    onPrevWeek = { onWeekChange(weekStart - 7) },
+                    onNextWeek = { onWeekChange(weekStart + 7) },
+                    onTapSlot = { dayIndex, minute -> requestCreate(days[dayIndex], minute) },
+                    onOpenTask = onOpenTask
+                )
+
+                Text(
+                    text = (if (weekCount > 0) "$weekCount việc có giờ trong tuần · " else "Tuần này chưa có việc có giờ · ") +
+                        "Chạm vào ô trống để thêm việc vào đúng giờ đó.",
+                    color = TextLow,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
+                )
             }
         }
     }
@@ -348,7 +318,7 @@ fun CalendarScreen(
             accent = boards.size % 7,
             onConfirm = { name, accent ->
                 askNewBoard = false
-                val id = repository.createBoard(name, accent)
+                val id = onCreateBoard(name, accent)
                 val target = pendingSlot
                 pendingSlot = null
                 if (target != null) onCreateTask(id, target.first, target.second)
@@ -375,21 +345,13 @@ private fun rememberMinuteTicker(): Long {
     return now
 }
 
-private fun weekRangeText(weekStart: Long): String {
-    val a = LocalDate.ofEpochDay(weekStart)
-    val b = LocalDate.ofEpochDay(weekStart + 6)
-    fun two(n: Int) = if (n < 10) "0$n" else "$n"
-    return "Tuần ${two(a.dayOfMonth)}/${two(a.monthValue)} – ${two(b.dayOfMonth)}/${two(b.monthValue)}/${b.year}"
-}
-
+/** Nhan cua mot ngay: ("Thứ 2", "(07/12)") hoac ban gon ("T2", "07/12") khi cot hep. */
 private fun dayLabel(day: Long, short: Boolean): Pair<String, String> {
-    val date = LocalDate.ofEpochDay(day)
-    val index = date.dayOfWeek.value - 1
-    fun two(n: Int) = if (n < 10) "0$n" else "$n"
+    val index = weekdayIndex(day)
     return if (short) {
-        VN_WEEKDAYS_SHORT[index] to "${two(date.dayOfMonth)}/${two(date.monthValue)}"
+        VN_WEEKDAYS_SHORT[index] to dayMonthText(day)
     } else {
-        VN_WEEKDAYS[index] to "(${two(date.dayOfMonth)}/${two(date.monthValue)})"
+        VN_WEEKDAYS[index] to "(${dayMonthText(day)})"
     }
 }
 
@@ -411,6 +373,223 @@ private fun SmallChip(text: String, onClick: () -> Unit, highlighted: Boolean = 
     }
 }
 
+/** Hai nut "7 ngày" | "5 ngày" dinh lien nhau, nut dang chon to mau. */
+@Composable
+private fun ZoomToggle(zoom: CalendarZoom, onChange: (CalendarZoom) -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, Line, RoundedCornerShape(8.dp))
+    ) {
+        CalendarZoom.entries.forEach { option ->
+            val selected = option == zoom
+            Box(
+                Modifier
+                    .background(if (selected) HeaderBlue else Surface2)
+                    .clickable { onChange(option) }
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = option.label,
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) Color.White else TextMid
+                )
+            }
+        }
+    }
+}
+
+/**
+ * O chon tuan giong thoi khoa bieu: "Tuần 50 [từ ngày 07/12/2026 đến ngày 13/12/2026]" ▾.
+ * Bam vao de chon nhanh cac tuan lan can, hoac mo lich thang.
+ */
+@Composable
+private fun WeekSelector(
+    weekStart: Long,
+    today: Long,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onPick: (Long) -> Unit,
+    onOpenMonthPicker: () -> Unit
+) {
+    val thisWeek = weekStartOf(today)
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Surface2)
+                .border(1.dp, Line, RoundedCornerShape(8.dp))
+                .clickable { onExpandedChange(true) }
+                .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = weekSelectorLabel(weekStart),
+                color = TextHi,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(Icons.Filled.ArrowDropDown, "Chọn tuần", tint = TextLow)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            modifier = Modifier
+                .background(Surface2)
+                .heightIn(max = 420.dp)
+        ) {
+            DropdownMenuItem(
+                text = { Text("Chọn trên lịch tháng…", fontSize = 13.sp, color = accentAt(0)) },
+                leadingIcon = { Icon(Icons.Filled.DateRange, null, tint = accentAt(0), modifier = Modifier.size(18.dp)) },
+                onClick = {
+                    onExpandedChange(false)
+                    onOpenMonthPicker()
+                }
+            )
+            // Tuan dang xem nam gan dau danh sach de khong phai cuon moi thay.
+            for (offset in -3..12) {
+                val start = weekStart + offset * 7L
+                val selected = offset == 0
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = weekSelectorLabel(start) + if (start == thisWeek) "  · tuần này" else "",
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) TextHi else TextMid
+                        )
+                    },
+                    trailingIcon = if (selected) {
+                        { Icon(Icons.Filled.Check, null, tint = accentAt(0), modifier = Modifier.size(16.dp)) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        onExpandedChange(false)
+                        onPick(start)
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** Bang lich: cot gio hai ben, hang ngay o tren va duoi, cac viec ve theo gio. */
+@Composable
+private fun TimetableGrid(
+    days: List<Long>,
+    today: Long,
+    todayIndex: Int,
+    nowMinute: Int,
+    placedByDay: List<List<PlacedItem>>,
+    deadlinesByDay: List<List<Pair<Board, Task>>>,
+    window: HourWindow,
+    zoom: CalendarZoom,
+    hScroll: ScrollState,
+    onPrevWeek: () -> Unit,
+    onNextWeek: () -> Unit,
+    onTapSlot: (dayIndex: Int, minute: Int) -> Unit,
+    onOpenTask: (Board, Task) -> Unit
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, HeaderBlueDark, RoundedCornerShape(8.dp))
+    ) {
+        val gridWidth = maxWidth - SideWidth * 2
+        val dayWidth: Dp = gridWidth / zoom.visibleDays
+        val short = dayWidth < 56.dp
+        val hasDeadlines = deadlinesByDay.any { it.isNotEmpty() }
+
+        // Che do 5 ngay: tu keo toi hom nay neu hom nay nam ngoai 5 cot dau.
+        LaunchedEffect(days.first(), zoom) {
+            val dayPx = with(density) { dayWidth.toPx() }
+            val firstVisible = if (todayIndex >= zoom.visibleDays) todayIndex - zoom.visibleDays + 1 else 0
+            hScroll.scrollTo((firstVisible * dayPx).toInt())
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(GridBackground)
+        ) {
+            DayHeaderRow(days, today, dayWidth, short, hScroll, onPrevWeek, onNextWeek)
+
+            if (hasDeadlines) {
+                Row(Modifier.fillMaxWidth().height(DeadlineHeight)) {
+                    SideLabel("Hạn", DeadlineHeight)
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .horizontalScroll(hScroll)
+                    ) {
+                        deadlinesByDay.forEach { list -> DeadlineCell(list, dayWidth, onOpenTask) }
+                    }
+                    SideLabel("", DeadlineHeight)
+                }
+            }
+
+            Row(Modifier.fillMaxWidth().height(HourHeight * window.hours)) {
+                HourColumn(window)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .horizontalScroll(hScroll)
+                ) {
+                    GridBody(
+                        days = days,
+                        todayIndex = todayIndex,
+                        nowMinute = nowMinute,
+                        placedByDay = placedByDay,
+                        today = today,
+                        dayWidth = dayWidth,
+                        window = window,
+                        narrow = short,
+                        onTapSlot = onTapSlot,
+                        onOpenTask = onOpenTask
+                    )
+                }
+                HourColumn(window)
+            }
+
+            // Hang cuoi lap lai tieu de giong thoi khoa bieu.
+            DayHeaderRow(days, today, dayWidth, short, hScroll, onPrevWeek, onNextWeek)
+        }
+    }
+}
+
+@Composable
+private fun DayHeaderRow(
+    days: List<Long>,
+    today: Long,
+    dayWidth: Dp,
+    short: Boolean,
+    scroll: ScrollState,
+    onPrevWeek: () -> Unit,
+    onNextWeek: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth().height(HeaderHeight)) {
+        CornerArrow(left = true, onClick = onPrevWeek)
+        Row(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .horizontalScroll(scroll)
+        ) {
+            days.forEach { day -> DayHeaderCell(day, today, dayWidth, short) }
+        }
+        CornerArrow(left = false, onClick = onNextWeek)
+    }
+}
+
 @Composable
 private fun CornerArrow(left: Boolean, onClick: () -> Unit) {
     Box(
@@ -429,7 +608,7 @@ private fun CornerArrow(left: Boolean, onClick: () -> Unit) {
             },
             contentDescription = if (left) "Tuần trước" else "Tuần sau",
             tint = Color.White,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -443,25 +622,7 @@ private fun SideLabel(text: String, height: Dp) {
             .background(HeaderBlue),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun DayHeaderRow(
-    days: List<Long>,
-    today: Long,
-    dayWidth: Dp,
-    short: Boolean,
-    scroll: ScrollState,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier
-            .fillMaxHeight()
-            .horizontalScroll(scroll)
-    ) {
-        days.forEach { day -> DayHeaderCell(day, today, dayWidth, short) }
+        Text(text, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -469,7 +630,7 @@ private fun DayHeaderRow(
 private fun DayHeaderCell(day: Long, today: Long, dayWidth: Dp, short: Boolean) {
     val (name, date) = dayLabel(day, short)
     val isToday = day == today
-    val isSunday = LocalDate.ofEpochDay(day).dayOfWeek.value == 7
+    val isSunday = weekdayIndex(day) == 6
     Column(
         Modifier
             .width(dayWidth)
@@ -489,14 +650,16 @@ private fun DayHeaderCell(day: Long, today: Long, dayWidth: Dp, short: Boolean) 
         Text(
             text = name,
             color = if (isSunday && !isToday) SundayRed else Color.White,
-            fontSize = 12.sp,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
         Text(
             text = date,
-            color = Color.White.copy(alpha = 0.85f),
-            fontSize = 10.sp,
+            color = Color.White.copy(alpha = 0.8f),
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
             maxLines = 1
         )
     }
@@ -512,7 +675,7 @@ private fun DeadlineCell(list: List<Pair<Board, Task>>, dayWidth: Dp, onOpenTask
                 drawLine(Line, Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx())
                 drawLine(Line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             }
-            .padding(horizontal = 3.dp, vertical = 4.dp),
+            .padding(horizontal = 2.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val first = list.firstOrNull()
@@ -523,16 +686,16 @@ private fun DeadlineCell(list: List<Pair<Board, Task>>, dayWidth: Dp, onOpenTask
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(RoundedCornerShape(4.dp))
                     .background(Danger.copy(alpha = if (done) 0.08f else 0.18f))
                     .clickable { onOpenTask(board, task) }
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 3.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Text(
                     text = task.title,
                     color = if (done) TextLow else TextHi,
-                    fontSize = 10.sp,
+                    fontSize = 9.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textDecoration = if (done) TextDecoration.LineThrough else null
@@ -542,8 +705,8 @@ private fun DeadlineCell(list: List<Pair<Board, Task>>, dayWidth: Dp, onOpenTask
                 Text(
                     "+${list.size - 1}",
                     color = TextMid,
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(start = 3.dp)
+                    fontSize = 9.sp,
+                    modifier = Modifier.padding(start = 2.dp)
                 )
             }
         }
@@ -551,14 +714,9 @@ private fun DeadlineCell(list: List<Pair<Board, Task>>, dayWidth: Dp, onOpenTask
 }
 
 @Composable
-private fun HourColumn(scroll: ScrollState, left: Boolean, onFooterClick: () -> Unit) {
-    Column(
-        Modifier
-            .width(SideWidth)
-            .fillMaxHeight()
-            .verticalScroll(scroll)
-    ) {
-        for (hour in 0 until 24) {
+private fun HourColumn(window: HourWindow) {
+    Column(Modifier.width(SideWidth)) {
+        for (hour in window.first until window.last) {
             Box(
                 Modifier
                     .width(SideWidth)
@@ -577,13 +735,13 @@ private fun HourColumn(scroll: ScrollState, left: Boolean, onFooterClick: () -> 
                 Text(
                     text = formatMinuteOfDay(hour * 60),
                     color = Color.White,
-                    fontSize = 11.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
                 )
             }
         }
-        CornerArrow(left = left, onClick = onFooterClick)
     }
 }
 
@@ -595,7 +753,8 @@ private fun GridBody(
     placedByDay: List<List<PlacedItem>>,
     today: Long,
     dayWidth: Dp,
-    compact: Boolean,
+    window: HourWindow,
+    narrow: Boolean,
     onTapSlot: (dayIndex: Int, minute: Int) -> Unit,
     onOpenTask: (Board, Task) -> Unit
 ) {
@@ -603,7 +762,7 @@ private fun GridBody(
     Box(
         Modifier
             .width(dayWidth * days.size)
-            .height(HourHeight * 24)
+            .height(HourHeight * window.hours)
             .drawBehind {
                 val dayPx = dayWidth.toPx()
                 val hourPx = HourHeight.toPx()
@@ -611,13 +770,13 @@ private fun GridBody(
                     drawRect(
                         color = TodayGreen.copy(alpha = 0.07f),
                         topLeft = Offset(todayIndex * dayPx, 0f),
-                        size = androidx.compose.ui.geometry.Size(dayPx, size.height)
+                        size = Size(dayPx, size.height)
                     )
                 }
-                for (h in 0..24) {
+                for (h in 0..window.hours) {
                     val y = h * hourPx
                     drawLine(Line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                    if (h < 24) {
+                    if (h < window.hours) {
                         drawLine(
                             LineSoft,
                             Offset(0f, y + hourPx / 2f),
@@ -632,12 +791,13 @@ private fun GridBody(
                     drawLine(Line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                 }
             }
-            .pointerInput(days, dayWidth) {
+            .pointerInput(days, dayWidth, window) {
                 detectTapGestures { offset ->
                     val dayPx = dayWidth.toPx()
                     val halfHourPx = HourHeight.toPx() / 2f
                     val dayIndex = (offset.x / dayPx).toInt().coerceIn(0, days.lastIndex)
-                    val minute = ((offset.y / halfHourPx).toInt() * 30).coerceIn(0, MINUTES_PER_DAY - 30)
+                    val minute = (window.startMinute + (offset.y / halfHourPx).toInt() * 30)
+                        .coerceIn(window.startMinute, window.endMinute - 30)
                     onTapSlot(dayIndex, minute)
                 }
             }
@@ -645,26 +805,26 @@ private fun GridBody(
         placedByDay.forEachIndexed { dayIndex, placed ->
             placed.forEach { p ->
                 val columnWidth = dayWidth / p.columns
-                val top = HourHeight * (p.item.start / 60f)
+                val top = HourHeight * ((p.item.start - window.startMinute) / 60f)
                 val visualMinutes = maxOf(p.item.end - p.item.start, 30)
                 val height = HourHeight * (visualMinutes / 60f)
                 EventBlock(
                     placed = p,
                     isToday = days[dayIndex] == today,
-                    compact = compact,
+                    narrow = narrow || p.columns > 1,
                     modifier = Modifier
                         .offset(x = dayWidth * dayIndex + columnWidth * p.column, y = top)
                         .width(columnWidth)
                         .height(height)
-                        .padding(1.5.dp),
+                        .padding(1.dp),
                     onClick = { onOpenTask(p.item.board, p.item.task) }
                 )
             }
         }
 
         // Vach do "bay gio".
-        if (todayIndex >= 0) {
-            val y = HourHeight * (nowMinute / 60f)
+        if (todayIndex >= 0 && nowMinute >= window.startMinute && nowMinute < window.endMinute) {
+            val y = HourHeight * ((nowMinute - window.startMinute) / 60f)
             Box(
                 Modifier
                     .offset(x = dayWidth * todayIndex, y = y - 1.dp)
@@ -674,8 +834,8 @@ private fun GridBody(
             )
             Box(
                 Modifier
-                    .offset(x = dayWidth * todayIndex - 4.dp, y = y - 5.dp)
-                    .size(10.dp)
+                    .offset(x = dayWidth * todayIndex - 3.dp, y = y - 4.dp)
+                    .size(8.dp)
                     .background(Danger, CircleShape)
             )
         }
@@ -686,7 +846,7 @@ private fun GridBody(
 private fun EventBlock(
     placed: PlacedItem,
     isToday: Boolean,
-    compact: Boolean,
+    narrow: Boolean,
     modifier: Modifier,
     onClick: () -> Unit
 ) {
@@ -696,16 +856,16 @@ private fun EventBlock(
     // Viec lap lai moi ngay: chi ngay hom nay moi biet da xong hay chua.
     val done = task.status == TaskStatus.DONE && (!item.repeating || isToday)
     val borderColor = if (placed.conflict) ConflictYellow else accent
-    val small = TextStyle(fontSize = if (compact) 9.sp else 10.sp, lineHeight = if (compact) 11.sp else 12.sp)
+    val small = TextStyle(fontSize = 9.sp, lineHeight = 11.sp)
 
     Box(
         modifier
             .alpha(if (done) 0.55f else 1f)
-            .clip(RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(accent.copy(alpha = 0.20f))
-            .border(1.dp, borderColor.copy(alpha = 0.9f), RoundedCornerShape(5.dp))
+            .border(1.dp, borderColor.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = if (compact) 3.dp else 5.dp, vertical = 3.dp)
+            .padding(horizontal = if (narrow) 2.dp else 4.dp, vertical = 2.dp)
     ) {
         Column {
             Row(verticalAlignment = Alignment.Top) {
@@ -714,50 +874,55 @@ private fun EventBlock(
                         Icons.Filled.Check,
                         null,
                         tint = accent,
-                        modifier = Modifier.size(11.dp).padding(top = 1.dp)
+                        modifier = Modifier.size(10.dp).padding(top = 1.dp)
                     )
-                    Spacer(Modifier.width(2.dp))
+                    Spacer(Modifier.width(1.dp))
                 }
                 Text(
                     text = task.title.ifBlank { "(Chưa đặt tên)" },
                     style = small.copy(fontWeight = FontWeight.Bold),
                     color = TextHi,
-                    maxLines = if (compact) 4 else 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     textDecoration = if (done) TextDecoration.LineThrough else null,
                     modifier = Modifier.weight(1f, fill = false)
                 )
             }
-            if (!compact) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Giờ: " + task.timeRangeText().orEmpty(),
-                        style = small,
-                        color = Color(0xFFB9D3FF),
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip
-                    )
-                    if (task.remindBefore != null) {
-                        Spacer(Modifier.width(2.dp))
-                        Icon(Icons.Filled.Notifications, null, tint = Color(0xFFB9D3FF), modifier = Modifier.size(9.dp))
-                    }
-                    if (item.repeating) {
-                        Spacer(Modifier.width(2.dp))
-                        Icon(Icons.Filled.Refresh, null, tint = Color(0xFFB9D3FF), modifier = Modifier.size(9.dp))
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (narrow) {
+                        compactTimeRange(item.start, task.endMinute)
+                    } else {
+                        "Giờ: " + task.timeRangeText().orEmpty()
+                    },
+                    style = small,
+                    color = TimeBlue,
+                    maxLines = 2
+                )
+                if (!narrow && task.remindBefore != null) {
+                    Spacer(Modifier.width(2.dp))
+                    Icon(Icons.Filled.Notifications, null, tint = TimeBlue, modifier = Modifier.size(9.dp))
                 }
-                if (task.note.isNotBlank()) {
-                    Text(
-                        text = task.note.trim(),
-                        style = small,
-                        color = TextMid,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                if (!narrow && item.repeating) {
+                    Spacer(Modifier.width(2.dp))
+                    Icon(Icons.Filled.Refresh, null, tint = TimeBlue, modifier = Modifier.size(9.dp))
                 }
-                if (placed.conflict) {
-                    Text("Trùng giờ", style = small.copy(fontWeight = FontWeight.SemiBold), color = ConflictYellow)
-                }
+            }
+            if (task.note.isNotBlank()) {
+                Text(
+                    text = task.note.trim(),
+                    style = small,
+                    color = TextMid,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (placed.conflict) {
+                Text(
+                    if (narrow) "Trùng" else "Trùng giờ",
+                    style = small.copy(fontWeight = FontWeight.SemiBold),
+                    color = ConflictYellow
+                )
             }
         }
     }

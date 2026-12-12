@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TaskFlow</string>
+
+    <!-- Tien ich man hinh chinh -->
+    <string name="widget_agenda_label">Lịch sắp tới</string>
+    <string name="widget_agenda_description">Việc của từng ngày, lướt xuống để xem các ngày tiếp theo.</string>
+    <string name="widget_agenda_title">Lịch sắp tới</string>
+    <string name="widget_week_label">Lịch tuần</string>
+    <string name="widget_week_description">Lịch tuần dạng thời khóa biểu, lướt lên để xem các giờ khác. Bấm ‹ › để đổi tuần.</string>
+    <string name="widget_week_title">Lịch tuần</string>
+    <string name="widget_this_week">Hôm nay</string>
+    <string name="widget_prev_week">Tuần trước</string>
+    <string name="widget_next_week">Tuần sau</string>
 </resources>

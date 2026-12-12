@@ -23,25 +23,26 @@ object DemoData {
         val monday = weekStartOf(today)
         val millis = System.currentTimeMillis()
 
-        val school = Board(
-            name = "Lịch học",
-            accent = 0,
-            tasks = listOf(
-                Task(
-                    title = "Mỹ thuật cơ bản",
-                    note = "Mã: MUL13149 · Nhóm: 02 · Phòng: 2A08",
-                    startDate = monday,
-                    startMinute = 7 * 60,
-                    endMinute = 9 * 60 + 30,
-                    remindBefore = 15
-                ),
-                Task(title = "Lập trình Android", note = "Phòng: 2B12", startDate = monday + 1, startMinute = 13 * 60, endMinute = 15 * 60 + 30, remindBefore = 30),
-                Task(title = "Toán rời rạc", note = "Phòng: 2A15", startDate = monday + 2, startMinute = 9 * 60 + 45, endMinute = 11 * 60 + 15),
-                Task(title = "Tiếng Anh 2", note = "Phòng: 2E04", startDate = monday + 3, startMinute = 7 * 60, endMinute = 8 * 60 + 30),
-                Task(title = "Cơ sở dữ liệu", note = "Phòng: 2B21", startDate = monday + 4, startMinute = 13 * 60, endMinute = 16 * 60 + 15),
-                Task(title = "Nộp báo cáo thực tập", startDate = monday, dueDate = monday + 4, priority = Priority.HIGH)
+        // Thoi khoa bieu tuan nay va tuan sau (de tien ich "Lịch sắp tới" co cac ngay tiep theo).
+        val classes = ArrayList<Task>()
+        for (week in 0..1) {
+            val start = monday + 7L * week
+            classes += Task(
+                title = "Mỹ thuật cơ bản",
+                note = "Mã: MUL13149 · Nhóm: 02 · Phòng: 2A08",
+                startDate = start,
+                startMinute = 7 * 60,
+                endMinute = 9 * 60 + 30,
+                remindBefore = 15
             )
-        )
+            classes += Task(title = "Lập trình Android", note = "Phòng: 2B12", startDate = start + 1, startMinute = 13 * 60, endMinute = 15 * 60 + 30, remindBefore = 30)
+            classes += Task(title = "Toán rời rạc", note = "Phòng: 2A15", startDate = start + 2, startMinute = 9 * 60 + 45, endMinute = 11 * 60 + 15)
+            classes += Task(title = "Tiếng Anh 2", note = "Phòng: 2E04", startDate = start + 3, startMinute = 7 * 60, endMinute = 8 * 60 + 30)
+            classes += Task(title = "Cơ sở dữ liệu", note = "Phòng: 2B21", startDate = start + 4, startMinute = 13 * 60, endMinute = 16 * 60 + 15)
+        }
+        classes += Task(title = "Nộp báo cáo thực tập", startDate = monday, dueDate = monday + 4, priority = Priority.HIGH)
+        classes += Task(title = "Nộp bài tập lớn", startDate = monday, dueDate = today + 3, priority = Priority.HIGH)
+        val school = Board(name = "Lịch học", accent = 0, tasks = classes)
         val morning = Board(
             name = "Buổi sáng",
             accent = 2,

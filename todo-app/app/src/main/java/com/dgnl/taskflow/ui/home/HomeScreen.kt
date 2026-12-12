@@ -70,7 +70,6 @@ import com.dgnl.taskflow.data.doneRatio
 import com.dgnl.taskflow.data.isOverdue
 import com.dgnl.taskflow.data.formatMinuteOfDay
 import com.dgnl.taskflow.ui.calendar.itemsForDay
-import com.dgnl.taskflow.ui.common.AppIcons
 import com.dgnl.taskflow.ui.common.ConfirmDialog
 import com.dgnl.taskflow.ui.common.EmptyState
 import com.dgnl.taskflow.ui.common.SearchHint
@@ -99,8 +98,7 @@ fun HomeScreen(
     boards: List<Board>,
     repository: TaskRepository,
     onOpenBoard: (String) -> Unit,
-    onOpenCalendar: () -> Unit = {},
-    onOpenAssistant: () -> Unit = {}
+    onOpenCalendar: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -235,14 +233,6 @@ fun HomeScreen(
                     },
                     tint = accentAt(0),
                     onClick = onOpenCalendar,
-                    modifier = Modifier.weight(1f)
-                )
-                ShortcutTile(
-                    icon = AppIcons.Sparkle,
-                    title = "Trợ lý Claude",
-                    subtitle = "Nhờ thêm, sửa việc",
-                    tint = Color(0xFFE8A27C),
-                    onClick = onOpenAssistant,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -624,7 +614,7 @@ private fun BoardSearchRow(
     }
 }
 
-/** O loi tat tren trang chu (Lich tuan, Tro ly Claude). */
+/** O loi tat tren trang chu (Lich tuan). */
 @Composable
 private fun ShortcutTile(
     icon: ImageVector,

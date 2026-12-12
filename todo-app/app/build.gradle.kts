@@ -26,8 +26,8 @@ android {
         applicationId = "com.dgnl.taskflow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -89,11 +89,6 @@ android {
             excludes += setOf(
                 "/META-INF/{AL2.0,LGPL2.1}",
                 "/META-INF/DEPENDENCIES",
-                "/META-INF/INDEX.LIST",
-                "/META-INF/LICENSE*",
-                "/META-INF/NOTICE*",
-                "/META-INF/versions/**",
-                "/META-INF/native-image/**",
                 "DebugProbesKt.bin",
                 "kotlin-tooling-metadata.json"
             )
@@ -115,11 +110,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
-
-    // Thu vien chinh thuc cua Anthropic de goi Claude.
-    implementation(libs.anthropic.java)
-    // Cung phien ban voi Kotlin cua app (thu vien tren keo ban cu hon).
-    implementation(libs.kotlin.reflect)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

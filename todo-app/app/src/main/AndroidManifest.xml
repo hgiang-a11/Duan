@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Tro ly Claude goi may chu cua Anthropic qua mang. -->
-    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Hien thong bao nhac viec (Android 13 tro len phai xin quyen). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Dat lai bao thuc nhac viec sau khi khoi dong lai may. -->
@@ -54,6 +52,42 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Tien ich 2x2 "Lich sap toi": danh sach viec theo tung ngay. -->
+        <receiver
+            android:name=".widget.AgendaWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_agenda_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_agenda_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.AgendaWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- Tien ich 4x2 "Lich tuan": luoi thoi khoa bieu, nut doi tuan. -->
+        <receiver
+            android:name=".widget.WeekWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_week_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_week_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.WeekWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 
 </manifest>

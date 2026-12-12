@@ -6,6 +6,7 @@ import android.content.Intent
 import com.dgnl.taskflow.TaskFlowApp
 import com.dgnl.taskflow.data.TaskStatus
 import com.dgnl.taskflow.data.planReminder
+import com.dgnl.taskflow.widget.WidgetUpdater
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.time.ZoneId
@@ -14,7 +15,7 @@ import java.time.ZoneId
  * Nhan cac bao thuc cua app:
  *  - [ACTION_REMIND]: den luc nhac mot viec -> hien thong bao.
  *  - [ACTION_MARK_DONE]: bam "Da xong" tren thong bao.
- *  - [ACTION_MIDNIGHT]: 0h -> dat lai cac danh sach lap lai moi ngay.
+ *  - [ACTION_MIDNIGHT]: 0h -> dat lai cac danh sach lap lai moi ngay, doi tien ich sang ngay moi.
  */
 class AlarmReceiver : BroadcastReceiver() {
 
@@ -75,6 +76,8 @@ class AlarmReceiver : BroadcastReceiver() {
 
         repository.flushNow()
         app.reminders.sync(repository.state.value.boards)
+        // Sang ngay moi: tien ich lich doi "hôm nay" va quay ve tuan hien tai.
+        if (intent.action == ACTION_MIDNIGHT) runCatching { WidgetUpdater.onNewDay(app) }
     }
 
     companion object {
@@ -110,6 +113,7 @@ class SystemEventReceiver : BroadcastReceiver() {
                     repository.awaitLoaded()
                     if (repository.runDailyResets()) repository.flushNow()
                     app.reminders.sync(repository.state.value.boards, force = true)
+                    runCatching { WidgetUpdater.refreshAll(app) }
                 }
             } catch (_: Throwable) {
             } finally {

@@ -3,4 +3,20 @@
     <color name="ink">#FF07080B</color>
     <color name="icon_bg">#FF0B0C10</color>
     <color name="transparent">#00000000</color>
+
+    <!-- Tien ich man hinh chinh (giong khung lich trong app) -->
+    <color name="widget_surface">#F50E1015</color>
+    <color name="widget_frame">#FF2B4F8C</color>
+    <color name="widget_header">#FF173F80</color>
+    <color name="widget_day_header">#FF1C56B0</color>
+    <color name="widget_today">#FF1F9D57</color>
+    <color name="widget_grid">#FF0C0F15</color>
+    <color name="widget_line">#FF1E2633</color>
+    <color name="widget_hour">#FF101722</color>
+    <color name="widget_time">#FFB9D3FF</color>
+    <color name="widget_item">#FF161B25</color>
+    <color name="widget_item_pressed">#FF222A38</color>
+    <color name="widget_text_hi">#FFF1F4F9</color>
+    <color name="widget_text_mid">#FFA4AEBF</color>
+    <color name="widget_text_low">#FF6C7788</color>
 </resources>
