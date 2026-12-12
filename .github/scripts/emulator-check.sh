@@ -21,6 +21,12 @@ shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null 
 tap() { python3 .github/scripts/ui_tap.py "$1"; }
 back() { adb shell input keyevent 4; sleep 1.5; }
 
+# Mo man hinh tu kiem tra o che do $1. Co "-S" (dung han app truoc khi mo): neu khong,
+# lan mo thu hai chi dua cua so cu len truoc, Android bo qua che do moi va khong chay gi ca.
+start_selftest() {
+  adb shell am start -S -W -n "$SELFTEST" --es mode "$1" | grep -iE "warning|error" || true
+}
+
 wait_log() { # $1 = mode, $2 = so giay toi da
   local mode="$1" limit="$2" i line
   for i in $(seq 1 "$limit"); do
@@ -54,7 +60,7 @@ fi
 adb logcat -c
 
 note "1) Tu kiem tra tro ly Claude (may chu gia tren 127.0.0.1)"
-adb shell am start -W -n "$SELFTEST" --es mode sdk >/dev/null
+start_selftest sdk
 result=$(wait_log sdk 240)
 adb logcat -d -s TaskFlowSelfTest:* AndroidRuntime:E > "$OUT/selftest-sdk.txt"
 echo "$result"
@@ -67,7 +73,7 @@ case "$result" in
 esac
 
 note "2) Du lieu mau va chup man hinh"
-adb shell am start -W -n "$SELFTEST" --es mode seed >/dev/null
+start_selftest seed
 seed=$(wait_log seed 60)
 echo "$seed"
 case "$seed" in *"SELFTEST OK seed"*) ;; *) fail "Khong nap duoc du lieu mau: $seed" ;; esac
