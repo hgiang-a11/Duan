@@ -88,7 +88,7 @@ object Notifications {
             else -> "ngày " + LocalDate.ofEpochDay(plan.occurrenceDay).format(DateTimeFormatter.ofPattern("dd/MM"))
         }
         val lead = when {
-            minutesLeft > 1 -> "Bắt đầu sau ${formatDurationVi(minutesLeft)} (${formatMinuteOfDay(start)} $dayWord)"
+            minutesLeft >= 1 -> "Bắt đầu sau ${formatDurationVi(minutesLeft)} (${formatMinuteOfDay(start)} $dayWord)"
             minutesLeft >= -1 -> "Đến giờ rồi: ${formatMinuteOfDay(start)}"
             else -> "Đã bắt đầu lúc ${formatMinuteOfDay(start)}"
         }

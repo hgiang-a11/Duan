@@ -186,7 +186,7 @@ fun CalendarScreen(
                     Icon(Icons.Filled.ArrowDropDown, "Chọn tuần", tint = TextLow)
                 }
                 Text(
-                    text = weekRangeText(weekStart) + if (weekCount > 0) " · $weekCount việc có giờ" else "",
+                    text = weekRangeText(weekStart) + if (weekCount > 0) " · $weekCount việc" else "",
                     style = MaterialTheme.typography.labelMedium,
                     color = TextLow,
                     maxLines = 1,

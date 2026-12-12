@@ -372,6 +372,7 @@ fun BoardScreen(
                                 listState = listStates.getValue(status),
                                 showIndicator = manualOrder,
                                 compactLane = true,
+                                repeatDaily = board.repeatDaily,
                                 onAdd = { onCreateTask(status) },
                                 onOpenTask = onOpenTask,
                                 onMoveTask = { task, target ->
@@ -404,6 +405,7 @@ fun BoardScreen(
                                 listState = listStates.getValue(status),
                                 showIndicator = manualOrder,
                                 compactLane = false,
+                                repeatDaily = board.repeatDaily,
                                 onAdd = { onCreateTask(status) },
                                 onOpenTask = onOpenTask,
                                 onMoveTask = { task, target ->
@@ -453,7 +455,7 @@ fun BoardScreen(
                                 clip = false
                             }
                     ) {
-                        TaskCardContent(task = flying)
+                        TaskCardContent(task = flying, repeatDaily = board.repeatDaily)
                     }
                 }
             }
@@ -880,6 +882,7 @@ private fun BoardLane(
     listState: LazyListState,
     showIndicator: Boolean,
     compactLane: Boolean,
+    repeatDaily: Boolean,
     onAdd: () -> Unit,
     onOpenTask: (Task) -> Unit,
     onMoveTask: (Task, TaskStatus) -> Unit,
@@ -974,6 +977,7 @@ private fun BoardLane(
                         task = task,
                         drag = drag,
                         ghost = isGhost,
+                        repeatDaily = repeatDaily,
                         onOpen = { onOpenTask(task) },
                         onMove = { target -> onMoveTask(task, target) },
                         onCycleStatus = { onCycleTask(task) },

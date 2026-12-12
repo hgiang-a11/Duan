@@ -40,6 +40,20 @@ fun describeDue(dueEpochDay: Long, today: Long = todayEpochDay()): String {
     }
 }
 
+/** Ngay kem thu, ngan gon: "Hôm nay", "Ngày mai", "Hôm qua", "T2 07/12", "CN 13/12". */
+fun formatDayWithWeekday(epochDay: Long, today: Long = todayEpochDay()): String =
+    when (epochDay - today) {
+        0L -> "Hôm nay"
+        1L -> "Ngày mai"
+        -1L -> "Hôm qua"
+        else -> {
+            val date = LocalDate.ofEpochDay(epochDay)
+            val dow = date.dayOfWeek.value // 1 = thu Hai ... 7 = Chu nhat
+            val weekday = if (dow == 7) "CN" else "T${dow + 1}"
+            "$weekday ${date.format(shortDayFormatter)}"
+        }
+    }
+
 /** Mo ta ngay bat dau. */
 fun describeStart(startEpochDay: Long, today: Long = todayEpochDay()): String {
     val diff = startEpochDay - today

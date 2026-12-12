@@ -78,6 +78,7 @@ import com.dgnl.taskflow.data.timeRangeText
 import com.dgnl.taskflow.ui.common.Pill
 import com.dgnl.taskflow.ui.common.describeDue
 import com.dgnl.taskflow.ui.common.formatDayShort
+import com.dgnl.taskflow.ui.common.formatDayWithWeekday
 import com.dgnl.taskflow.ui.common.todayEpochDay
 import com.dgnl.taskflow.ui.theme.Danger
 import com.dgnl.taskflow.ui.theme.Ink
@@ -200,6 +201,7 @@ private fun StatusToggle(status: TaskStatus, onCycle: (() -> Unit)?) {
 fun TaskCardContent(
     task: Task,
     modifier: Modifier = Modifier,
+    repeatDaily: Boolean = false,
     onCycleStatus: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -264,9 +266,13 @@ fun TaskCardContent(
                 )
             }
 
-            val showStart = task.startDate > today
+            val timeRange = task.timeRangeText()
+            // Viec mot lan co gio nhung khong phai hom nay: ghi kem ngay (vd "T2 07/12 · 07:00 – 09:30")
+            // de nhieu buoi cua cung mot mon khong trong giong het nhau.
+            val datedTime = timeRange != null && !repeatDaily && task.startDate != today
+            val timeText = if (datedTime) "${formatDayWithWeekday(task.startDate, today)} · $timeRange" else timeRange
+            val showStart = task.startDate > today && !datedTime
             val showPriority = task.priority != Priority.NORMAL
-            val timeText = task.timeRangeText()
             if (task.dueDate != null || showStart || showPriority || timeText != null) {
                 Spacer(Modifier.height(9.dp))
                 FlowRow(
@@ -319,6 +325,7 @@ fun DraggableTaskCard(
     task: Task,
     drag: BoardDragState,
     ghost: Boolean,
+    repeatDaily: Boolean = false,
     onOpen: () -> Unit,
     onMove: (TaskStatus) -> Unit,
     onCycleStatus: () -> Unit,
@@ -389,6 +396,7 @@ fun DraggableTaskCard(
     ) {
         TaskCardContent(
             task = task,
+            repeatDaily = repeatDaily,
             onCycleStatus = onCycleStatus,
             trailing = {
                 Box {
