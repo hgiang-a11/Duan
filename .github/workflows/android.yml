@@ -5,15 +5,21 @@ on:
     paths:
       - 'todo-app/**'
       - '.github/workflows/android.yml'
+      - '.github/scripts/**'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: taskflow-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build APK
+    name: Build va kiem thu
     runs-on: ubuntu-latest
+    timeout-minutes: 50
 
     steps:
       - name: Lay ma nguon
@@ -30,17 +36,49 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build ban debug va ban release
+      - name: Kiem thu tu dong (unit test)
         working-directory: todo-app
-        run: gradle :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Doi ten file APK
+      - name: Build ban release va ban tu kiem tra
+        working-directory: todo-app
+        env:
+          # Khoa ky rieng (khong bat buoc, xem README). Neu khong dat, ky bang khoa debug tam thoi.
+          TASKFLOW_KEYSTORE_BASE64: ${{ secrets.TASKFLOW_KEYSTORE_BASE64 }}
+          TASKFLOW_KEYSTORE_PASSWORD: ${{ secrets.TASKFLOW_KEYSTORE_PASSWORD }}
+          TASKFLOW_KEY_ALIAS: ${{ secrets.TASKFLOW_KEY_ALIAS }}
+          TASKFLOW_KEY_PASSWORD: ${{ secrets.TASKFLOW_KEY_PASSWORD }}
+        run: |
+          if [ -n "${TASKFLOW_KEYSTORE_BASE64:-}" ]; then
+            echo "$TASKFLOW_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/taskflow-private.keystore"
+            export TASKFLOW_KEYSTORE="$RUNNER_TEMP/taskflow-private.keystore"
+            echo "Dung khoa ky rieng tu GitHub Secrets."
+          fi
+          gradle :app:assembleRelease :app:assembleSelftest --no-daemon --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+
+      - name: Ghi lai loi (neu co)
+        if: failure()
         working-directory: todo-app
         run: |
-          mkdir -p ../artifacts
-          cp app/build/outputs/apk/release/app-release.apk ../artifacts/TaskFlow-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../artifacts/TaskFlow-debug.apk
-          ls -la ../artifacts
+          for f in app/build/outputs/mapping/*/missing_rules.txt; do
+            if [ -f "$f" ]; then
+              echo "== $f"; cat "$f"
+              echo "::error title=R8 thieu lop ($f)::$(grep -v '^#' "$f" | tr '\n' ' ' | cut -c1-900)"
+            fi
+          done
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            if [ -f "$f" ] && grep -q "<failure" "$f"; then
+              echo "::error title=Unit test that bai::$(basename "$f") $(grep -m1 -o 'message="[^"]*"' "$f" | cut -c1-600)"
+            fi
+          done
+
+      - name: Gom file APK
+        run: |
+          mkdir -p artifacts
+          cp todo-app/app/build/outputs/apk/release/app-release.apk artifacts/TaskFlow-release.apk
+          cp todo-app/app/build/outputs/apk/selftest/app-selftest.apk artifacts/TaskFlow-selftest.apk
+          ls -la artifacts
 
       - name: Tai APK len Actions
         uses: actions/upload-artifact@v4
@@ -50,16 +88,105 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Dua APK len muc Releases de tai truc tiep
-        if: github.ref == 'refs/heads/claude/android-todo-list-app-jcqt33' || github.ref == 'refs/heads/main'
+  emulator:
+    name: Chay thu tren may ao Android ${{ matrix.api }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 34]
+
+    steps:
+      - name: Lay ma nguon
+        uses: actions/checkout@v4
+
+      - name: Lay file APK
+        uses: actions/download-artifact@v4
+        with:
+          name: TaskFlow-apk
+          path: artifacts
+
+      - name: Bat tang toc ao hoa (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Chay may ao va kiem tra app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.api >= 30 && 'google_apis' || 'default' }}
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/emulator-check.sh ${{ matrix.api }}
+
+      - name: Tai ket qua len Actions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-api${{ matrix.api }}
+          path: artifacts/ci
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    name: Dua APK len Releases
+    needs: [build, emulator]
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/task-repeat-notifications-calendar-l3cdl8'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Lay file APK
+        uses: actions/download-artifact@v4
+        with:
+          name: TaskFlow-apk
+          path: artifacts
+
+      - name: Lay anh chup tu may ao
+        uses: actions/download-artifact@v4
+        with:
+          pattern: emulator-api*
+          path: screens
+
+      - name: Cap nhat ban phat hanh taskflow-latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           TAG="taskflow-latest"
+          NOTES="TaskFlow 1.1.0: danh sách lặp lại mỗi ngày (0h tự đặt lại), giờ và nhắc việc bằng thông báo, lịch tuần kiểu thời khoá biểu, trợ lý Claude thêm/sửa việc. Tải TaskFlow-release.apk và cài lên điện thoại Android 8.0 trở lên."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifacts/TaskFlow-release.apk artifacts/TaskFlow-debug.apk --clobber
+            gh release upload "$TAG" artifacts/TaskFlow-release.apk --clobber
+            gh release delete-asset "$TAG" TaskFlow-debug.apk -y || true
+            gh release edit "$TAG" --title "TaskFlow 1.1.0 - bản mới nhất" --notes "$NOTES"
           else
-            gh release create "$TAG" artifacts/TaskFlow-release.apk artifacts/TaskFlow-debug.apk \
-              --title "TaskFlow - ban moi nhat" \
-              --notes "App to-do list 3 cot keo tha. Tai file TaskFlow-release.apk va cai len dien thoai Android (can bat Cai dat tu nguon khong xac dinh)."
+            gh release create "$TAG" artifacts/TaskFlow-release.apk --target "$GITHUB_SHA" \
+              --title "TaskFlow 1.1.0 - bản mới nhất" --notes "$NOTES"
           fi
+
+      - name: Luu anh chup kiem tra (ban phat hanh taskflow-ci)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="taskflow-ci"
+          mkdir -p upload
+          for dir in screens/emulator-api*/api*; do
+            api=$(basename "$dir")
+            for f in "$dir"/*.png; do
+              [ -f "$f" ] && cp "$f" "upload/$api-$(basename "$f")"
+            done
+          done
+          (cd screens && zip -qr ../upload/ci-logs.zip .)
+          ls -la upload
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "TaskFlow - ảnh chụp kiểm tra tự động" \
+              --notes "Ảnh chụp màn hình và nhật ký từ lần chạy thử trên máy ảo gần nhất (không phải bản để cài)."
+          fi
+          gh release upload "$TAG" upload/* --clobber

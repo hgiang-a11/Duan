@@ -52,7 +52,13 @@ data class Task(
     val dueDate: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    /** Gio bat dau trong ngay, tinh bang so phut tu 0h (0..1439). null = viec khong co gio. */
+    val startMinute: Int? = null,
+    /** Gio ket thuc (so phut tu 0h), luon lon hon [startMinute]. null = khong dat. */
+    val endMinute: Int? = null,
+    /** Nhac truoc gio bat dau bao nhieu phut. null = khong nhac. Chi co y nghia khi co [startMinute]. */
+    val remindBefore: Int? = null
 )
 
 @Immutable
@@ -62,7 +68,11 @@ data class Board(
     val accent: Int = 0,
     val layout: BoardLayout = BoardLayout.COLUMNS,
     val createdAt: Long = System.currentTimeMillis(),
-    val tasks: List<Task> = emptyList()
+    val tasks: List<Task> = emptyList(),
+    /** Danh sach lap lai moi ngay: dung 0h, moi viec ben trong quay ve "Chua lam". */
+    val repeatDaily: Boolean = false,
+    /** Ngay (epochDay) gan nhat da dat lai cac viec cua danh sach lap lai. */
+    val lastResetDay: Long = LocalDate.now().toEpochDay()
 )
 
 @Immutable

@@ -27,11 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,6 +68,9 @@ import com.dgnl.taskflow.data.TaskStatus
 import com.dgnl.taskflow.data.countOf
 import com.dgnl.taskflow.data.doneRatio
 import com.dgnl.taskflow.data.isOverdue
+import com.dgnl.taskflow.data.formatMinuteOfDay
+import com.dgnl.taskflow.ui.calendar.itemsForDay
+import com.dgnl.taskflow.ui.common.AppIcons
 import com.dgnl.taskflow.ui.common.ConfirmDialog
 import com.dgnl.taskflow.ui.common.EmptyState
 import com.dgnl.taskflow.ui.common.SearchHint
@@ -92,7 +98,9 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     boards: List<Board>,
     repository: TaskRepository,
-    onOpenBoard: (String) -> Unit
+    onOpenBoard: (String) -> Unit,
+    onOpenCalendar: () -> Unit = {},
+    onOpenAssistant: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -108,6 +116,11 @@ fun HomeScreen(
     val totalTasks = boards.sumOf { it.tasks.size }
     val doingTasks = boards.sumOf { board -> board.countOf(TaskStatus.DOING) }
     val overdueTasks = boards.sumOf { board -> board.tasks.count { it.isOverdue(today) } }
+
+    val timedToday = remember(boards, today) { itemsForDay(boards, today) }
+    val nextTimed = timedToday.firstOrNull { item ->
+        item.task.status != TaskStatus.DONE && item.end > java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+    }
 
     val visibleBoards = remember(boards, query) {
         val keyword = query.trim().lowercase()
@@ -206,6 +219,34 @@ fun HomeScreen(
                 }
             }
 
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = if (boards.isEmpty()) 10.dp else 0.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ShortcutTile(
+                    icon = Icons.Filled.DateRange,
+                    title = "Lịch tuần",
+                    subtitle = when {
+                        nextTimed != null -> "${formatMinuteOfDay(nextTimed.start)} · ${nextTimed.task.title}"
+                        timedToday.isNotEmpty() -> "${timedToday.size} việc có giờ hôm nay"
+                        else -> "Xem việc theo giờ"
+                    },
+                    tint = accentAt(0),
+                    onClick = onOpenCalendar,
+                    modifier = Modifier.weight(1f)
+                )
+                ShortcutTile(
+                    icon = AppIcons.Sparkle,
+                    title = "Trợ lý Claude",
+                    subtitle = "Nhờ thêm, sửa việc",
+                    tint = Color(0xFFE8A27C),
+                    onClick = onOpenAssistant,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             if (visibleBoards.isEmpty()) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     if (boards.isEmpty()) {
@@ -257,6 +298,19 @@ fun HomeScreen(
                             onMoveDown = {
                                 if (index >= 0 && index < boards.lastIndex) {
                                     repository.moveBoard(index, index + 1)
+                                }
+                            },
+                            onToggleRepeat = {
+                                val enable = !board.repeatDaily
+                                repository.setBoardRepeatDaily(board.id, enable)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        if (enable) {
+                                            "\"${board.name}\" sẽ tự đặt lại lúc 0h mỗi ngày"
+                                        } else {
+                                            "Đã tắt lặp lại cho \"${board.name}\""
+                                        }
+                                    )
                                 }
                             },
                             onDelete = { deletingId = board.id }
@@ -368,6 +422,7 @@ private fun BoardCard(
     onDuplicate: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onToggleRepeat: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -419,6 +474,21 @@ private fun BoardCard(
                         onClick = {
                             menuOpen = false
                             onRename()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (board.repeatDaily) "Tắt lặp lại mỗi ngày" else "Lặp lại mỗi ngày") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                null,
+                                tint = if (board.repeatDaily) accent else TextMid,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onToggleRepeat()
                         }
                     )
                     DropdownMenuItem(
@@ -495,6 +565,9 @@ private fun BoardCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(end = 8.dp)
         ) {
+            if (board.repeatDaily) {
+                Pill(text = "Hằng ngày · 0h đặt lại", color = accent, filled = true, icon = Icons.Filled.Refresh)
+            }
             Pill(text = "$todo chưa làm", color = StatusTodoColor, leadingDot = true)
             Pill(text = "$doing đang làm", color = StatusDoingColor, leadingDot = true)
             Pill(text = "$done đã làm", color = StatusDoneColor, leadingDot = true)
@@ -546,6 +619,52 @@ private fun BoardSearchRow(
                 style = MaterialTheme.typography.labelMedium,
                 color = if (overdue > 0) Danger else TextLow,
                 maxLines = 1
+            )
+        }
+    }
+}
+
+/** O loi tat tren trang chu (Lich tuan, Tro ly Claude). */
+@Composable
+private fun ShortcutTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier
+            .background(Surface1, RoundedCornerShape(16.dp))
+            .border(1.dp, Line, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .background(tint.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextHi,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextLow,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

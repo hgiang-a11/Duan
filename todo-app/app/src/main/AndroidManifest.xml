@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Tro ly Claude goi may chu cua Anthropic qua mang. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hien thong bao nhac viec (Android 13 tro len phai xin quyen). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Dat lai bao thuc nhac viec sau khi khoi dong lai may. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Bao thuc dung gio: Android 12 dung quyen SCHEDULE_EXACT_ALARM, Android 13+ dung USE_EXACT_ALARM (app lich / nhac viec). -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
     <application
         android:name=".TaskFlowApp"
         android:allowBackup="true"
@@ -25,6 +37,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Nhan bao thuc nhac viec, bao thuc 0h va nut "Đã xong" tren thong bao (chi trong app). -->
+        <receiver
+            android:name=".notify.AlarmReceiver"
+            android:exported="false" />
+
+        <!-- Su kien he thong: khoi dong lai may, cap nhat app, doi gio / mui gio. -->
+        <receiver
+            android:name=".notify.SystemEventReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

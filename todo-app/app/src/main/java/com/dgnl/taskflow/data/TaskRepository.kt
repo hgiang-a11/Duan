@@ -7,13 +7,12 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 
@@ -24,11 +23,15 @@ import java.time.LocalDate
  * khong bao gio phai cho o cung. Moi thay doi se duoc ghi xuong mot file JSON nho o bo nho
  * rieng cua app, chay tren luong nen (IO) nen khong lam giat giao dien.
  */
-class TaskRepository(context: Context, private val scope: CoroutineScope) {
+class TaskRepository(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val fileName: String = FILE_NAME
+) {
 
     private val appContext = context.applicationContext
-    private val file: File by lazy { File(appContext.filesDir, FILE_NAME) }
-    private val tempFile: File by lazy { File(appContext.filesDir, "$FILE_NAME.tmp") }
+    private val file: File by lazy { File(appContext.filesDir, fileName) }
+    private val tempFile: File by lazy { File(appContext.filesDir, "$fileName.tmp") }
 
     private val writeLock = Mutex()
 
@@ -37,19 +40,93 @@ class TaskRepository(context: Context, private val scope: CoroutineScope) {
 
     init {
         scope.launch(Dispatchers.IO) {
-            val boards = runCatching { readFromDisk() }.getOrDefault(emptyList())
+            val loaded = runCatching { readFromDisk() }.getOrDefault(emptyList())
+            // Neu app tat qua dem thi dat lai ngay cac danh sach lap lai moi ngay truoc khi hien.
+            val boards = resetDailyBoards(loaded, LocalDate.now().toEpochDay(), System.currentTimeMillis())
             _state.update { it.copy(boards = boards, loaded = true) }
+            if (boards !== loaded) persist()
         }
+    }
+
+    /** Cho den khi du lieu da doc xong tu file. */
+    suspend fun awaitLoaded() {
+        state.first { it.loaded }
+    }
+
+    /**
+     * Bien doi toan bo du lieu mot cach nguyen tu tu trang thai MOI NHAT
+     * (dung cho tro ly Claude). [block] co the bi goi lai neu du lieu vua doi giua chung,
+     * nen no phai la ham thuan (khong tu thay doi gi ben ngoai).
+     */
+    fun transformBoards(block: (List<Board>) -> List<Board>) {
+        while (true) {
+            val current = _state.value
+            val next = block(current.boards)
+            if (next === current.boards) return
+            if (_state.compareAndSet(current, current.copy(boards = next))) {
+                persist()
+                return
+            }
+        }
+    }
+
+    /** Thay toan bo du lieu bang [replacement], chi khi du lieu hien tai van dung la [expected]. */
+    fun replaceBoardsIf(expected: List<Board>, replacement: List<Board>): Boolean {
+        val current = _state.value
+        if (current.boards != expected) return false
+        if (!_state.compareAndSet(current, current.copy(boards = replacement))) return false
+        persist()
+        return true
+    }
+
+    /** Tim mot viec theo id trong tat ca danh sach. */
+    fun findTask(taskId: String): Pair<Board, Task>? {
+        _state.value.boards.forEach { board ->
+            board.tasks.firstOrNull { it.id == taskId }?.let { return board to it }
+        }
+        return null
     }
 
     // ------------------------------------------------------------------
     // Danh sach (board)
     // ------------------------------------------------------------------
 
-    fun createBoard(name: String, accent: Int): String {
-        val board = Board(name = name.trim().ifEmpty { "Danh sách mới" }, accent = accent)
+    fun createBoard(name: String, accent: Int, repeatDaily: Boolean = false): String {
+        val board = Board(
+            name = name.trim().ifEmpty { "Danh sách mới" },
+            accent = accent,
+            repeatDaily = repeatDaily
+        )
         mutate { it + board }
         return board.id
+    }
+
+    /**
+     * Bat/tat che do lap lai moi ngay. Khi bat, tien do hom nay duoc giu nguyen;
+     * tu 0h dem nay moi viec se tu quay ve "Chua lam".
+     */
+    fun setBoardRepeatDaily(boardId: String, enabled: Boolean) {
+        val today = LocalDate.now().toEpochDay()
+        mutate { boards ->
+            boards.map {
+                if (it.id == boardId) it.copy(repeatDaily = enabled, lastResetDay = today) else it
+            }
+        }
+    }
+
+    /**
+     * Dat lai cac danh sach lap lai moi ngay neu da sang ngay moi (goi luc 0h, khi mo app...).
+     * Tra ve true neu co danh sach duoc dat lai.
+     */
+    fun runDailyResets(
+        today: Long = LocalDate.now().toEpochDay(),
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (!_state.value.loaded) return false
+        val before = _state.value.boards
+        if (resetDailyBoards(before, today, nowMillis) === before) return false
+        mutate { resetDailyBoards(it, today, nowMillis) }
+        return true
     }
 
     /** Ghi nho kieu hien thi (cot doc / hang ngang) rieng cho tung danh sach. */
@@ -117,21 +194,22 @@ class TaskRepository(context: Context, private val scope: CoroutineScope) {
     // ------------------------------------------------------------------
 
     fun addTask(boardId: String, task: Task, toTop: Boolean = false) {
+        val clean = task.normalizedTimes()
         mutateBoard(boardId) { board ->
             val tasks = if (toTop) {
-                val sameColumn = board.tasks.indexOfFirst { it.status == task.status }
+                val sameColumn = board.tasks.indexOfFirst { it.status == clean.status }
                 board.tasks.toMutableList().apply {
-                    add(if (sameColumn >= 0) sameColumn else size, task)
+                    add(if (sameColumn >= 0) sameColumn else size, clean)
                 }
             } else {
-                board.tasks + task
+                board.tasks + clean
             }
             board.copy(tasks = tasks)
         }
     }
 
     fun updateTask(boardId: String, task: Task) {
-        val stamped = task.copy(
+        val stamped = task.normalizedTimes().copy(
             updatedAt = System.currentTimeMillis(),
             completedAt = when {
                 task.status == TaskStatus.DONE && task.completedAt == null -> System.currentTimeMillis()
@@ -248,10 +326,13 @@ class TaskRepository(context: Context, private val scope: CoroutineScope) {
     /** Ghi ngay lap tuc (goi khi app chuyen sang chay nen). */
     fun flush() {
         scope.launch(Dispatchers.IO) {
-            withContext(NonCancellable) {
-                writeLock.withLock { runCatching { writeToDisk(_state.value.boards) } }
-            }
+            withContext(NonCancellable) { writeLatest() }
         }
+    }
+
+    /** Ghi xuong file va cho ghi xong (dung trong bo nhan bao thuc truoc khi he thong dung app). */
+    suspend fun flushNow() {
+        withContext(Dispatchers.IO + NonCancellable) { writeLatest() }
     }
 
     private inline fun mutate(crossinline block: (List<Board>) -> List<Board>) {
@@ -264,44 +345,22 @@ class TaskRepository(context: Context, private val scope: CoroutineScope) {
     }
 
     private fun persist() {
-        val snapshot = _state.value.boards
-        scope.launch(Dispatchers.IO) {
-            writeLock.withLock { runCatching { writeToDisk(snapshot) } }
+        scope.launch(Dispatchers.IO) { writeLatest() }
+    }
+
+    /**
+     * Luon ghi trang thai MOI NHAT (khong ghi ban chup cu), nen du cac lan ghi
+     * chay lech thu tu thi file cuoi cung van dung.
+     */
+    private suspend fun writeLatest() {
+        writeLock.withLock {
+            if (!_state.value.loaded) return@withLock
+            runCatching { writeToDisk(_state.value.boards) }
         }
     }
 
     private fun writeToDisk(boards: List<Board>) {
-        val root = JSONObject()
-        root.put("version", SCHEMA_VERSION)
-        val boardArray = JSONArray()
-        boards.forEach { board ->
-            val bo = JSONObject()
-            bo.put("id", board.id)
-            bo.put("name", board.name)
-            bo.put("accent", board.accent)
-            bo.put("layout", board.layout.id)
-            bo.put("createdAt", board.createdAt)
-            val taskArray = JSONArray()
-            board.tasks.forEach { task ->
-                val to = JSONObject()
-                to.put("id", task.id)
-                to.put("title", task.title)
-                to.put("note", task.note)
-                to.put("status", task.status.id)
-                to.put("priority", task.priority.id)
-                to.put("startDate", task.startDate)
-                task.dueDate?.let { to.put("dueDate", it) }
-                to.put("createdAt", task.createdAt)
-                to.put("updatedAt", task.updatedAt)
-                task.completedAt?.let { to.put("completedAt", it) }
-                taskArray.put(to)
-            }
-            bo.put("tasks", taskArray)
-            boardArray.put(bo)
-        }
-        root.put("boards", boardArray)
-
-        val payload = root.toString()
+        val payload = TaskJson.encode(boards)
         tempFile.writeText(payload)
         if (!tempFile.renameTo(file)) {
             file.writeText(payload)
@@ -312,53 +371,18 @@ class TaskRepository(context: Context, private val scope: CoroutineScope) {
     private fun readFromDisk(): List<Board> {
         if (!file.exists()) return emptyList()
         val text = file.readText()
-        if (text.isBlank()) return emptyList()
-        val root = JSONObject(text)
-        val boardArray = root.optJSONArray("boards") ?: return emptyList()
-        val boards = ArrayList<Board>(boardArray.length())
-        for (i in 0 until boardArray.length()) {
-            val bo = boardArray.optJSONObject(i) ?: continue
-            val taskArray = bo.optJSONArray("tasks") ?: JSONArray()
-            val tasks = ArrayList<Task>(taskArray.length())
-            for (j in 0 until taskArray.length()) {
-                val to = taskArray.optJSONObject(j) ?: continue
-                val title = to.optString("title")
-                val created = to.optLong("createdAt", System.currentTimeMillis())
-                tasks.add(
-                    Task(
-                        id = to.optString("id", java.util.UUID.randomUUID().toString()),
-                        title = title,
-                        note = to.optString("note", ""),
-                        status = TaskStatus.from(to.optString("status")),
-                        priority = Priority.from(to.optString("priority")),
-                        startDate = to.optLong("startDate", LocalDate.now().toEpochDay()),
-                        dueDate = if (to.has("dueDate") && !to.isNull("dueDate")) to.optLong("dueDate") else null,
-                        createdAt = created,
-                        updatedAt = to.optLong("updatedAt", created),
-                        completedAt = if (to.has("completedAt") && !to.isNull("completedAt")) {
-                            to.optLong("completedAt")
-                        } else {
-                            null
-                        }
-                    )
-                )
+        return try {
+            TaskJson.decode(text)
+        } catch (e: Exception) {
+            // File hong: giu lai mot ban sao de khong mat han du lieu cu, roi bat dau lai tu dau.
+            runCatching {
+                File(appContext.filesDir, "$fileName.broken-${System.currentTimeMillis()}").writeText(text)
             }
-            boards.add(
-                Board(
-                    id = bo.optString("id", java.util.UUID.randomUUID().toString()),
-                    name = bo.optString("name", "Danh sách"),
-                    accent = bo.optInt("accent", 0),
-                    layout = BoardLayout.from(bo.optString("layout")),
-                    createdAt = bo.optLong("createdAt", System.currentTimeMillis()),
-                    tasks = tasks
-                )
-            )
+            emptyList()
         }
-        return boards
     }
 
     private companion object {
         const val FILE_NAME = "taskflow.json"
-        const val SCHEMA_VERSION = 1
     }
 }

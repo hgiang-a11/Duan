@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +72,8 @@ fun Pill(
     color: Color,
     modifier: Modifier = Modifier,
     filled: Boolean = false,
-    leadingDot: Boolean = false
+    leadingDot: Boolean = false,
+    icon: ImageVector? = null
 ) {
     Row(
         modifier = modifier
@@ -93,6 +96,9 @@ fun Pill(
                     .size(6.dp)
                     .background(color, CircleShape)
             )
+        }
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(11.dp))
         }
         Text(
             text = text,

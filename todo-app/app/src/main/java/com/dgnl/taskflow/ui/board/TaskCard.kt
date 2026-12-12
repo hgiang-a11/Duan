@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -73,6 +74,7 @@ import com.dgnl.taskflow.data.Task
 import com.dgnl.taskflow.data.TaskStatus
 import com.dgnl.taskflow.data.isDueToday
 import com.dgnl.taskflow.data.isOverdue
+import com.dgnl.taskflow.data.timeRangeText
 import com.dgnl.taskflow.ui.common.Pill
 import com.dgnl.taskflow.ui.common.describeDue
 import com.dgnl.taskflow.ui.common.formatDayShort
@@ -104,6 +106,9 @@ fun statusColor(status: TaskStatus): Color = when (status) {
 }
 
 private val CardShape = RoundedCornerShape(14.dp)
+
+/** Mau cua nhan gio tren the (xanh nhat, giong o lich). */
+private val TimeColor = Color(0xFF7FB2FF)
 
 /** Trang thai ke tiep khi cham vao vong tron tren the: Chua lam -> Dang lam -> Da lam -> Chua lam. */
 fun nextStatus(status: TaskStatus): TaskStatus = when (status) {
@@ -261,13 +266,21 @@ fun TaskCardContent(
 
             val showStart = task.startDate > today
             val showPriority = task.priority != Priority.NORMAL
-            if (task.dueDate != null || showStart || showPriority) {
+            val timeText = task.timeRangeText()
+            if (task.dueDate != null || showStart || showPriority || timeText != null) {
                 Spacer(Modifier.height(9.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
+                    if (timeText != null) {
+                        Pill(
+                            text = timeText,
+                            color = if (done) TextLow else TimeColor,
+                            icon = if (task.remindBefore != null) Icons.Filled.Notifications else null
+                        )
+                    }
                     task.dueDate?.let { due ->
                         val color = when {
                             done -> TextLow

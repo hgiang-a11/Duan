@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -310,6 +311,19 @@ fun BoardScreen(
                     repository.pushOverdueToToday(board.id)
                     scope.launch {
                         snackbarHostState.showSnackbar("Đã dời các việc quá hạn sang hôm nay")
+                    }
+                },
+                onToggleRepeat = {
+                    val enable = !board.repeatDaily
+                    repository.setBoardRepeatDaily(board.id, enable)
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            if (enable) {
+                                "Đã bật lặp lại: đúng 0h mỗi ngày các việc sẽ quay về \"Chưa làm\""
+                            } else {
+                                "Đã tắt lặp lại mỗi ngày"
+                            }
+                        )
                     }
                 },
                 onDelete = { showDeleteBoard = true }
@@ -590,6 +604,7 @@ private fun BoardHeader(
     onSort: (BoardSort) -> Unit,
     onClearDone: () -> Unit,
     onPushOverdue: () -> Unit,
+    onToggleRepeat: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -632,6 +647,7 @@ private fun BoardHeader(
                     append("${board.tasks.size} việc")
                     append(" · ")
                     append("$done đã xong")
+                    if (board.repeatDaily) append(" · lặp mỗi ngày")
                     if (overdue > 0) append(" · $overdue quá hạn")
                 },
                 style = MaterialTheme.typography.labelMedium,
@@ -675,6 +691,23 @@ private fun BoardHeader(
                     onClick = {
                         menuOpen = false
                         sortOpen = true
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(if (board.repeatDaily) "Tắt lặp lại mỗi ngày" else "Lặp lại mỗi ngày (0h tự đặt lại)")
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            null,
+                            tint = if (board.repeatDaily) accent else TextMid,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onToggleRepeat()
                     }
                 )
                 DropdownMenuItem(
