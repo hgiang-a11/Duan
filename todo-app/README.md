@@ -60,6 +60,8 @@ tiện ích muốn dùng ra màn hình. Có thể giữ lên tiện ích để k
 - Chạm vào một việc trên tiện ích để mở thẳng việc đó trong app; chạm vào tên ngày, ô trống hoặc
   tiêu đề để mở màn hình lịch đúng tuần đó.
 - Việc đã xong bị gạch ngang; việc của danh sách lặp lại mỗi ngày chỉ hiện "đã xong" cho hôm nay.
+- Trên tiện ích 4x2, nếu trong cùng một giờ có nhiều việc bắt đầu, ô chỉ đủ chỗ ghi tên việc đầu
+  tiên kèm "+1", "+2"... cho số việc còn lại; mở màn hình lịch trong app để xem đủ.
 - Tiện ích tự cập nhật ngay khi bạn thêm / sửa việc trong app, và tự chuyển sang ngày mới lúc 0h.
 
 ### Bỏ trợ lý Claude
