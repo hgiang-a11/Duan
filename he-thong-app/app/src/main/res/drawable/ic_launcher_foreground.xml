@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer chamfered octagonal titanium shield -->
+    <path android:pathData="M54,22 L78,34 L82,62 L54,86 L26,62 L30,34 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="26"
+                android:startY="22"
+                android:endX="82"
+                android:endY="86"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#9AA3AE" />
+                <item android:offset="0.28" android:color="#3A4048" />
+                <item android:offset="0.65" android:color="#191C20" />
+                <item android:offset="1.0" android:color="#69717B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Recessed matte black inner shield -->
+    <path
+        android:pathData="M54,26 L74,36 L77.5,60 L54,81 L30.5,60 L34,36 Z"
+        android:fillColor="#0D0F12" />
+    <!-- Engraved champagne brass inner chevron / monolith H -->
+    <path
+        android:pathData="M43,39 L48,39 L48,51 L60,51 L60,39 L65,39 L65,69 L60,69 L60,56 L48,56 L48,69 L43,69 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="43"
+                android:startY="39"
+                android:endX="65"
+                android:endY="69"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#F0DEB2" />
+                <item android:offset="0.5" android:color="#C9A86A" />
+                <item android:offset="1.0" android:color="#7B6235" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Specular hairline highlight along top-left bevel -->
+    <path
+        android:pathData="M30,34 L54,22 L78,34"
+        android:strokeWidth="1.2"
+        android:strokeColor="#B8FFFFFF"
+        android:fillColor="#00000000" />
+</vector>

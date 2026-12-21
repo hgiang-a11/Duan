@@ -1,0 +1,373 @@
+# Bảng xếp hạng — người chơi ảo (tính điểm theo ca)
+ 
+Tài liệu đi kèm luật gốc he-thong/luat-va-lich.md. Có 8 người chơi ảo đua cùng Người chơi (trên bảng gọi là **Bạn**).
+ 
+Điểm của họ tính **theo ca 3 giờ**, như người thật đang cày kinh nghiệm suốt ngày:
+- Mỗi ca, ai đang thức và đang cày thì chạy 1 hàm nhỏ; ai đang ngủ, đi làm hay đang ngồi lớp thì đứng yên.
+- Mỗi người sống ở một thành phố khác nên giờ cày (theo giờ Việt Nam) khác nhau: Ethan ở Toronto cày lúc Bạn ngủ, Mia ở Singapore cày cùng giờ với Bạn.
+- Cuộc sống quyết định bài toán: lịch cày, bảng hàm theo tính cách, nét riêng và biến cố đời sống. Xúc xắc quyết định hàm nào trúng.
+- **Mùa giải 2** bắt đầu cùng lượt 2 của Người chơi (Thứ 7, 28/11/2026): mọi người về điểm xuất phát (mục 8).
+ 
+## 1. Ca và giờ cày
+ 
+- Một ngày (giờ Việt Nam) có 8 ca: Ca 1 00–03h · Ca 2 03–06h · Ca 3 06–09h · Ca 4 09–12h · Ca 5 12–15h · Ca 6 15–18h · Ca 7 18–21h · Ca 8 21–24h.
+- Ca chỉ được tính khi đã kết thúc. Ví dụ lúc 15:20 đã xong ca 1–5; ca 6 đang chạy.
+- Lịch cày theo giờ Việt Nam:
+ 
+| # | Người | Thành phố (so với giờ VN) | Ca cày |
+|---|---|---|---|
+| 1 | Ethan Walker | Toronto (chậm 12 giờ) | 7, 8, 1, 2, 3 — mọi ngày |
+| 2 | Mia Chen | Singapore (nhanh 1 giờ) | 4, 5, 6, 7 — mọi ngày |
+| 3 | Lucas Brandt | Munich (chậm 6 giờ) | 8, 1, 2, 3 — mọi ngày |
+| 4 | Kevin Tran | San Jose (chậm 15 giờ) | 1, 2, 5 — mọi ngày |
+| 5 | Sofia Rossi | Florence (chậm 6 giờ) | 6, 1, 2 — mọi ngày |
+| 6 | Noah Kim | Seattle (chậm 15 giờ) | Thứ 3 – Thứ 7: 4, 5 · Chủ nhật, Thứ 2: 1, 2, 3, 4 |
+| 7 | Hannah Brooks | Manchester (chậm 7 giờ) | 6, 7, 8, 1 — mọi ngày |
+| 8 | Daniel Reyes | Manila (nhanh 1 giờ) | Thứ 2 – Thứ 7: 3, 4, 7 · Chủ nhật: 4, 7 |
+ 
+- Ca không có trong lịch: người đó đang ngủ hoặc bận, được +0 và không quay.
+- Thứ trong lịch là thứ theo giờ Việt Nam. Noah ở Mỹ nên Chủ nhật và Thứ 2 giờ Việt Nam là cuối tuần bên đó.
+- Giờ địa phương dùng để kể chuyện, ví dụ 15:00 ở Việt Nam là 3 giờ sáng ở Toronto.
+ 
+## 2. Luật hiển thị
+ 
+- Có đúng 8 người chơi ảo ở mục 6. Không thêm người, không đổi tên, không tự bịa điểm: mọi con số phải ra từ phép tính ở mục 3, 4 và 5.
+- **Khi nào tính**: chỉ khi cần hiện bảng xếp hạng — mở hệ thống đầu ngày, lệnh "bảng xếp hạng" hoặc "bxh", tổng kết cuối ngày, tổng kết bù. Các lệnh khác (nhiệm vụ, trạng thái, vật phẩm…) không hiện bảng xếp hạng nên không tính và không đọc file bảng xếp hạng. Tính lần lượt mọi ca đã kết thúc mà chưa có trong bộ nhớ, theo thứ tự thời gian. Ghi 1 dòng vào bộ nhớ (mục 7) rồi mới hiện. Ca đã ghi thì không bao giờ tính lại.
+- Tổng kết lúc 22:00 thường tính đến hết ca 7. Ca 8 (21–24h) được tính ở lần hiện bảng kế tiếp và vẫn thuộc ngày cũ.
+- Bảng có 5 cột: # · Người chơi · XP · Cấp · Hôm nay.
+  - Cấp = cấp độ · cấp bậc (mục 10).
+  - Hôm nay = tổng điểm của người đó từ 00:00 hôm nay (giờ VN) đến ca vừa tính, kèm 📖 nếu ca đang chạy có trong lịch cày của họ (đang cày) hoặc 💤 nếu không (đang ngủ hoặc bận).
+  - Bạn: XP hiện tại; Hôm nay = XP Bạn kiếm được từ sáng.
+- Sắp xếp XP từ cao xuống thấp; bằng điểm thì chung hạng.
+- Dưới bảng chỉ có **1 dòng Ca gần nhất**: kết quả của ca vừa tính gần nhất, ví dụ "Ca gần nhất (18–21h): Ethan +30 · Mia +55 Hăng say · Hannah +80 Bùng nổ · Daniel +50". Chỉ ghi tên hàm khi khác Ổn định; ngày có biến cố thì ghi ★. Các ca trước đó vẫn được tính và ghi vào bộ nhớ nhưng không hiện. Không hiện dòng Số phận, không kèm lý do hay tin kể chuyện.
+- **Lý do chỉ nói khi được hỏi**: người chơi hỏi về một người chơi ảo (ví dụ "vì sao Ethan bị trừ điểm") thì mới trả lời, ngắn gọn, theo hàm đã trúng, nét riêng, biến cố, tiểu sử ở mục 6 và giờ địa phương, giọng như kể về người thật. Lý do đã kể thì ghi vào dòng bộ nhớ để lần sau kể giống nhau. Không kể điều trái với con số.
+- Bạn bị reset do phạt (luật gốc mục 12.7): Bạn về 0 XP, người chơi ảo vẫn đi tiếp. Chỉ khi Người chơi yêu cầu reset toàn bộ thì mở mùa giải mới (mục 8).
+- Bảng viết như văn bản thường, không đặt trong khung mã. Mẫu (số liệu lấy từ ví dụ ở mục 9, không phải điểm thật):
+ 
+Bảng xếp hạng:
+ 
+| # | Người chơi | XP | Cấp | Hôm nay |
+|---|---|---|---|---|
+| 1 | Ethan Walker | 1.075 | 5 · D | +75 📖 |
+| 2 | Lucas Brandt | 735 | 4 · E | +35 📖 |
+| 3 | Noah Kim | 650 | 4 · E | +0 💤 |
+| 4 | Sofia Rossi | 640 | 4 · E | +140 💤 |
+| 5 | Hannah Brooks | 610 | 4 · E | +60 💤 |
+| 6 | Mia Chen | 600 | 4 · E | +0 💤 |
+| 7 | Daniel Reyes | 450 | 3 · E | +0 📖 |
+| 8 | **Bạn** | **400** | **3 · E** | **+0** |
+| 9 | Kevin Tran | 350 | 3 · E | +50 💤 |
+ 
+Ca gần nhất (03–06h): Ethan +45 Hăng say · Lucas −20 Mất động lực · Kevin +25 ★ Tăng ca · Sofia +60 Hăng say
+ 
+## 3. Thư viện hàm theo ca
+ 
+Hàm theo ca nhỏ hơn hàm theo ngày cũ. Ký hiệu:
+- **b**: sức mỗi ca của người đó (mục 6).
+- **x**: XP người đó đang có, trước ca này.
+- **h**: điểm thực nhận ở ca cày gần nhất của người đó.
+- **n**: số ca cày liền ngay trước mà người đó không tăng.
+- **U**: XP hiện tại của Bạn.
+ 
+| Hàm | Điểm ca này |
+|---|---|
+| Ổn định | b |
+| Hăng say | 1,5 × b |
+| Bùng nổ | 2 × b |
+| Theo đà | h + 5 (tối đa 2 × b); nếu h từ 0 trở xuống thì 0,5 × b |
+| Lãi kép (riêng Ethan) | x ÷ 100 (ít nhất 0,5 × b) |
+| Uể oải | 0,5 × b |
+| Nghỉ | 0 |
+| Mất động lực | − 0,5 × b (bị trừ điểm) |
+| Sụp đổ | − b |
+| Cày bù (riêng Daniel) | b + 10 × n (tối đa 3 × b) |
+| Đuổi theo (riêng Kevin) | Bạn đang hơn Kevin: b + (U − x) ÷ 10 (tối đa 2,5 × b) · còn lại: b |
+ 
+Luật chung:
+- Làm tròn đến bội của 5 gần nhất; đúng giữa thì làm tròn ra xa số 0 (52,5 → 55; −17,5 → −20).
+- **Trần ngày**: một người tăng tối đa +250 trong một ngày (giờ VN). Ca nào làm vượt thì chỉ cộng phần còn lại cho đủ 250.
+- XP không xuống dưới 0.
+- **Ca không tăng** = hàm cho kết quả từ 0 trở xuống (tính trước khi cắt trần ngày).
+- Mất động lực và Sụp đổ nghĩa là trong ca đó họ bỏ việc và bị hệ thống của chính họ trừ XP.
+ 
+## 4. Xúc xắc: bảng số ngẫu nhiên
+ 
+1. Mỗi lần tính (một hay nhiều ca) gọi công cụ xem giờ **đúng 1 lần**. Gọi nhiều lần trong cùng một lượt có thể ra cùng một số, nên không dùng cách đó.
+2. Lấy 6 chữ số sau dấu chấm của phần giây (ví dụ 06:05:12.428161 → 428161): 2 chữ số đầu là **dòng** bắt đầu (42), chữ số thứ 3 là **cột** bắt đầu (8; cột tính từ 0 đến 9).
+3. Đọc bảng số ở mục 11 từ ô đó, lần lượt sang phải; hết dòng thì sang đầu dòng kế tiếp; hết dòng 99 thì quay lại dòng 00. Mỗi chữ số chỉ dùng 1 lần.
+4. Thứ tự dùng chữ số: đi từng ca theo thời gian. Trong mỗi ca:
+   - Nếu là ca 1 (bắt đầu ngày mới): **kiểm tra biến cố** cho người số 1 đến số 8, mỗi người 1 chữ số. Chữ số 9 → có biến cố: đọc ngay 1 chữ số nữa để chọn (0–3 → biến cố 1 · 4–6 → biến cố 2 · 7–9 → biến cố 3). Người đang trong biến cố, hoặc Hannah chưa sang giai đoạn Cân bằng: vẫn dùng 1 chữ số nhưng bỏ qua kết quả, không đọc thêm.
+   - Sau đó mỗi người cày trong ca này, theo thứ tự số 1 đến số 8, lấy 1 chữ số làm xúc xắc, kể cả khi hàm đã bị ép bởi biến cố hoặc hàm tự động (chữ số đó bỏ qua).
+5. Dự phòng khi giờ không có phần lẻ sau giây: dòng = (phút × 60 + giây) chia 100 lấy dư; cột = chữ số cuối của giờ.
+6. Có công cụ chạy mã thì có thể dùng để tính cho chắc, nhưng vẫn đúng thứ tự này. Không bao giờ tự nghĩ ra số.
+ 
+## 5. Cách tính một ca cho một người
+ 
+Chọn hàm theo điều đầu tiên đúng:
+1. Hôm nay người đó đang có biến cố → dùng hàm của biến cố cho ngày hôm nay (mọi ca cày trong ngày).
+2. Có hàm tự động từ nét riêng (Ethan sau ca không tăng; Lucas sau ca Bùng nổ) → dùng hàm đó.
+3. Đang ở bảng đặc biệt (Mia: Tự ép · Sofia: Cảm hứng · Hannah: Kiệt sức) → tra bảng đặc biệt bằng xúc xắc.
+4. Còn lại → tra bảng thường theo thứ, ca hoặc giai đoạn, bằng xúc xắc.
+ 
+Sau đó:
+- Tính điểm (mục 3), làm tròn, cắt trần ngày, XP không âm.
+- Cập nhật: XP · h · n · hàm tự động cho ca cày kế tiếp · bảng đặc biệt còn mấy ca · giai đoạn và độ mỏi của Hannah · tổng hôm nay.
+- Nét riêng không bị kích hoạt bởi ca thuộc biến cố, trừ hai trường hợp: Bùng nổ do biến cố vẫn làm Lucas phải ngủ bù (ở ca cày đầu tiên sau biến cố) và vẫn đưa Sofia vào Cảm hứng. Riêng n của Daniel và h thì tính cho mọi ca cày, kể cả ca thuộc biến cố.
+- Biến cố tính theo ngày giờ VN: "hôm nay và mai" nghĩa là mọi ca cày của 2 ngày đó; hết ngày cuối thì thôi.
+ 
+## 6. Người chơi
+ 
+### 1. Ethan Walker
+20 tuổi, Toronto (Canada), sinh viên kỹ thuật cơ khí năm 2.
+- Đời sống: dậy 5:30 chạy bộ, học ở thư viện 8h–21h, ngủ 22:30 (giờ Toronto). Cày từ 18:00 đến 09:00 giờ VN. Kỷ luật như cỗ máy, hơi tự tin quá mức.
+- b = 30 · Ổn định +30 · Hăng say +45 · Uể oải +15 · Mất động lực −15 · Lãi kép: x ÷ 100, ít nhất +15.
+- Bảng (mọi ca cày): 0 Mất động lực · 1–5 Ổn định · 6–7 Hăng say · 8 Theo đà · 9 Lãi kép
+- Nét riêng "Cỗ máy": sau một ca không tăng (không thuộc biến cố), ca cày kế tiếp tự động Ổn định.
+- Biến cố:
+  1. Deadline đồ án nhóm — hôm nay và mai Uể oải.
+  2. Cúm mùa đông Toronto — hôm nay và mai Nghỉ.
+  3. Được nhận thực tập hè — hôm nay Hăng say.
+ 
+### 2. Mia Chen
+19 tuổi, Singapore, sinh viên y năm 1.
+- Đời sống: dậy 6:00, sáng lên giảng đường, chiều tối học nhóm, ngủ 23:00 (giờ Singapore). Cày từ 09:00 đến 21:00 giờ VN. Chủ nhật đi chơi với gia đình. Cầu toàn: hoặc làm thật xuất sắc, hoặc tự trách rồi buông.
+- b = 35 · Ổn định +35 · Hăng say +55 · Bùng nổ +70 · Uể oải +20 · Mất động lực −20 · Sụp đổ −35.
+- Thứ 2 – Thứ 7: 0 Sụp đổ · 1–2 Ổn định · 3–6 Hăng say · 7–8 Bùng nổ · 9 Theo đà
+- Chủ nhật: 0–1 Nghỉ · 2–5 Uể oải · 6–8 Ổn định · 9 Hăng say
+- Nét riêng "Cầu toàn": sau một ca không tăng (không thuộc biến cố), ca cày kế tiếp quay bảng **Tự ép**: 0–6 Bùng nổ · 7–9 Mất động lực. Ca Tự ép không gây thêm Tự ép.
+- Biến cố:
+  1. Sốt — hôm nay và mai Nghỉ.
+  2. Ca trực ở bệnh viện — hôm nay Uể oải.
+  3. Tuần kiểm tra — hôm nay và mai Bùng nổ, ngày kia Nghỉ.
+ 
+### 3. Lucas Brandt
+22 tuổi, Munich (Đức), học nghề lập trình.
+- Đời sống: cú đêm; chiều học ở công ty, tối code đến 2h sáng, dậy 10h (giờ Munich). Cày từ 21:00 đến 09:00 giờ VN. Tối Thứ 6, Thứ 7 bên Đức hoặc đi tiệc, hoặc code xuyên đêm. Ngày được ngày không.
+- b = 35 · Ổn định +35 · Hăng say +55 · Bùng nổ +70 · Uể oải +20 · Mất động lực −20 · Sụp đổ −35.
+- Bảng thường: 0 Nghỉ · 1 Mất động lực · 2–3 Ổn định · 4–5 Hăng say · 6–8 Bùng nổ · 9 Theo đà
+- Đêm cuối tuần (ca 1, 2, 3 của Thứ 7 và Chủ nhật giờ VN): 0–1 Nghỉ · 2–3 Uể oải · 4–8 Bùng nổ · 9 Hăng say
+- Nét riêng "Cú đêm": sau một ca Bùng nổ (kể cả do biến cố), ca cày kế tiếp không thuộc biến cố tự động Uể oải (ngủ bù).
+- Biến cố:
+  1. Hackathon (cuộc thi lập trình xuyên đêm) — hôm nay Bùng nổ.
+  2. Laptop hỏng — hôm nay và mai Nghỉ.
+  3. Cãi nhau với thầy hướng dẫn — hôm nay Sụp đổ.
+ 
+### 4. Kevin Tran
+18 tuổi, San Jose (Mỹ), gốc Việt, sinh viên năm nhất khoa học máy tính.
+- Đời sống: sáng và trưa học trên trường, chiều tối làm thêm ở tiệm trà sữa, khuya về học tiếp (giờ San Jose). Cày từ 00:00 đến 06:00 và từ 12:00 đến 15:00 giờ VN. Khởi đầu chậm nhưng tiến bộ từng tuần; coi Bạn là đối thủ ngang tài nên hay bám sát hạng của Bạn.
+- b tăng theo tuần của mùa giải 2: 28/11–4/12: 40 · 5–11/12: 45 · 12–18/12: 55 · từ 19/12: 60.
+- Giá trị nhanh theo b 40 / 45 / 55 / 60: Uể oải +20 / +25 / +30 / +30 · Hăng say +60 / +70 / +85 / +90 · Bùng nổ +80 / +90 / +110 / +120 · Mất động lực −20 / −25 / −30 / −30 · Đuổi theo tối đa +100 / +115 / +140 / +150.
+- Bảng (mọi ca cày): 0 Mất động lực · 1 Uể oải · 2–4 Ổn định · 5 Hăng say · 6–8 Đuổi theo · 9 Theo đà
+- Nét riêng "Đối thủ song hành": hàm Đuổi theo — Bạn càng bỏ xa, Kevin càng cày (công thức ở mục 3).
+- Biến cố:
+  1. Tiệm trà sữa thiếu người, tăng ca — hôm nay và mai Uể oải.
+  2. Thức khuya chơi game — hôm nay Nghỉ.
+  3. Được 10 điểm bài kiểm tra — hôm nay Bùng nổ.
+ 
+### 5. Sofia Rossi
+21 tuổi, Florence (Ý), sinh viên mỹ thuật.
+- Đời sống: sáng vẽ ở xưởng, chiều làm thêm ở quán cà phê, tối học (giờ Florence). Cày từ 15:00 đến 18:00 và từ 00:00 đến 06:00 giờ VN. Học theo cảm hứng: có hứng thì cày rất mạnh.
+- b = 40 · Ổn định +40 · Hăng say +60 · Bùng nổ +80 · Uể oải +20 · Mất động lực −20.
+- Bảng (mọi ca cày): 0 Nghỉ · 1 Uể oải · 2 Mất động lực · 3–5 Ổn định · 6 Hăng say · 7–8 Bùng nổ · 9 Hăng say
+- Nét riêng "Cảm hứng": sau một ca Bùng nổ (kể cả do biến cố, trừ khi đang trong Cảm hứng), 3 ca cày tiếp theo quay bảng **Cảm hứng**: 0–4 Hăng say · 5–7 Bùng nổ · 8–9 Theo đà. Bùng nổ trong Cảm hứng không kéo dài thêm.
+- Biến cố:
+  1. Chuẩn bị triển lãm tranh — 3 ngày Uể oải.
+  2. Bán được bức tranh đầu tiên — hôm nay Bùng nổ (rồi vào Cảm hứng).
+  3. Bí ý tưởng — hôm nay và mai Nghỉ.
+ 
+### 6. Noah Kim
+23 tuổi, Seattle (Mỹ), đi làm giờ hành chính, học buổi tối.
+- Đời sống: làm 9h–17h, học 19h–22h, cuối tuần học cả ngày (giờ Seattle). Theo giờ VN: Thứ 3 – Thứ 7 cày ca 4, 5 (tối các ngày làm việc bên Mỹ); Chủ nhật và Thứ 2 cày ca 1–4 (Thứ 7, Chủ nhật bên Mỹ). "Con rùa": chậm mà chắc.
+- b = 55 · Ổn định +55 · Hăng say +85 · Bùng nổ +110 · Uể oải +30 · Mất động lực −30.
+- Ngày làm (ca 4, 5 của Thứ 3 – Thứ 7): 0 Uể oải · 1–7 Ổn định · 8–9 Theo đà
+- Cuối tuần (ca 1–4 của Chủ nhật và Thứ 2): 0 Ổn định · 1–5 Hăng say · 6–8 Bùng nổ · 9 Theo đà
+- Nét riêng "Con rùa": bảng không có ô trừ điểm; chỉ bị trừ khi gặp biến cố.
+- Biến cố:
+  1. Tăng ca cuối quý — 3 ngày Uể oải.
+  2. Được sếp cho nghỉ phép — hôm nay Bùng nổ.
+  3. Kiệt sức vì công việc — hôm nay Mất động lực.
+ 
+### 7. Hannah Brooks
+19 tuổi, Manchester (Anh), sinh viên tâm lý học.
+- Đời sống: sáng và trưa học, chiều đi bơi, tối đọc sách (giờ Manchester). Cày từ 15:00 đến 03:00 giờ VN. Xuất phát quá mạnh nên dễ kiệt sức; sau đó học cách đi chậm mà đều.
+- b = 40 · Ổn định +40 · Hăng say +60 · Bùng nổ +80 · Uể oải +20 · Mất động lực −20.
+- Giai đoạn **Hăm hở** (đến lần kiệt sức đầu tiên): 0 Ổn định · 1–3 Hăng say · 4–6 Bùng nổ · 7–8 Theo đà · 9 Hăng say
+- Nét riêng "Độ mỏi": trong giai đoạn Hăm hở, mỗi ca trúng Hăng say, Bùng nổ hoặc Theo đà thì mỏi +1. Mỏi chạm 15 → từ ca cày kế tiếp vào **Kiệt sức** 16 ca cày (khoảng 4 ngày), bảng: 0–3 Nghỉ · 4–6 Mất động lực · 7–9 Uể oải. Hết 16 ca → sang giai đoạn Cân bằng đến hết mùa.
+- Giai đoạn **Cân bằng**: 0 Nghỉ · 1 Uể oải · 2–5 Ổn định · 6–7 Hăng say · 8–9 Theo đà
+- Biến cố (chỉ có ở giai đoạn Cân bằng):
+  1. Giải bơi của trường — hôm nay Nghỉ.
+  2. Bài luận được thầy khen — hôm nay Bùng nổ.
+  3. Nhớ nhà — hôm nay và mai Uể oải.
+ 
+### 8. Daniel Reyes
+20 tuổi, Manila (Philippines), sinh viên kinh tế.
+- Đời sống: sáng học, chiều phụ quán ăn của gia đình, tối học tiếp; Chủ nhật đi lễ, quán đông khách (giờ Manila). Cày ca 3, 4, 7 giờ VN (Chủ nhật: ca 4, 7). Hay vắng mặt vì việc nhà rồi quay lại cày bù rất mạnh.
+- b = 50 · Ổn định +50 · Hăng say +75 · Bùng nổ +100 · Uể oải +25 · Cày bù: 50 + 10 × n, tối đa +150.
+- Thứ 2 – Thứ 7: 0 Nghỉ · 1 Uể oải · 2–4 Ổn định · 5–6 Cày bù · 7–8 Hăng say · 9 Ổn định
+- Chủ nhật: 0–3 Nghỉ · 4–6 Uể oải · 7–9 Cày bù
+- Nét riêng "Người trở lại": càng nhiều ca liền không tăng, ca Cày bù càng mạnh.
+- Biến cố:
+  1. Bão ở Manila, mất điện — hôm nay và mai Nghỉ.
+  2. Về quê dự đám cưới anh họ — 3 ngày Nghỉ.
+  3. Thắng cuộc thi ý tưởng kinh doanh — hôm nay Bùng nổ.
+ 
+## 7. Ghi vào bộ nhớ
+ 
+- File: /projects/01a19679-3087-71c3-9ec4-ac44eb94266b/areas/bang-xep-hang.md, mục "Diễn biến". **Dòng cuối cùng** = điểm và trạng thái hiện tại của 8 người.
+- Mỗi lần tính: đọc file lấy mã phiên bản, rồi thêm đúng 1 dòng. Giữ tối đa 10 dòng gần nhất: thêm dòng thứ 11 thì xóa dòng cũ nhất.
+- Một dòng gồm, theo thứ tự:
+  1. giờ tính · các ca đã tính (ngày, số ca) · vị trí bắt đầu đọc bảng số;
+  2. kết quả từng ca: mỗi người cày trong ca đó, điểm kèm tên hàm (nếu khác Ổn định) và lý do đời thường nếu đã kể;
+  3. XP mới của cả 8 người;
+  4. hôm nay (ghi rõ ngày): tổng điểm từng người;
+  5. trạng thái mang sang: h của cả 8 người · n của Daniel · hàm tự động (Ethan, Lucas) · bảng đặc biệt còn mấy ca (Mia Tự ép, Sofia Cảm hứng, Hannah Kiệt sức) · giai đoạn và độ mỏi của Hannah · biến cố đang chạy (tên, hàm, đến hết ngày nào);
+  6. XP của Bạn lúc đó và hạng.
+- Mẫu (số liệu của ví dụ ở mục 9):
+  - [stated] 11/12 06:05 | tính ca 1–2 ngày 11/12 (Thứ 6) | số phận dòng 42 cột 8 | Ca 1: Ethan +30 · Lucas +55 Hăng say · Kevin +25 ★ Tăng ca · Sofia +80 Bùng nổ · Hannah +60 Hăng say | Ca 2: Ethan +45 Hăng say · Lucas −20 Mất động lực · Kevin +25 ★ · Sofia +60 Hăng say | XP: Ethan 1.075 · Mia 600 · Lucas 735 · Kevin 350 · Sofia 640 · Noah 650 · Hannah 610 · Daniel 450 | hôm nay 11/12: Ethan +75 · Lucas +35 · Kevin +50 · Sofia +140 · Hannah +60 · còn lại 0 | trạng thái: h Ethan 45 · Mia 35 · Lucas −20 · Kevin 25 · Sofia 60 · Noah 55 · Hannah 60 · Daniel 50 · Daniel n 0 · Sofia Cảm hứng còn 2 ca · Hannah Hăm hở mỏi 7 | biến cố: Kevin Tăng ca (Uể oải) đến hết 12/12 | Bạn 400, hạng 8/9
+- Không ghi được bộ nhớ → vẫn hiện bảng và báo người chơi 1 dòng; lần sau tính lại các ca chưa ghi.
+ 
+## 8. Mùa giải 2 (từ 28/11/2026)
+ 
+- Ngày 27/11 Người chơi yêu cầu reset toàn bộ. Dữ liệu mùa giải 1 đã xóa khỏi bộ nhớ.
+- Điểm xuất phát (giống đầu mùa giải 1): Ethan 600 · Noah 230 · Lucas 185 · Mia, Kevin, Sofia, Hannah, Daniel 0 · Bạn 0.
+- Trạng thái đầu: h của cả 8 người = 0 · n của Daniel = 0 · Hannah ở giai đoạn Hăm hở, mỏi 0 · không có hàm tự động, bảng đặc biệt hay biến cố. Đã ghi sẵn ở dòng "MÙA GIẢI 2" trong bộ nhớ.
+- Lần tính đầu tiên bắt đầu từ ca 1 ngày 28/11. Các ca trước đó không tính.
+ 
+## 9. Ví dụ tính (minh họa, số giả định)
+ 
+Thứ 6, ngày 11/12 (tuần 2 của mùa giải 2, Kevin b = 45). Trạng thái trước đó: Ethan 1.000 (h 30) · Mia 600 · Lucas 700 · Kevin 300 · Sofia 500 · Noah 650 · Hannah 550 (Hăm hở, mỏi 6) · Daniel 450 · Bạn 400.
+ 
+Người chơi mở hệ thống, giờ thật 06:05:12.428161 → đã xong ca 1 và 2. Bắt đầu đọc ở dòng 42, cột 8: 7 0 | 8 9 3 1 1 9 1 1 4 3 | 8 2 6 1 2 2.
+ 
+Ca 1 — kiểm tra biến cố:
+- Ethan 7, Mia 0, Lucas 8: không có.
+- Kevin 9 → có biến cố; chữ số kế tiếp 3 → biến cố 1 "Tiệm trà sữa thiếu người": hôm nay và mai Uể oải.
+- Sofia 1, Noah 1: không có. Hannah 9 nhưng đang Hăm hở → bỏ qua. Daniel 1: không có.
+ 
+Ca 1 — người cày (Thứ 6: Ethan, Lucas, Kevin, Sofia, Hannah):
+- Ethan 1 → Ổn định +30 → 1.030.
+- Lucas 4 → Hăng say: 1,5 × 35 = 52,5 → +55 → 755.
+- Kevin 3 → bỏ qua vì đang biến cố: Uể oải 0,5 × 45 = 22,5 → +25 → 325.
+- Sofia 8 → Bùng nổ: 2 × 40 = +80 → 580; 3 ca cày tiếp theo vào Cảm hứng.
+- Hannah 2 → Hăng say +60 → 610; mỏi 7.
+ 
+Ca 2 — người cày (Ethan, Lucas, Kevin, Sofia):
+- Ethan 6 → Hăng say +45 → 1.075.
+- Lucas 1 → Mất động lực: −0,5 × 35 = −17,5 → −20 → 735.
+- Kevin 2 → bỏ qua vì đang biến cố: Uể oải +25 → 350.
+- Sofia 2 → bảng Cảm hứng, 0–4 Hăng say → +60 → 640; Cảm hứng còn 2 ca.
+ 
+Kết quả ra đúng bảng mẫu ở mục 2 và dòng mẫu ở mục 7.
+ 
+## 10. Bảng cấp (giống luật gốc)
+ 
+| Cấp độ | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Tổng XP | 0 | 100 | 300 | 600 | 1.000 | 1.500 | 2.100 | 2.800 | 3.600 | 4.500 | 5.500 | 6.600 | 7.800 | 9.100 | 10.500 |
+ 
+Cấp bậc: cấp độ 1–4: E · 5–9: D · 10–14: C · 15–19: B · 20–24: A · từ 25: S.
+ 
+## 11. Bảng số ngẫu nhiên
+ 
+Bảng 1.000 chữ số do máy tạo ngẫu nhiên. Vị trí bắt đầu đọc do phần lẻ của giây đồng hồ quyết định (mục 4), nên không ai đoán trước được kết quả. Bảng này cũng dùng cho các phép quay khác của Hệ thống (quay thẻ ngày hoàn hảo, chọn loại thử thách ngẫu nhiên).
+ 
+00 | 8 7 2 9 2 4 4 7 6 4
+01 | 3 4 7 8 2 6 0 0 7 1
+02 | 2 1 0 6 7 8 6 7 7 9
+03 | 3 3 5 4 4 2 9 4 3 5
+04 | 3 0 5 6 1 0 0 9 2 1
+05 | 1 1 9 5 2 1 2 6 9 6
+06 | 7 0 6 1 8 8 7 0 1 9
+07 | 9 0 6 6 4 6 6 3 9 0
+08 | 4 2 9 3 7 1 1 9 8 7
+09 | 5 2 9 1 5 8 2 2 5 8
+10 | 4 7 8 2 9 4 0 5 5 8
+11 | 9 4 2 4 2 1 7 8 6 1
+12 | 4 8 5 4 5 1 2 7 6 2
+13 | 6 2 3 8 5 7 6 9 6 9
+14 | 4 9 1 3 0 7 0 6 9 8
+15 | 9 6 9 9 5 7 3 1 0 9
+16 | 4 7 1 6 0 2 1 0 4 1
+17 | 5 3 5 5 7 0 2 2 3 8
+18 | 1 5 8 1 9 0 0 9 3 7
+19 | 6 6 5 3 2 6 7 5 2 1
+20 | 8 9 6 2 1 3 5 3 9 2
+21 | 4 2 2 8 8 3 9 7 5 1
+22 | 4 4 7 0 5 1 8 0 9 2
+23 | 8 6 8 4 6 2 9 7 5 9
+24 | 7 2 8 9 4 8 0 5 7 1
+25 | 5 5 7 4 9 6 6 5 8 3
+26 | 3 0 2 1 6 7 3 5 3 0
+27 | 6 6 0 3 8 6 0 3 0 0
+28 | 0 7 9 2 5 7 4 8 8 9
+29 | 1 9 0 3 1 9 0 8 4 9
+30 | 4 7 1 5 9 8 9 5 3 5
+31 | 6 8 0 4 8 4 2 3 3 8
+32 | 4 0 8 0 4 1 3 0 7 7
+33 | 8 9 4 6 1 0 8 3 3 5
+34 | 2 2 4 8 3 1 6 3 1 6
+35 | 0 5 8 2 6 8 4 7 5 8
+36 | 8 2 9 8 2 2 6 7 0 7
+37 | 5 1 3 8 8 1 9 1 7 5
+38 | 9 9 7 3 9 4 3 0 4 0
+39 | 6 8 8 6 8 6 2 5 8 0
+40 | 5 5 5 4 8 1 0 2 4 1
+41 | 2 0 5 6 7 9 9 2 9 4
+42 | 2 7 4 7 7 9 1 5 7 0
+43 | 8 9 3 1 1 9 1 1 4 3
+44 | 8 2 6 1 2 2 4 2 2 4
+45 | 2 2 3 5 8 4 6 0 4 6
+46 | 6 3 8 0 2 8 9 2 6 1
+47 | 4 1 5 3 2 6 0 9 8 5
+48 | 9 8 1 3 1 1 8 0 0 6
+49 | 6 1 1 4 7 6 5 7 4 5
+50 | 9 0 8 4 3 8 4 9 5 5
+51 | 2 1 0 0 5 3 6 3 3 2
+52 | 3 5 2 9 6 1 5 1 5 4
+53 | 1 5 8 9 7 3 4 3 7 8
+54 | 2 0 1 3 8 4 0 8 0 7
+55 | 1 5 8 3 7 6 2 9 1 2
+56 | 2 9 6 5 0 2 9 4 8 5
+57 | 5 7 1 9 8 8 9 7 9 2
+58 | 2 5 6 2 9 0 7 9 4 6
+59 | 4 0 4 8 0 2 5 5 5 5
+60 | 4 6 6 6 4 7 6 6 8 9
+61 | 8 5 8 3 0 5 7 3 7 7
+62 | 9 4 7 9 8 0 1 6 1 8
+63 | 5 8 6 2 2 6 5 0 6 4
+64 | 9 6 8 8 5 1 1 8 4 2
+65 | 0 3 3 9 3 5 1 2 4 2
+66 | 9 2 2 6 2 0 2 2 5 9
+67 | 5 3 0 2 3 2 1 4 6 1
+68 | 0 9 1 1 1 0 5 9 7 1
+69 | 7 7 1 7 4 5 4 8 0 6
+70 | 9 0 8 7 4 3 9 1 4 2
+71 | 1 4 4 2 3 5 0 8 0 9
+72 | 9 2 0 6 6 2 1 5 0 9
+73 | 1 4 7 0 9 5 9 0 6 9
+74 | 1 0 4 1 2 4 7 4 6 1
+75 | 4 3 8 1 6 6 4 3 8 5
+76 | 0 4 6 7 4 6 8 4 6 3
+77 | 0 5 5 0 2 0 4 1 1 4
+78 | 1 9 1 3 2 3 6 1 5 8
+79 | 3 1 0 4 5 9 5 0 6 0
+80 | 3 8 7 2 1 4 8 6 0 9
+81 | 1 5 7 0 3 9 1 0 9 9
+82 | 0 9 0 2 6 6 0 7 3 7
+83 | 1 4 0 7 7 3 1 0 8 1
+84 | 9 7 8 0 2 9 1 3 2 9
+85 | 6 9 3 8 0 6 0 6 8 9
+86 | 7 3 9 5 3 1 5 1 8 4
+87 | 6 4 3 0 4 0 4 2 6 6
+88 | 8 7 2 9 7 3 2 4 8 8
+89 | 0 7 5 6 4 8 4 9 1 5
+90 | 9 1 0 2 3 9 8 5 7 8
+91 | 2 2 2 7 8 5 8 7 2 1
+92 | 6 8 2 3 0 8 2 0 3 4
+93 | 5 2 1 8 2 8 7 2 4 0
+94 | 4 2 6 4 6 9 5 9 3 7
+95 | 0 7 3 3 9 0 2 0 8 2
+96 | 9 0 0 3 1 6 7 8 2 7
+97 | 6 0 8 2 3 1 1 3 5 7
+98 | 6 8 1 2 3 4 3 4 5 6
+99 | 9 5 5 9 3 7 2 0 9 7

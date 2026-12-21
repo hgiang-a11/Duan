@@ -1,0 +1,7 @@
+<resources>
+    <color name="obsidian_bg">#060708</color>
+    <color name="gunmetal_surface">#14171A</color>
+    <color name="titanium_highlight">#C8CFD6</color>
+    <color name="brass_accent">#C9A86A</color>
+    <color name="steel_muted">#68707A</color>
+</resources>
