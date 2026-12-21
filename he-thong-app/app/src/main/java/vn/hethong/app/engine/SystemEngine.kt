@@ -632,7 +632,7 @@ object SystemEngine {
         epochMs: Long = System.currentTimeMillis()
     ): Pair<Boolean, String> {
         val record = ensureOpened(state, nowSnap)
-        val session = if (isSide) record.sideStudySession else record.mainStudySession
+        val session = (if (isSide) record.sideStudySession else record.mainStudySession)
             ?: return false to "[HỆ THỐNG] Chưa có buổi bắt đầu."
         val elapsedMin = ((epochMs - session.startEpochMs) / 60_000L).toInt().coerceAtLeast(0)
         if (elapsedMin < 30 || (photoHash.isNotEmpty() && state.usedPhotoHashes.contains(photoHash))) {
