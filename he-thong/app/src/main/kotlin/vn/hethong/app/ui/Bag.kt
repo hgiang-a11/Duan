@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -257,25 +258,43 @@ fun LevelUpShow(model: AppModel, level: Int) {
             launch { Animatable(1.1f).animateTo(0f, tween(1500, easing = FastOutSlowInEasing)) { light.sweep = value } }
         }
     }
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.95f * grow.value.coerceIn(0f, 1f))) }
             .clickable(remember { MutableInteractionSource() }, null) { model.levelUp = null },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
+        val lying = maxWidth > maxHeight
+        val size = minOf(256.dp, maxWidth * 0.74f, maxHeight * (if (lying) 0.7f else 0.42f))
+        val dial: @Composable () -> Unit = {
             Box(Modifier.graphicsLayer { val k = grow.value.coerceAtLeast(0f); scaleX = k; scaleY = k; rotationY = turn.value; cameraDistance = 16f * density }) {
-                LevelDial(level, Rank.ofLevel(level), s.xp, size = 256.dp)
+                LevelDial(level, Rank.ofLevel(level), s.xp, size = size)
             }
-            Spacer(Modifier.height(30.dp))
-            MetalText("LÊN CẤP $level", Type.Huge, alloy = Alloy.LETTER, height = 1.6.dp)
-            val rank = Rank.ofLevel(level)
-            Txt(if (rank.fromLevel == level && level > 1) "Cấp bậc mới: ${rank.letter}, ${rank.metalName}" else "Cấp bậc ${rank.letter}", Type.Lead, rank.ink)
-            Spacer(Modifier.height(22.dp))
-            if (s.rewardsWaiting > 0) {
-                Key("Chọn thưởng", { model.levelUp = null; model.sheet = Sheet.Reward }, finish = Finish.BRASS, icon = Icon.GIFT)
-                Spacer(Modifier.height(14.dp))
+        }
+        // Xoay ngang thì đĩa nằm bên trái, chữ và phím bên phải.
+        if (lying) {
+            Row(Modifier.padding(24.dp), Arrangement.spacedBy(48.dp), Alignment.CenterVertically) {
+                dial()
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { LevelWords(model, level) }
             }
-            Txt("Chạm để tiếp tục", Type.Small, Ink.Soft)
+        } else {
+            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                dial()
+                Spacer(Modifier.height(30.dp))
+                LevelWords(model, level)
+            }
         }
     }
+}
+
+@Composable
+private fun LevelWords(model: AppModel, level: Int) {
+    val rank = Rank.ofLevel(level)
+    MetalText("LÊN CẤP $level", Type.Huge, alloy = Alloy.LETTER, height = 1.6.dp)
+    Txt(if (rank.fromLevel == level && level > 1) "Cấp bậc mới: ${rank.letter}, ${rank.metalName}" else "Cấp bậc ${rank.letter}", Type.Lead, rank.ink)
+    Spacer(Modifier.height(22.dp))
+    if (model.game.rewardsWaiting > 0) {
+        Key("Chọn thưởng", { model.levelUp = null; model.sheet = Sheet.Reward }, finish = Finish.BRASS, icon = Icon.GIFT)
+        Spacer(Modifier.height(14.dp))
+    }
+    Txt("Chạm để tiếp tục", Type.Small, Ink.Soft)
 }

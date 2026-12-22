@@ -140,18 +140,52 @@ class Phone:
     def touch(self, x, y):
         self.sh(f"input tap {x} {y}")
 
-    def tap(self, text, seconds=12, exact=False, last=False, scroll=True):
+    @staticmethod
+    def worked():
+        """Chương trình máy ảo đã tính toán bao nhiêu giây, cộng mọi nhân của máy chủ."""
+        total = 0
+        for pid in subprocess.run(["pgrep", "-f", "qemu-system"], capture_output=True).stdout.split():
+            try:
+                with open(f"/proc/{int(pid)}/stat") as f:
+                    parts = f.read().rsplit(")", 1)[1].split()
+            except OSError:
+                continue
+            total += int(parts[11]) + int(parts[12])
+        return total / os.sysconf("SC_CLK_TCK")
+
+    def quiet(self, limit=8.0):
+        """Chờ máy ảo vẽ xong. Trang còn trượt mà chạm thì app chỉ dừng trượt, y như trên điện thoại thật."""
+        end, calm, before = time.time() + limit, 0, self.worked()
+        while calm < 2 and time.time() < end:
+            time.sleep(0.4)
+            now = self.worked()
+            calm = calm + 1 if now - before < 0.36 else 0
+            before = now
+
+    def face(self, nodes):
+        """Những gì đang hiện, để biết cú chạm có làm màn hình đổi hay không."""
+        return [(self.label(n), n.get("bounds"), n.get("checked"), n.get("focused"), n.get("selected")) for n in nodes]
+
+    def tap(self, text, seconds=12, exact=False, last=False, scroll=True, sure=True):
+        """Tìm chữ rồi chạm. Chạm xong mà màn không đổi gì thì chạm lại."""
         node = self.find(text, 2 if scroll else seconds, exact, last)
-        if scroll:
-            node = self.scroll_to(text, exact, last) if node is None else self.away_from_edge(text, node, exact, last)
+        if node is None and scroll:
+            node = self.scroll_to(text, exact, last)
         if node is None:
             node = self.find(text, seconds, exact, last)
         if node is None:
             raise Missing(f"không thấy \"{text}\"; đang có: {' | '.join(self.texts())[:900]}")
-        node = self.uncovered(text, node, exact, last)
-        self.touch(*self.center(node))
-        self.note(f"chạm {text}")
-        time.sleep(0.8)
+        for turn in range(3):
+            node, seen = self.ready(text, node, exact, last, scroll)
+            self.touch(*self.center(node))
+            self.note(f"chạm {text}" + (" lần nữa" if turn else ""))
+            if not sure:
+                return
+            self.quiet()
+            nodes = self.dump()
+            node = self.match(nodes, text, exact, last)
+            if node is None or self.face(nodes) != seen:
+                return
 
     def switched(self, text):
         """Công tắc trên dòng có chữ [text] đang bật hay tắt."""
@@ -168,7 +202,7 @@ class Phone:
         w, h = self.size()
         a, b = (0.57, 0.57 - share) if up else (0.42, 0.42 + share)
         self.sh(f"input swipe {w // 2} {int(h * a)} {w // 2} {int(h * b)} 420")
-        time.sleep(0.7)
+        self.quiet(6)
 
     def scroll_to(self, text, exact=False, last=False):
         """Cuộn xuống tới cuối, rồi cuộn ngược lên, tới khi thấy chữ cần tìm."""
@@ -178,7 +212,7 @@ class Phone:
                 nodes = self.dump()
                 node = self.match(nodes, text, exact, last)
                 if node is not None:
-                    return self.away_from_edge(text, node, exact, last)
+                    return node
                 now = [(self.label(n), n.get("bounds")) for n in nodes]
                 if now == before:
                     break
@@ -186,46 +220,64 @@ class Phone:
                 self.swipe(up)
         return None
 
-    def uncovered(self, text, node, exact, last):
-        """Bảng tin của app đang che chỗ cần chạm thì chờ nó tự đi, như người dùng vẫn làm."""
-        for turn in range(14):
+    def ready(self, text, node, exact, last, scroll):
+        """Chờ chỗ cần chạm đứng yên và lộ ra: trang có thể còn trượt, thanh phím dưới hay bảng tin có thể đang che."""
+        low = self.size()[1] * 0.76
+        before, pulled, told = node.get("bounds"), None, False
+        for _ in range(24):
             nodes = self.dump()
             now = self.match(nodes, text, exact, last)
             if now is None:
-                return node
-            node = now
+                return node, None
+            node, spot = now, now.get("bounds")
+            if spot != before:
+                before = spot
+                continue
             x, y = self.center(node)
+            if scroll and y > low and spot != pulled:
+                pulled, before = spot, None
+                self.swipe(True, 0.25)
+                continue
             boxes = [self.box(n) for n in nodes[nodes.index(node) + 1:] if n.get("clickable") == "true"]
             if not any(left <= x <= right and top <= y <= bottom for left, top, right, bottom in boxes):
                 break
-            if turn == 0:
+            if not told:
                 self.note(f"có thứ đang che \"{text}\", chờ nó đi")
+                told = True
             time.sleep(1)
-        return node
-
-    def away_from_edge(self, text, node, exact, last):
-        """Thanh phím dưới che phần cuối trang: kéo chữ vào giữa màn rồi mới chạm."""
-        _, h = self.size()
-        if self.center(node)[1] > h * 0.76:
-            self.swipe(True, 0.25)
-            moved = self.match(self.dump(), text, exact, last)
-            return node if moved is None else moved
-        return node
+        return node, self.face(nodes)
 
     def type(self, text):
-        self.sh("input text '" + text.replace(" ", "%s") + "'")
-        time.sleep(0.6)
+        """Đợi bàn phím lên rồi gõ. Máy ảo chậm hay làm rơi chữ: gõ xong đọc lại, thiếu thì xóa đi gõ từng chữ một."""
+        for _ in range(12):
+            if "mInputShown=true" in self.sh("dumpsys input_method | grep mInputShown"):
+                break
+            time.sleep(0.5)
+        self.quiet()
+        for size in (6, 1):
+            for i in range(0, len(text), size):
+                self.sh("input text '" + text[i:i + size].replace(" ", "%s") + "'")
+            self.quiet()
+            if any(text.replace(",", ".") in n.get("text", "").replace(",", ".") for n in self.dump()):
+                return
+            if size > 1:
+                self.note(f"gõ \"{text}\" bị rơi chữ, xóa đi gõ lại")
+                self.sh("input keyevent 123" + " 67" * 40)
+                self.quiet()
 
     def back(self):
         self.sh("input keyevent 4")
-        time.sleep(0.9)
+        time.sleep(0.5)
+        self.quiet(5)
 
     def hide_keyboard(self):
         if "mInputShown=true" in self.sh("dumpsys input_method | grep mInputShown"):
             self.back()
 
-    def shot(self, name, wait=1.2):
+    def shot(self, name, wait=0.8, still=True):
         time.sleep(wait)
+        if still:
+            self.quiet(5)
         self.count += 1
         with open(f"{self.out}/{self.count:02d}-{name}.png", "wb") as f:
             f.write(self.adb("exec-out", "screencap", "-p"))
@@ -248,6 +300,10 @@ class Phone:
             "setprop persist.sys.timezone Asia/Ho_Chi_Minh", "service call alarm 3 s16 Asia/Ho_Chi_Minh", "input keyevent 82",
         ):
             self.sh(line)
+        if self.api >= 33:
+            # Cỡ 360 x 600 dp nhưng ít điểm ảnh, vì từng điểm đều do bộ xử lý thường tính.
+            self.sh("wm size 480x800")
+            self.sh("wm density 213")
         self.adb("logcat", "-G", "8M")
         # Vừa bật máy thì Android còn bận nạp dịch vụ: chờ rảnh bớt rồi mới bấm.
         load = "?"
@@ -333,7 +389,8 @@ class Phone:
             said = self.sh(f"am start -W -n {PKG}/vn.hethong.app.MainActivity")
             for _ in range(8):
                 if self.in_front():
-                    time.sleep(1.2)
+                    time.sleep(0.8)
+                    self.quiet()
                     return
                 time.sleep(1)
             self.note(f"mở app lần {turn + 1} chưa lên: {' / '.join(said.splitlines())[:300]}")
@@ -360,6 +417,13 @@ class Phone:
                 return
             time.sleep(1)
         self.fail("máy khởi động lại mà app không đặt lại nhắc giờ")
+
+    def rhythm(self):
+        """Nhịp vẽ của app trong bước vừa rồi, theo số đo của chính Android."""
+        said = self.sh(f"dumpsys gfxinfo {PKG} reset")
+        got = dict(re.findall(r"(Total frames rendered|50th percentile|90th percentile|50th gpu percentile|90th gpu percentile): (\d+)", said))
+        if int(got.get("Total frames rendered", 0)):
+            self.note("nhịp vẽ: " + ", ".join(f"{name.lower()} {value}" for name, value in got.items()))
 
     def alarms(self):
         """Báo thức app đang đặt, không tính báo thức đã hủy mà Android còn ghi lại."""

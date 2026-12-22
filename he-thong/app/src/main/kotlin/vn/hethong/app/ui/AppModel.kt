@@ -245,12 +245,13 @@ class AppModel(start: GameState?, private val vault: Vault, val device: Device, 
     }
 
     fun back() {
-        if (sheet != null) sheet = null
+        if (levelUp != null) levelUp = null
+        else if (sheet != null) sheet = null
         else if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
         else tab = Tab.TODAY
     }
 
-    val canGoBack: Boolean get() = sheet != null || pages.isNotEmpty() || tab != Tab.TODAY
+    val canGoBack: Boolean get() = levelUp != null || sheet != null || pages.isNotEmpty() || tab != Tab.TODAY
 
     fun close(page: Page) {
         pages.remove(page)

@@ -30,8 +30,11 @@ def today():
     phone.open_app()
     for _ in range(6):
         if phone.find("Hôm nay", 1.5, exact=True) is not None and phone.find("Đóng tờ đang mở", 0.1) is None:
-            phone.tap("Hôm nay", exact=True, scroll=False)
-            for _ in range(3):
+            phone.tap("Hôm nay", exact=True, scroll=False, sure=False)
+            phone.quiet()
+            for _ in range(5):
+                if phone.match(phone.dump(), "Cài đặt", exact=True) is not None:
+                    break
                 phone.swipe(up=False)
             return
         phone.back()
@@ -117,14 +120,12 @@ def nhac_gio():
         return
     phone.sh("cmd statusbar expand-notifications")
     phone.shot("loi-nhac", 2.5)
-    node = phone.find("Ăn trưa", 8)
-    if node is None:
+    if phone.find("Ăn trưa", 8) is None:
         phone.fail("không thấy lời nhắc trong bảng thông báo")
         phone.sh("cmd statusbar collapse")
         return
-    phone.touch(*phone.center(node))
-    time.sleep(2.5)
-    must("Check ăn trưa", "chạm lời nhắc không mở phần check ăn trưa")
+    phone.tap("Ăn trưa", scroll=False)
+    must("Check ăn trưa", "chạm lời nhắc không mở phần check ăn trưa", 20)
     phone.shot("mo-tu-loi-nhac")
 
 
@@ -304,9 +305,9 @@ def tong_ket():
     if phone.find("Trả lời câu hỏi ở trên", 1.5) is not None:
         phone.fail("đã học và nộp bài mà lúc tổng kết còn hỏi có học không")
         phone.tap("Có học", exact=True)
-    phone.tap("Chốt Ngày 1", scroll=False)
-    phone.shot("chot-ngay-1", 0.3)
-    phone.shot("chot-ngay-2", 1.0)
+    phone.tap("Chốt Ngày 1", scroll=False, sure=False)
+    phone.shot("chot-ngay-1", 0.1, still=False)
+    phone.shot("chot-ngay-2", 1.0, still=False)
     phone.shot("chot-ngay-3", 5.0)
     phone.swipe()
     phone.shot("chot-ngay-4", 0.5)
@@ -322,9 +323,7 @@ def cac_man():
         phone.shot(f"the-{tab}", 2)
         phone.swipe()
         phone.shot(f"the-{tab}-cuon", 0.6)
-    phone.tap("Hôm nay", exact=True, scroll=False)
-    phone.swipe(up=False)
-    phone.swipe(up=False)
+    today()
     phone.tap("Cài đặt", scroll=False)
     phone.shot("cai-dat")
     for name, inside in (("Lịch theo thứ", "Đổi thời khóa biểu"), ("Luật chơi", "Chạm vào từng mục"), ("Nhật ký", "mới nhất trước")):
@@ -368,7 +367,8 @@ def sao_luu():
     phone.tap("Mở file")
     time.sleep(3)
     phone.shot("chon-file")
-    phone.tap("he-thong-2026-12-22", scroll=False)
+    # Android 11 có thêm nút xem trước mang tên file, nên phải tìm đúng dòng tên.
+    phone.tap("he-thong-2026-12-22.json", scroll=False)
     must("Khôi phục", "mở file sao lưu nhưng app không đọc được", 12)
     phone.shot("file-vua-mo")
     phone.tap("Khôi phục", exact=True)
@@ -465,6 +465,7 @@ def play(fn):
         phone.fail(f"{fn.__name__}: {traceback.format_exc()[-600:]}")
     if not phone.alive():
         phone.fail(f"app đã tắt sau bước {fn.__name__}")
+    phone.rhythm()
     phone.read_log(fn.__name__)
     return True
 

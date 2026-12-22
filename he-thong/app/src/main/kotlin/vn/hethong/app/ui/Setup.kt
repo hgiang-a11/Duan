@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ private enum class Step { HELLO, NEW, CHAT, HAND }
 /** Thiết lập lần đầu: lượt mới từ con số 0, hoặc mang tiến trình đang có sang. */
 @Composable
 fun SetupScreen(model: AppModel) {
-    var step by remember { mutableStateOf(Step.HELLO) }
+    var step by rememberSaveable { mutableStateOf(Step.HELLO) }
     BackPress(step != Step.HELLO) { step = Step.HELLO }
     LaunchedEffect(model.openedText) { if (model.openedText != null) step = Step.CHAT }
 
@@ -85,9 +86,9 @@ private fun Hello(model: AppModel, start: (GameState) -> Unit, go: (Step) -> Uni
         run.animateTo(0f, androidx.compose.animation.core.tween(1500)) { light.sweep = value }
         light.sweep = 0f
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().edgeShade(scroll, top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding()), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 460.dp).fillMaxWidth().edgeShade(scroll, top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding()).verticalScroll(scroll)
+            Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(scroll)
                 .padding(start = 24.dp, end = 24.dp, top = safe.calculateTopPadding() + 24.dp, bottom = safe.calculateBottomPadding() + 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -116,9 +117,9 @@ private fun Hello(model: AppModel, start: (GameState) -> Unit, go: (Step) -> Uni
 
 @Composable
 private fun NewCycle(model: AppModel, back: () -> Unit, start: (GameState) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var day by remember { mutableStateOf(if (model.now.minute > 12 * 60) model.today.plusDays(1) else model.today) }
-    var kg by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var day by rememberSaveable { mutableStateOf(if (model.now.minute > 12 * 60) model.today.plusDays(1) else model.today) }
+    var kg by rememberSaveable { mutableStateOf("") }
     val weight = kg.replace(',', '.').toDoubleOrNull()
     val bad = kg.isNotEmpty() && (weight == null || weight !in 20.0..250.0)
     PageFrame(

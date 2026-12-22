@@ -229,28 +229,34 @@ fun PageFrame(
 ) {
     val safe = safeArea()
     val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize().aboveKeyboard(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = WIDE).fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = safe.calculateTopPadding() + 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                if (onBack != null) IconKey(Icon.BACK, "Quay lại", onBack)
-                Column(Modifier.weight(1f)) {
-                    MetalText(title, Type.Title, maxLines = 2, ambient = 0.52f)
-                    if (note != null) Txt(note, Type.Small, Ink.Soft)
-                }
-                trailing?.invoke()
+    // Nền và hàng phím đáy trải hết bề ngang màn, chỉ nội dung là có hạn: xoay ngang hay máy tính bảng đều liền mặt.
+    val inner = Modifier.widthIn(max = WIDE).fillMaxWidth()
+    Column(Modifier.fillMaxSize().aboveKeyboard(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            inner.padding(start = 16.dp, end = 16.dp, top = safe.calculateTopPadding() + 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (onBack != null) IconKey(Icon.BACK, "Quay lại", onBack)
+            Column(Modifier.weight(1f)) {
+                MetalText(title, Type.Title, maxLines = 2, ambient = 0.52f)
+                if (note != null) Txt(note, Type.Small, Ink.Soft)
             }
+            trailing?.invoke()
+        }
+        Box(
+            Modifier.weight(1f).fillMaxWidth().edgeShade(scroll, bottom = if (bottom == null) safe.calculateBottomPadding() else null),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().edgeShade(scroll, bottom = if (bottom == null) safe.calculateBottomPadding() else null).verticalScroll(scroll)
+                inner.fillMaxHeight().verticalScroll(scroll)
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (bottom == null) safe.calculateBottomPadding() + 28.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp), content = content,
             )
-            if (bottom != null) {
+        }
+        if (bottom != null) {
+            Box(Modifier.fillMaxWidth().steel(Cut.Plate.copy(radius = 0.dp, gloss = 0.5f, depth = 7.dp)), contentAlignment = Alignment.TopCenter) {
                 Column(
-                    Modifier.fillMaxWidth().steel(Cut.Plate.copy(radius = 0.dp, gloss = 0.5f, depth = 7.dp))
-                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = safe.calculateBottomPadding() + 14.dp),
+                    inner.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = safe.calculateBottomPadding() + 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp), content = bottom,
                 )
             }

@@ -93,18 +93,19 @@ jobs:
     name: Chơi thử trên Android ${{ matrix.api }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         # 26 là đời thấp nhất app chạy được, 33 là đời đầu có mặt thép chi tiết, 35 là đời app nhắm tới.
-        # Từ Android 11 dùng bộ vẽ giả lập lavapipe: swiftshader_indirect đã ngừng bảo trì, gặp mặt thép chi tiết thì tự sập.
+        # Máy ảo tính hình bằng bộ xử lý thường nên càng đời mới càng dùng màn nhỏ. Bộ vẽ giả lập swiftshader_indirect
+        # nhanh hơn nhưng gặp mặt thép chi tiết thì tự sập, nên từ Android 13 dùng lavapipe.
         include:
-          - { api: 26, gpu: swiftshader_indirect }
-          - { api: 30, gpu: lavapipe }
-          - { api: 33, gpu: lavapipe }
-          - { api: 34, gpu: lavapipe }
-          - { api: 35, gpu: lavapipe }
+          - { api: 26, gpu: swiftshader_indirect, phone: pixel_6 }
+          - { api: 30, gpu: swiftshader_indirect, phone: Nexus 5 }
+          - { api: 33, gpu: lavapipe, phone: Nexus 4 }
+          - { api: 34, gpu: lavapipe, phone: Nexus 4 }
+          - { api: 35, gpu: lavapipe, phone: Nexus 4 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -123,8 +124,8 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: ${{ matrix.api >= 30 && 'google_apis' || 'default' }}
-          # Từ Android 13, mặt thép phải tính bằng bộ xử lý thường nên dùng máy màn nhỏ cho kịp.
-          profile: ${{ matrix.api >= 33 && 'Nexus 4' || 'pixel_6' }}
+          profile: ${{ matrix.phone }}
+          ram-size: 3072M
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back emulated -no-snapshot
           disable-animations: false
           script: bash he-thong/ci/emulator.sh ${{ matrix.api }}
