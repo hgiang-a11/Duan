@@ -60,7 +60,7 @@ object Workouts {
         Drill("nang_chan", "Nâng chân nằm ngửa", WorkoutPlan.C, "lần", one("lưng sát sàn", 8, 12, "Hạ chân chậm, dừng trước khi lưng rời sàn.")),
     )
 
-    val WARM_UP = listOf("Xoay cổ, vai, hông, gối", "Đi hoặc chạy nhẹ tại chỗ 1 phút", "10 squat nhẹ", "10 vòng tay")
+    val WARM_UP = listOf("Xoay cổ, vai, hông, gối", "Đi hoặc chạy nhẹ tại chỗ 1 phút", "10 squat nhẹ (ngồi xuống đứng lên)", "10 vòng tay")
     val COOL_DOWN = "Giãn cơ 5 phút, thở chậm"
     const val EFFORT = "Dừng mỗi hiệp khi còn sức làm thêm 2–3 lần. Nghỉ 60–90 giây giữa các hiệp."
 

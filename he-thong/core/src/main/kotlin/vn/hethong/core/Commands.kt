@@ -8,6 +8,10 @@ sealed interface Go {
     data class Eat(val meal: Meal, val text: String = "", val at: Int? = null) : Go
     /** Buổi học đang mở, hoặc chọn môn để bắt đầu. */
     data object Study : Go
+    data object Side : Go
+    /** Việc hoãn từ hôm trước. */
+    data class Carried(val mission: MissionId) : Go
+    data object Weigh : Go
     data object English : Go
     data class Move(val text: String = "") : Go
     data object Workout : Go
@@ -257,7 +261,7 @@ private fun Game.eat(line: Line): Answer {
 
 private fun Game.begin(line: Line, side: Boolean): Answer {
     val subject = subjectOf(line.plainArg)
-        ?: if (side) return say("Môn phụ nào? Ví dụ: bắt đầu phụ lập trình – vòng lặp", go = Go.Study) else s.mainSubject(today)
+        ?: if (side) return say("Môn phụ nào? Ví dụ: bắt đầu phụ lập trình – vòng lặp", go = Go.Side) else s.mainSubject(today)
     val topic = line.note.unaccent().lowercase()
     return startStudy(
         StudyRequest(

@@ -1,0 +1,169 @@
+package vn.hethong.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import vn.hethong.app.ui.metal.CutText
+import vn.hethong.app.ui.metal.Glyph
+import vn.hethong.app.ui.metal.Groove
+import vn.hethong.app.ui.metal.Icon
+import vn.hethong.app.ui.metal.Ink
+import vn.hethong.app.ui.metal.Plate
+import vn.hethong.app.ui.metal.TapRow
+import vn.hethong.app.ui.metal.Txt
+import vn.hethong.app.ui.metal.Type
+import vn.hethong.core.ChallengeType
+import vn.hethong.core.Item
+import vn.hethong.core.KcalLevel
+import vn.hethong.core.PenaltyCard
+import vn.hethong.core.PenaltyLoad
+import vn.hethong.core.Rank
+import vn.hethong.core.Rules
+import vn.hethong.core.clockText
+import vn.hethong.core.grouped
+import vn.hethong.core.xpForLevel
+
+/** Sổ luật: tóm tắt luatvalich.txt và bangxephang.txt, số liệu lấy thẳng từ bộ luật nên luôn khớp. */
+@Composable
+fun RulesPage(model: AppModel) {
+    PageFrame("Luật chơi", { model.back() }, note = "Chạm vào từng mục để mở") {
+        Chapter("Mỗi ngày", Icon.TODAY, true) {
+            Line("Mỗi lượt ${Rules.CYCLE_DAYS} ngày. Thức dậy thì mở hệ thống để nhận nhiệm vụ.")
+            Line("Việc nào đã qua giờ lúc mở hệ thống thì tự bỏ qua, không tính lỗi. Vẫn làm thì vẫn có XP (điểm kinh nghiệm).")
+            Line("Việc bắt buộc: 3 bữa chính, đủ calo, học chính, Tiếng Anh, vận động, môn phụ từ Ngày ${Rules.SIDE_FROM_DAY}, check cuối ngày. Thiếu 1 việc là 1 lỗi.")
+            Line("Làm trong khoảng ${Rules.ON_TIME_MINUTES} phút quanh giờ dự kiến là đúng giờ, +${Rules.XP_ON_TIME} XP. Bữa ăn: trong khung, hoặc lệch tối đa ${Rules.MEAL_GRACE} phút.")
+            Line("Tổng kết trước 23:59. Quá giờ thì tổng kết bù và thêm 1 lỗi.")
+        }
+        Chapter("Ăn", Icon.MEAL) {
+            Line("5 lần ăn mỗi ngày. Bữa chính đạt khi ăn từ 80% mục tiêu của bữa, gần đạt từ 60%.")
+            Line("Cả ngày đủ calo khi ăn từ 80% mục tiêu ngày. Thiếu là 1 lỗi.")
+            Table(listOf("Bữa", "Tuần 1", "Tuần 2", "Tuần 3"), listOf(KcalLevel.WEEK1, KcalLevel.WEEK2, KcalLevel.WEEK3).let { w ->
+                listOf(
+                    listOf("Sáng") + w.map { "${it.sang}" }, listOf("Trưa") + w.map { "${it.trua}" }, listOf("Phụ 1") + w.map { "${it.phu1}" },
+                    listOf("Tối") + w.map { "${it.toi}" }, listOf("Phụ 2") + w.map { "${it.phu2}" }, listOf("Cả ngày") + w.map { it.total.grouped() },
+                )
+            })
+            Line("Cân sáng Chủ nhật để chỉnh mức ăn tuần sau: tăng dưới 0,2 kg thì cộng 200 kcal mỗi ngày, tăng 0,2–0,7 kg thì theo bảng, tăng trên 0,7 kg thì giữ mức cũ.")
+            Line("Số calo ước lượng có thể lệch 20–30%.")
+        }
+        Chapter("Học", Icon.BOOK) {
+            Line("Từ lúc bắt đầu tới lúc nộp phải đủ ${Rules.MIN_STUDY_MINUTES} phút. Nộp sớm lần đầu thì nhắc, nộp sớm lần hai là check giả.")
+            Line("Toán và lập trình: Hệ thống giao bài và chấm đúng sai, không chỉ chỗ sai, không đưa đáp số. Muốn gợi ý thì dùng Thẻ gợi ý bài.")
+            Line("Làm sai không bị phạt. Đúng từ 80% số bài thì được thêm ${Rules.XP_STUDY_RIGHT} XP.")
+            Line("Có bài trên lớp sắp nộp thì được học môn đó thay môn chính.")
+        }
+        Chapter("Vận động", Icon.BARBELL) {
+            Line("Vận động bất kỳ từ ${Rules.MOVE_MINUTES} phút trở lên là đạt, cộng dồn trong ngày được. Bài A, B, C chỉ là gợi ý.")
+            Line("Dừng mỗi hiệp khi còn sức làm thêm 2–3 lần. Nghỉ 60–90 giây giữa các hiệp.")
+            Line("Chóng mặt, tim đập nhanh, khó thở thì dừng ngay và đi khám.")
+        }
+        Chapter("Điểm XP và chỉ số", Icon.STAR) {
+            Table(
+                listOf("Việc", "XP"),
+                listOf(
+                    listOf("Bữa chính đạt", "+${Rules.XP_MEAL_OK}"), listOf("Bữa chính gần đạt, bữa phụ", "+${Rules.XP_MEAL_NEAR}"),
+                    listOf("Học chính, học nhẹ", "+${Rules.XP_STUDY}"), listOf("Đúng từ 80% số bài", "+${Rules.XP_STUDY_RIGHT}"),
+                    listOf("Tiếng Anh", "+${Rules.XP_ENGLISH}"), listOf("Môn phụ", "+${Rules.XP_SIDE}"),
+                    listOf("Buổi tập", "+20"), listOf("Vận động khác", "+10"), listOf("Đúng giờ, mỗi việc", "+${Rules.XP_ON_TIME}"),
+                    listOf("Trả lời câu hỏi nhanh", "+${Rules.XP_QUICK}"), listOf("Ngày hoàn hảo", "+${Rules.XP_PERFECT}"),
+                    listOf("Cân tăng 0,2–0,7 kg một tuần", "+${Rules.XP_WEIGHT}"), listOf("Check giả", "${Rules.XP_FAKE}"), listOf("Mỗi thẻ phạt vượt trần", "${Rules.XP_OVER_CAP}"),
+                ),
+            )
+            Line("Thể lực tăng khi ăn đủ và vận động. Trí tuệ tăng khi học, thêm thưởng chuỗi bài đúng. Kỷ luật +1 mỗi ngày hoàn hảo.")
+            Table(listOf("Cấp bậc", "Từ cấp", "Từ XP"), Rank.entries.map { listOf(it.letter, "${it.fromLevel}", xpForLevel(it.fromLevel).grouped()) })
+        }
+        Chapter("Thẻ phạt", Icon.CARD) {
+            Line("Ngày có lỗi thì rút số thẻ bằng số lỗi, cộng số ngày có lỗi liên tiếp trước đó (tối đa 3). Ngày không lỗi thì không rút.")
+            Line("Rút theo phút M lúc tổng kết: thẻ thứ i có số (M + 7 × i) chia 10 lấy dư, cộng 1, bắt đầu từ i = 0. Trùng thẻ hoặc thẻ bị cấm thì lấy số kế tiếp.")
+            Table(listOf("Số", "Thẻ"), PenaltyCard.entries.map { listOf("${it.number}", it.text(1).replaceFirstChar(Char::uppercase)) }, first = 0.16f)
+            Line("Hạn 23:59 hôm sau. Quá hạn thành nợ và nhân đôi mỗi ngày.")
+            Line("Trần mỗi ngày: ${PenaltyLoad.CAP_SETS} hiệp, ${PenaltyLoad.CAP_SCREEN_HOURS} giờ cắt màn hình, ${PenaltyLoad.CAP_STUDY_MINUTES} phút hoặc ${PenaltyLoad.CAP_STUDY_PROBLEMS} bài học thêm. Thẻ vượt trần đổi thành ${Rules.XP_OVER_CAP} XP.")
+            Line("Thẻ thể lực chỉ làm sau bữa ăn 1–3 giờ và trước ${clockText(Rules.PHYSICAL_LATEST)}. Hôm thiếu năng lượng, ốm hay đau khớp thì không rút thẻ thể lực.")
+            Line("Vùng trừng phạt mở khi một ngày có từ 4 lỗi, có check giả, hoặc 3 ngày lỗi liên tiếp. Xong mọi thẻ phạt và 30 phút học bù mới được giải trí.")
+            Line("Một ngày hoàn hảo xóa 1 thẻ nợ cũ nhất.")
+        }
+        Chapter("Vật phẩm", Icon.BAG) {
+            Item.entries.forEach { Line("${it.label}: ${it.use.replaceFirstChar(Char::lowercase)}") }
+            Line("Mỗi lần lên cấp được chọn 1 thẻ (trừ Thẻ miễn phạt). Ngày hoàn hảo được quay 1 lần:")
+            Table(
+                listOf("Số quay", "Kết quả"),
+                listOf(listOf("00–29", "Ô trống"), listOf("30–49", "Thẻ chờ đợi"), listOf("50–67", "Thẻ gợi ý bài"), listOf("68–81", "Thẻ hoãn"), listOf("82–93", "Thẻ thử thách"), listOf("94–99", "Thẻ miễn phạt")),
+            )
+        }
+        Chapter("Thử thách", Icon.BOLT) {
+            Line("Mỗi ngày tối đa 1 thẻ. Ải 1 có 3 thử thách, ải 4 có 6. Mỗi thử thách đạt được 5, 10, 20, rồi 40 XP theo ải.")
+            Line("Hết giờ thì dừng, phần đã làm vẫn tính. Không qua cũng không bị phạt.")
+            Table(listOf("Loại", "Quỹ giờ"), ChallengeType.entries.map { listOf(it.label, "${it.minutes} phút") })
+        }
+        Chapter("Khi nào bị reset", Icon.WARN) {
+            Line("Reset là xóa sạch và chơi lại từ Ngày 1. Xét lúc tổng kết, khi có một trong bốn điều:")
+            Line("1. XP bị trừ về 0.")
+            Line("2. Nợ phạt của một loại chạm trần.")
+            Line("3. Có bữa chính không ăn.")
+            Line("4. Cả ngày không học chính, mà không hoãn, không có bài sắp nộp, không ốm.")
+            Line("Mất: XP, cấp, chỉ số, vật phẩm, danh hiệu, thẻ phạt. Giữ: mức ăn, mức tập, cân nặng, món quen, bảng xếp hạng.")
+        }
+        Chapter("Bảng xếp hạng", Icon.BOARD) {
+            Line("8 người chơi ảo sống ở nhiều múi giờ, mỗi người có lịch học và tính cách riêng.")
+            Line("Mỗi ngày chia 8 ca, mỗi ca 3 giờ. Hệ thống đọc bảng số ngẫu nhiên để biết ca đó họ học thế nào, rồi cộng hoặc trừ điểm.")
+            Line("Điểm được tính khi mở hệ thống đầu ngày, khi tổng kết và khi mở bảng xếp hạng.")
+        }
+        Chapter("An toàn", Icon.SHIELD) {
+            Line("Không bao giờ phạt bằng nhịn ăn, thức khuya, dậy sớm hơn, gây đau hay tiền bạc.")
+            Line("Ốm thì chỉ cần ăn (mục tiêu còn 80%) và nghỉ. Ốm quá 2 ngày thì đi khám.")
+            Line("Đếm calo làm căng thẳng thì bật \"Không đếm calo\" trong Cài đặt.")
+        }
+    }
+}
+
+@Composable
+private fun Chapter(title: String, icon: Icon, start: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var open by remember { mutableStateOf(start) }
+    Plate {
+        TapRow({ open = !open }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(icon, if (open) Ink.Brass else Ink.Soft, 24.dp)
+                Spacer(Modifier.width(13.dp))
+                CutText(title, Type.Head, if (open) Ink.Brass else Ink.Bright, Modifier.weight(1f), maxLines = 2)
+                Glyph(if (open) Icon.MINUS else Icon.PLUS, Ink.Faint, 18.dp)
+            }
+        }
+        if (open) {
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun Line(text: String) = Txt(text, Type.Body)
+
+/** Bảng nhỏ: cột đầu rộng hơn, các cột sau canh đều. */
+@Composable
+private fun Table(head: List<String>, rows: List<List<String>>, first: Float = 0f) {
+    Column(Modifier.padding(vertical = 2.dp)) {
+        (listOf(head) + rows).forEachIndexed { i, row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                row.forEachIndexed { k, cell ->
+                    val share = if (first > 0f) (if (k == 0) first else 1f - first) else if (k == 0) (if (head.size == 2) 2.4f else 1.4f) else 1f
+                    Txt(cell, if (i == 0) Type.SmallStrong else if (k == 0) Type.Body else Type.Strong, if (i == 0) Ink.Soft else Ink.Text, Modifier.weight(share))
+                }
+            }
+            if (i < rows.size) Groove()
+        }
+    }
+}

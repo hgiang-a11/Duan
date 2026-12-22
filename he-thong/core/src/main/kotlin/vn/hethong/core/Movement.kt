@@ -11,6 +11,10 @@ fun Game.checkMove(kind: MoveKind, text: String, minutes: Int, exercises: Int = 
     val clean = text.trim().ifEmpty { kind.label.lowercase() }
     if (minutes <= 0) return Reply(Tone.WARN, "Khoảng bao nhiêu phút?", "Ví dụ: phụ khiêng đồ 20 phút.")
     if (minutes > 600) return Reply(Tone.WARN, "Số phút chưa hợp lý")
+    // Mô tả đã nói số phút ("đi bộ 15 phút") thì không ghi thêm lần nữa.
+    val told = Regex("(^|\\D)$minutes\\s*(phút|p\\b|')").containsMatchIn(clean)
+    val what = if (told) clean else "$clean $minutes phút"
+    val short = if (told) clean else "$clean $minutes'"
     val before = rec
     val day = s.plan.day(today)
 
@@ -18,17 +22,17 @@ fun Game.checkMove(kind: MoveKind, text: String, minutes: Int, exercises: Int = 
     if (owed != null && before.moveXp > 0) {
         if (minutes < Rules.MOVE_MINUTES) return Reply(Tone.WARN, "Việc hoãn cần từ ${Rules.MOVE_MINUTES} phút")
         val stats = Stats(strength = kind.strength(exercises))
-        markCarried(MissionId.VAN_DONG, "$clean $minutes'")
+        markCarried(MissionId.VAN_DONG, short)
         gain(kind.xp, stats)
-        log("check vận động | bù việc hoãn ${LocalDate.parse(owed.from).dayMonth()}: $clean $minutes phút | đạt | ${gainLine(kind.xp, stats)}")
+        log("check vận động | bù việc hoãn ${LocalDate.parse(owed.from).dayMonth()}: $what | đạt | ${gainLine(kind.xp, stats)}")
         return Reply(Tone.OK, "Vận động hoãn từ ${LocalDate.parse(owed.from).dayMonth()}: xong", gainLine(kind.xp, stats))
     }
 
-    val moves = before.moves + MoveLog(kind, "$clean $minutes'", minutes, now.minute, exercises)
+    val moves = before.moves + MoveLog(kind, short, minutes, now.minute, exercises)
     val total = moves.sumOf { it.minutes }
     if (total < Rules.MOVE_MINUTES) {
         edit(today) { it.copy(moves = moves) }
-        log("check vận động | $clean $minutes phút | cộng dồn $total/${Rules.MOVE_MINUTES} phút")
+        log("check vận động | $what | cộng dồn $total/${Rules.MOVE_MINUTES} phút")
         return Reply(Tone.INFO, "Đã ghi $minutes phút", "Cộng dồn $total/${Rules.MOVE_MINUTES} phút. Thêm ${Rules.MOVE_MINUTES - total} phút nữa là đạt.")
     }
     val grace = before.grace[MissionId.VAN_DONG] ?: 0
@@ -44,9 +48,9 @@ fun Game.checkMove(kind: MoveKind, text: String, minutes: Int, exercises: Int = 
     }
     gain(dXp, Stats(strength = dStrength))
     val reward = gainLine(dXp, Stats(strength = dStrength))
-    log("check vận động | $clean $minutes phút | đạt" + if (reward.isEmpty()) "" else " | $reward")
+    log("check vận động | $what | đạt" + if (reward.isEmpty()) "" else " | $reward")
     return Reply(
-        Tone.OK, "Vận động: ĐẠT", "$clean, $minutes phút",
+        Tone.OK, "Vận động: ĐẠT", what.replaceFirstChar(Char::uppercase),
         reward.ifEmpty { "Hôm nay đã nhận đủ XP vận động. Nghỉ ngơi cho cơ hồi phục." },
     )
 }
