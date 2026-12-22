@@ -32,8 +32,8 @@ import vn.hethong.app.ui.metal.Ink
 import vn.hethong.app.ui.metal.Key
 import vn.hethong.app.ui.metal.Pocket
 import vn.hethong.app.ui.metal.Stepper
+import vn.hethong.app.ui.metal.SwitchLine
 import vn.hethong.app.ui.metal.Tag
-import vn.hethong.app.ui.metal.Toggle
 import vn.hethong.app.ui.metal.Txt
 import vn.hethong.app.ui.metal.Type
 import vn.hethong.core.Foods
@@ -166,17 +166,6 @@ private fun UnknownDish(name: String, onAdd: (Int, Boolean, Boolean) -> Unit, on
         }
         SwitchLine("Có thịt, cá, trứng hoặc đậu", protein) { protein = it }
         SwitchLine("Nhớ món này cho lần sau", keep) { keep = it }
-    }
-}
-
-@Composable
-fun SwitchLine(text: String, on: Boolean, modifier: Modifier = Modifier, note: String? = null, onChange: (Boolean) -> Unit) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Txt(text, Type.Body, Ink.Text)
-            if (note != null) Txt(note, Type.Small, Ink.Soft)
-        }
-        Toggle(on, onChange, describe = text)
     }
 }
 

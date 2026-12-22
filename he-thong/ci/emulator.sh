@@ -3,7 +3,7 @@
 set -uo pipefail
 API="$1"
 APK="${2:-artifacts/he-thong.apk}"
-OUT="artifacts/may-ao/api$API"
+OUT="artifacts/may-ao/api$API${HETHONG_GPU:+-$HETHONG_GPU}"
 mkdir -p "$OUT"
 python3 he-thong/ci/play.py "$API" "$OUT" "$APK"
 CODE=$?

@@ -326,10 +326,12 @@ def cac_man():
     phone.swipe(up=False)
     phone.tap("Cài đặt", scroll=False)
     phone.shot("cai-dat")
-    for name in ("Lịch theo thứ", "Luật chơi", "Nhật ký"):
-        phone.tap(name)
+    for name, inside in (("Lịch theo thứ", "Đổi thời khóa biểu"), ("Luật chơi", "Chạm vào từng mục"), ("Nhật ký", "mới nhất trước")):
+        phone.tap(name, exact=True)
+        must(inside, f"chạm {name} mà trang không mở")
         phone.shot(f"cd-{name}")
         phone.back()
+    must("Cài đặt", "xem xong các trang con thì không về lại Cài đặt")
 
 
 @step
@@ -374,12 +376,17 @@ def sao_luu():
 
 @step
 def thep_chi_tiet():
-    """Máy ảo không có chip đồ họa nên app tự chuyển sang kiểu nhẹ. Bật lại kiểu chi tiết để xem trên Android thật."""
+    """Máy ảo không có chip đồ họa nên app hay tự chuyển sang kiểu nhẹ. Bật lại kiểu chi tiết để xem trên Android thật."""
     if phone.api < 33:
         return
     today()
     phone.tap("Cài đặt", scroll=False)
-    phone.tap("Mặt thép chi tiết")
+    kept = phone.switched("Mặt thép chi tiết")
+    phone.note("app vẫn đang vẽ kiểu chi tiết, máy ảo theo kịp" if kept else "app đã tự chuyển sang kiểu nhẹ")
+    if not kept:
+        phone.tap("Mặt thép chi tiết")
+        if not phone.switched("Mặt thép chi tiết"):
+            phone.fail("bật lại mặt thép chi tiết không được")
     phone.shot("chi-tiet-cai-dat", 5)
     phone.back()
     time.sleep(3)
@@ -394,6 +401,8 @@ def thep_chi_tiet():
     phone.tap("Mở ô Lệnh", scroll=False)
     phone.shot("chi-tiet-to-truot", 6)
     phone.back()
+    if kept:
+        return
     today()
     phone.tap("Cài đặt", scroll=False)
     phone.tap("Mặt thép chi tiết")

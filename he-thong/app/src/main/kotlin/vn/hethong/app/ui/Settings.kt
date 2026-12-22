@@ -34,6 +34,7 @@ import vn.hethong.app.ui.metal.KeyRow
 import vn.hethong.app.ui.metal.Plate
 import vn.hethong.app.ui.metal.Pocket
 import vn.hethong.app.ui.metal.Stepper
+import vn.hethong.app.ui.metal.SwitchLine
 import vn.hethong.app.ui.metal.TapRow
 import vn.hethong.app.ui.metal.Txt
 import vn.hethong.app.ui.metal.Type
@@ -117,7 +118,7 @@ fun SettingsPage(model: AppModel) {
                 }
             }
         }
-        Plate(title = "Luật chơi") {
+        Plate(title = "Chỉnh luật") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SwitchLine("Phải có ảnh khi báo xong học", o.requirePhoto, note = "App chỉ nhớ dấu vân của ảnh để phát hiện ảnh trùng, không lưu ảnh.") { on -> model.options { it.copy(requirePhoto = on) } }
                 SwitchLine("Không đếm calo", o.hideKcal, note = "Chỉ hỏi đã ăn đủ bữa chưa, không hiện con số.") { on -> model.options { it.copy(hideKcal = on) } }

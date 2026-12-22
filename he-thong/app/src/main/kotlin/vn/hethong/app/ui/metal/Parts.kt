@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -240,22 +242,14 @@ fun Stud(mark: Mark, modifier: Modifier = Modifier, size: Dp = 27.dp) {
     }
 }
 
-/** Công tắc gạt: núm khía nhám trượt trong rãnh. */
+/** Hình công tắc gạt: núm khía nhám trượt trong rãnh. Dòng chứa nó mới nhận chạm. */
 @Composable
-fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, describe: String = "") {
+private fun Toggle(on: Boolean) {
     val shop = LocalWorkshop.current
     val light = LocalLight.current
     val place = rememberPlace()
-    val tap = LocalTap.current
     val slide by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 700f))
-    Canvas(
-        modifier.size(60.dp, 34.dp).track(place)
-            .clickable(remember { MutableInteractionSource() }, null, role = Role.Switch) { tap(); onChange(!on) }
-            .semantics {
-                if (describe.isNotEmpty()) contentDescription = describe
-                stateDescription = if (on) "Bật" else "Tắt"
-            },
-    ) {
+    Canvas(Modifier.size(60.dp, 34.dp).track(place)) {
         val r = size.height / 2
         steel(shop, light, Cut.Pocket.copy(radius = 17.dp, bevel = 1.6.dp), place.root, place.screen)
         val x = r + (size.width - 2 * r) * slide
@@ -270,6 +264,27 @@ fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifi
         drawCircle(Color.Black.copy(alpha = 0.5f), r - 1.5.dp.toPx(), c + light.away() * 2.5.dp.toPx())
         disc(shop, light, Alloy.KEY, place.root, place.screen, c, r - 3.dp.toPx(), r - 7.dp.toPx(), bevel = 1.dp.toPx(), teeth = 28)
         disc(shop, light, Alloy.STEEL, place.root, place.screen, c, r - 7.dp.toPx(), bevel = 1.4.dp.toPx(), gloss = 0.8f)
+    }
+}
+
+/** Dòng có công tắc: chạm vào đâu trên dòng cũng gạt được, không phải nhắm đúng cái núm. */
+@Composable
+fun SwitchLine(text: String, on: Boolean, modifier: Modifier = Modifier, note: String? = null, onChange: (Boolean) -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val glow by animateFloatAsState(if (down) 1f else 0f, tween(if (down) 30 else 220))
+    val tap = LocalTap.current
+    Row(
+        modifier.fillMaxWidth().drawBehind { pressed(glow) }
+            .toggleable(on, source, null, role = Role.Switch) { tap(); onChange(it) }
+            .semantics { stateDescription = if (on) "Bật" else "Tắt" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Txt(text, Type.Body, Ink.Text)
+            if (note != null) Txt(note, Type.Small, Ink.Soft)
+        }
+        Toggle(on)
     }
 }
 
@@ -394,6 +409,11 @@ fun Tag(text: String, color: Color = Ink.Soft, modifier: Modifier = Modifier) {
     Box(modifier.steel(Cut.Pocket.copy(radius = 7.dp, bevel = 1.dp, depth = 2.dp)).padding(horizontal = 9.dp, vertical = 3.dp)) { CutText(text, Type.Tiny, color) }
 }
 
+/** Dòng đang bị nhấn thì sáng nhẹ lên. */
+private fun DrawScope.pressed(glow: Float) {
+    if (glow > 0f) drawRect(Color.White.copy(alpha = 0.055f * glow), Offset(-10.dp.toPx(), 0f), Size(size.width + 20.dp.toPx(), size.height))
+}
+
 /** Dòng cài đặt hoặc danh sách bấm được. */
 @Composable
 fun TapRow(onClick: () -> Unit, modifier: Modifier = Modifier, describe: String? = null, content: @Composable () -> Unit) {
@@ -403,7 +423,7 @@ fun TapRow(onClick: () -> Unit, modifier: Modifier = Modifier, describe: String?
     val tap = LocalTap.current
     Box(
         modifier.fillMaxWidth()
-            .drawBehind { if (glow > 0f) drawRect(Color.White.copy(alpha = 0.055f * glow), Offset(-10.dp.toPx(), 0f), Size(size.width + 20.dp.toPx(), size.height)) }
+            .drawBehind { pressed(glow) }
             .clickable(source, null, role = Role.Button) { tap(); onClick() }
             .then(if (describe != null) Modifier.semantics { contentDescription = describe } else Modifier),
     ) { content() }

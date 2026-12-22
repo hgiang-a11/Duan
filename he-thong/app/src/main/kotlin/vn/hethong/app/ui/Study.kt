@@ -29,6 +29,7 @@ import vn.hethong.app.ui.metal.Plate
 import vn.hethong.app.ui.metal.Pocket
 import vn.hethong.app.ui.metal.Stepper
 import vn.hethong.app.ui.metal.Stud
+import vn.hethong.app.ui.metal.SwitchLine
 import vn.hethong.app.ui.metal.Tag
 import vn.hethong.app.ui.metal.Txt
 import vn.hethong.app.ui.metal.Type
