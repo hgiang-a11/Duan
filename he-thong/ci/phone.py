@@ -232,7 +232,9 @@ class Phone:
                 before = spot
                 continue
             x, y = self.center(node)
-            if scroll and y > low and spot != pulled:
+            # Đang mở tấm trượt thì thanh dưới không che được phím, mà kéo ở vùng tối phía trên lại đóng mất tấm.
+            sheet = self.match(nodes, "Đóng tấm đang mở", exact=True) is not None
+            if scroll and not sheet and y > low and spot != pulled:
                 pulled, before = spot, None
                 self.swipe(True, 0.25)
                 continue

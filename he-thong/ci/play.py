@@ -457,7 +457,8 @@ def sao_luu():
     phone.tap(f"he-thong-{DAY}.json", scroll=False)
     must("Khôi phục", "mở file sao lưu nhưng app không đọc được", 12)
     phone.tap("Khôi phục", exact=True)
-    must("Đã khôi phục dữ liệu", "khôi phục không thành", 8)
+    # Dòng báo chỉ hiện chưa tới 3 giây, máy ảo đọc không kịp. Khôi phục xong thì app tự về màn chính.
+    must("Ngày hoàn hảo", "khôi phục không thành", 12)
 
 
 @step
