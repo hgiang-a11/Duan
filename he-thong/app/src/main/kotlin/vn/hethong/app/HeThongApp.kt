@@ -18,6 +18,8 @@ class HeThongApp : Application() {
     val device by lazy { PhoneDevice(this) }
     val light by lazy { Light() }
     val shop by lazy { Workshop.open() }
+    /** Xưởng không dùng chương trình tô điểm ảnh, cho máy yếu. */
+    val plainShop by lazy { shop.plain() }
 
     val model by lazy {
         val state = vault.load()

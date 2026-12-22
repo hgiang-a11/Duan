@@ -14,12 +14,16 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import java.io.File
 import vn.hethong.app.ui.AppModel
@@ -78,6 +82,27 @@ class PhoneDevice(private val app: HeThongApp) : Device {
     override val calm: Boolean get() = Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
     override val fullMetal: Boolean get() = app.shop.plate != null
+
+    private val memory by lazy { app.getSharedPreferences("may", Context.MODE_PRIVATE) }
+    private var fine by mutableStateOf(memory.getBoolean(FINE, true))
+
+    /** Người chơi tự chọn thì app thôi tự chuyển. */
+    val steelChosen: Boolean get() = memory.getBoolean(CHOSEN, false)
+
+    override var fineSteel: Boolean
+        get() = fine
+        set(value) {
+            fine = value
+            memory.edit().putBoolean(FINE, value).putBoolean(CHOSEN, true).apply()
+        }
+
+    /** Chip đồ họa vẽ không kịp: chuyển sang kiểu nhẹ và nhớ cho lần mở sau. */
+    fun eased() {
+        fine = false
+        memory.edit().putBoolean(FINE, false).apply()
+        Log.i("HeThong", "Máy vẽ không kịp, chuyển sang mặt thép kiểu nhẹ")
+        model.tell(Reply(Tone.INFO, "Đã chuyển sang mặt thép kiểu nhẹ", "Điện thoại vẽ kiểu chi tiết không kịp. Muốn bật lại: Cài đặt, mục Ánh sáng và rung."))
+    }
 
     override val hasTilt: Boolean by lazy { Tilt.sensorOf(app.getSystemService(Context.SENSOR_SERVICE) as SensorManager) != null }
 
@@ -192,7 +217,6 @@ class PhoneDevice(private val app: HeThongApp) : Device {
     override fun askNotifications() {
         val activity = host ?: return
         if (notificationsAllowed()) return
-        val memory = app.getSharedPreferences("may", Context.MODE_PRIVATE)
         val asked = memory.getBoolean("da-hoi-thong-bao", false)
         val mustAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         // Đã từ chối hẳn thì Android không hỏi nữa: mở thẳng trang cài đặt thông báo của app.
@@ -212,5 +236,10 @@ class PhoneDevice(private val app: HeThongApp) : Device {
         } catch (_: ActivityNotFoundException) {
             model.tell(Reply(Tone.WARN, failed, listOfNotNull(advice)))
         }
+    }
+
+    private companion object {
+        const val FINE = "thep-chi-tiet"
+        const val CHOSEN = "tu-chon-thep"
     }
 }

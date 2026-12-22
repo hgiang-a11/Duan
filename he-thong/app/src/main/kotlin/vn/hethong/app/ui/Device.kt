@@ -23,6 +23,8 @@ interface Device {
     val calm: Boolean
     /** Máy vẽ được kim loại bằng chip đồ họa (Android 13 trở lên). */
     val fullMetal: Boolean
+    /** Đang vẽ mặt thép chi tiết. Tắt thì vẽ kiểu nhẹ như trên máy đời cũ. */
+    var fineSteel: Boolean
     val hasTilt: Boolean
 
     /** Hãng máy hay tự tắt app chạy nền, làm mất lời nhắc nếu người chơi không cho phép. */

@@ -69,6 +69,9 @@ class Workshop(val noise: ImageBitmap, val plate: PixelProgram?, val disc: Pixel
     /** Tấm ảnh vết xước ngang cho cách vẽ thay thế. */
     val scratches: ImageBitmap by lazy { Fallback.scratchBitmap() }
 
+    /** Cùng đồ nghề nhưng vẽ kiểu nhẹ. */
+    fun plain() = if (plate == null && disc == null) this else Workshop(noise, null, null)
+
     companion object {
         const val NOISE = 256
 

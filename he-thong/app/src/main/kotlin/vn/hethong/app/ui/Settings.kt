@@ -110,7 +110,11 @@ fun SettingsPage(model: AppModel) {
                     SwitchLine("Ánh sáng theo độ nghiêng", o.tiltLight, note = "Nghiêng điện thoại thì vệt sáng trên thép chạy theo.") { on -> model.options { it.copy(tiltLight = on) } }
                 }
                 SwitchLine("Rung khi bấm phím", o.haptics) { on -> model.options { it.copy(haptics = on) } }
-                if (!model.device.fullMetal) Txt("Điện thoại này dưới Android 13 nên mặt thép vẽ theo kiểu gọn, ít vân hơn.", Type.Small, Ink.Soft)
+                if (model.device.fullMetal) {
+                    SwitchLine("Mặt thép chi tiết", model.device.fineSteel, note = "Tắt thì ít vân thép hơn, máy đỡ nóng và đỡ tốn pin.") { on -> model.device.fineSteel = on }
+                } else {
+                    Txt("Điện thoại này dưới Android 13 nên mặt thép vẽ theo kiểu gọn, ít vân hơn.", Type.Small, Ink.Soft)
+                }
             }
         }
         Plate(title = "Luật chơi") {

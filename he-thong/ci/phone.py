@@ -111,8 +111,8 @@ class Phone:
 
     def tap(self, text, seconds=12, exact=False, last=False, scroll=True):
         node = self.find(text, 2 if scroll else seconds, exact, last)
-        if node is None and scroll:
-            node = self.scroll_to(text, exact, last)
+        if scroll:
+            node = self.scroll_to(text, exact, last) if node is None else self.away_from_edge(text, node, exact, last)
         if node is None:
             node = self.find(text, seconds, exact, last)
         if node is None:
@@ -121,12 +121,11 @@ class Phone:
         self.note(f"chạm {text}")
         time.sleep(0.8)
 
-    def swipe(self, up=True, share=0.45):
+    def swipe(self, up=True, share=0.40):
+        """Kéo trang. Lên thì bắt đầu trên bảng tin, xuống thì bắt đầu dưới mép trên của tờ trượt."""
         w, h = self.size()
-        a, b = int(h * 0.72), int(h * (0.72 - share))
-        if not up:
-            a, b = b, a
-        self.sh(f"input swipe {w // 2} {a} {w // 2} {b} 420")
+        a, b = (0.57, 0.57 - share) if up else (0.42, 0.42 + share)
+        self.sh(f"input swipe {w // 2} {int(h * a)} {w // 2} {int(h * b)} 420")
         time.sleep(0.7)
 
     def scroll_to(self, text, exact=False, last=False):
@@ -148,9 +147,10 @@ class Phone:
     def away_from_edge(self, text, node, exact, last):
         """Thanh phím dưới che phần cuối trang: kéo chữ vào giữa màn rồi mới chạm."""
         _, h = self.size()
-        if self.center(node)[1] > h * 0.80:
+        if self.center(node)[1] > h * 0.76:
             self.swipe(True, 0.25)
-            return self.match(self.dump(), text, exact, last) or node
+            moved = self.match(self.dump(), text, exact, last)
+            return node if moved is None else moved
         return node
 
     def type(self, text):
@@ -183,9 +183,19 @@ class Phone:
         self.note(f"giờ máy: {day} {clock}")
         time.sleep(1.5)
 
+    def in_front(self):
+        return PKG in self.sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -3")
+
     def open_app(self):
-        self.sh(f"am start -W -n {PKG}/vn.hethong.app.MainActivity")
-        time.sleep(1.5)
+        for turn in range(4):
+            said = self.sh(f"am start -W -n {PKG}/vn.hethong.app.MainActivity")
+            for _ in range(8):
+                if self.in_front():
+                    time.sleep(1.2)
+                    return
+                time.sleep(1)
+            self.note(f"mở app lần {turn + 1} chưa lên: {' / '.join(said.splitlines())[:300]}")
+        self.fail("mở app 4 lần vẫn không lên màn hình")
 
     def stop_app(self):
         self.sh(f"am force-stop {PKG}")
@@ -195,7 +205,7 @@ class Phone:
         return bool(self.sh(f"pidof {PKG}"))
 
     def log(self, name="logcat"):
-        text = self.adb("logcat", "-d", timeout=60).decode("utf-8", "replace")
+        text = self.adb("logcat", "-b", "all", "-d", timeout=60).decode("utf-8", "replace")
         with open(f"{self.out}/{name}.txt", "w") as f:
             f.write(text)
         return text

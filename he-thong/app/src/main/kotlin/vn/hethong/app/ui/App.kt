@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -93,7 +95,9 @@ val WIDE = 600.dp
 fun SystemApp(model: AppModel, shop: Workshop, light: Light) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val tight = maxWidth / LocalDensity.current.fontScale < 350.dp
     CompositionLocalProvider(LocalWorkshop provides shop, LocalLight provides light, LocalTap provides { model.buzz(Buzz.TICK) }, LocalTight provides tight) {
-        Box(Modifier.fillMaxSize().steel(Cut.Body)) {
+        // Mặt nền nằm ở lớp riêng: cuộn trang thì chip đồ họa dùng lại lớp này, đỡ gần nửa công vẽ.
+        Box(Modifier.fillMaxSize().then(if (shop.plate != null) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier).steel(Cut.Body))
+        Box(Modifier.fillMaxSize()) {
             if (model.state == null) {
                 SetupScreen(model)
             } else {
@@ -415,6 +419,7 @@ private fun BoxScope.NewsHost(model: AppModel, lifted: Boolean) {
                 .graphicsLayer { translationY = (1f - show.value) * 60.dp.toPx(); alpha = (show.value * 1.5f).coerceIn(0f, 1f) }
                 .steel(Cut.Plate.copy(radius = 16.dp, depth = 9.dp, bevel = 2.6.dp, gloss = 0.75f))
                 .clickable(remember { MutableInteractionSource() }, null) { leaving = true }
+                .pointerInput(Unit) { detectDragGestures(onDragStart = { leaving = true }) { _, _ -> } }
                 .semantics { liveRegion = LiveRegionMode.Polite },
         ) { ReplyBody(item.reply, Modifier.padding(14.dp), animate = !model.device.calm) }
     }

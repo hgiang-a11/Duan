@@ -32,7 +32,7 @@ def today():
         if phone.find("Hôm nay", 1.5, exact=True) is not None and phone.find("Đóng tờ đang mở", 0.1) is None:
             phone.tap("Hôm nay", exact=True, scroll=False)
             for _ in range(3):
-                phone.swipe(up=False, share=0.5)
+                phone.swipe(up=False)
             return
         phone.back()
     raise Missing("không về được màn Hôm nay")
@@ -62,7 +62,7 @@ def eat(mission, button, kcal, clock):
 def lan_dau():
     phone.set_clock(DAY, "05:40")
     phone.open_app()
-    must("HỆ THỐNG", "màn chào không hiện", 30)
+    must("Bắt đầu lượt mới", "màn chào không hiện", 30)
     phone.shot("chao", 3)
     phone.tap("Bắt đầu lượt mới")
     phone.shot("luot-moi")
@@ -224,7 +224,8 @@ def may_anh():
         ids = {n.get("resource-id", ""): n for n in nodes}
         done = next((ids[i] for i in ids if i.endswith(("done_button", "btn_done", "retake_done"))), None)
         shutter = next((ids[i] for i in ids if i.endswith("shutter_button")), None)
-        allow = phone.match(nodes, "While using the app", True) or phone.match(nodes, "Only this time", True) or phone.match(nodes, "ALLOW", True) or phone.match(nodes, "NEXT", True)
+        asks = [phone.match(nodes, label, True) for label in ("While using the app", "Only this time", "ALLOW", "NEXT")]
+        allow = next((n for n in asks if n is not None), None)
         if phone.match(nodes, "Check Tiếng Anh") is not None:
             break
         target = done if done is not None else allow if allow is not None else shutter
@@ -301,9 +302,7 @@ def cac_man():
 def o_lenh():
     today()
     phone.tap("Mở ô Lệnh", scroll=False)
-    field = phone.find("Gõ lệnh", 4) or phone.find("lệnh", 4)
-    if field is not None:
-        phone.touch(*phone.center(field))
+    phone.tap("Gõ lệnh", scroll=False, last=True)
     phone.type("trang thai")
     phone.sh("input keyevent 66")
     phone.shot("o-lenh", 2)
@@ -321,7 +320,9 @@ def sao_luu():
     phone.tap("Lưu file")
     time.sleep(3)
     phone.shot("noi-luu-file")
-    save = phone.find("SAVE", 6, exact=True) or phone.find("Save", 3, exact=True)
+    save = phone.find("SAVE", 6, exact=True)
+    if save is None:
+        save = phone.find("Save", 3, exact=True)
     if save is None:
         phone.fail("trình lưu file không có nút lưu: " + " | ".join(phone.texts())[:300])
         return
@@ -335,6 +336,37 @@ def sao_luu():
     phone.shot("file-vua-mo")
     phone.tap("Khôi phục", exact=True)
     must("Đã khôi phục dữ liệu", "khôi phục không thành", 8)
+
+
+@step
+def thep_chi_tiet():
+    """Máy ảo không có chip đồ họa nên app tự chuyển sang kiểu nhẹ. Bật lại kiểu chi tiết để xem trên Android thật."""
+    if phone.api < 33:
+        return
+    if "chuyển sang mặt thép kiểu nhẹ" in phone.adb("logcat", "-d", "-s", "HeThong").decode("utf-8", "replace"):
+        phone.note("app đã tự chuyển sang kiểu nhẹ")
+    today()
+    phone.tap("Cài đặt", scroll=False)
+    phone.tap("Mặt thép chi tiết")
+    phone.shot("chi-tiet-cai-dat", 5)
+    phone.back()
+    time.sleep(3)
+    today()
+    phone.shot("chi-tiet-hom-nay", 5)
+    phone.swipe()
+    phone.shot("chi-tiet-hom-nay-cuon", 5)
+    for tab in ("Lịch", "Xếp hạng", "Kho"):
+        phone.tap(tab, exact=True, scroll=False)
+        phone.shot(f"chi-tiet-{tab}", 6)
+    today()
+    phone.tap("Mở ô Lệnh", scroll=False)
+    phone.shot("chi-tiet-to-truot", 6)
+    phone.back()
+    today()
+    phone.tap("Cài đặt", scroll=False)
+    phone.tap("Mặt thép chi tiết")
+    time.sleep(2)
+    today()
 
 
 @step
@@ -378,9 +410,13 @@ def main():
     for block in re.findall(r"FATAL EXCEPTION.*?(?=\n(?!.*AndroidRuntime))", log, re.S):
         if PKG in block:
             phone.fail("app sập: " + block[:1500].replace("\n", " / "))
+    if re.search(rf"ANR in {re.escape(PKG)}", log):
+        phone.fail("app bị đơ")
     for line in log.splitlines():
-        if "HeThong" in line and (" W " in line or " E " in line):
-            phone.note("nhật ký app: " + line[:300])
+        own = "HeThong" in line and (" W " in line or " E " in line)
+        fate = PKG in line and any(w in line for w in ("Fatal signal", "am_crash", "am_anr", "am_kill", "am_proc_died", "am_proc_start", "Force finishing", "has died", ">>> "))
+        if own or fate:
+            phone.note("nhật ký máy: " + line[:300])
     print(f"xong, {len(phone.problems)} lỗi")
     return 1 if phone.problems else 0
 
