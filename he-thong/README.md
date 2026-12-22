@@ -4,7 +4,8 @@ App Android chạy đúng hai file cấu hình `luatvalich.txt` (luật và lị
 Giao diện tông đen, mọi tấm, phím và chữ đều là thép xước, đồng, có mép vát và bóng đổ. Cả app chỉ có một ngọn đèn:
 nghiêng điện thoại thì vệt sáng chạy trên mặt thép.
 
-- Android 8 trở lên. Từ Android 13, mặt thép được tính từng điểm ảnh trên chip đồ họa; máy cũ hơn dùng cách vẽ gọn.
+- Android 8 trở lên. Từ Android 13, mặt thép được tính từng điểm ảnh trên chip đồ họa; máy cũ hơn dùng cách vẽ gọn. Máy vẽ không kịp thì app
+  tự chuyển sang cách vẽ gọn; bật lại trong Cài đặt, mục Ánh sáng và rung.
 - Không cần mạng, app không xin quyền mạng. Dữ liệu chỉ nằm trên điện thoại.
 - Cài song song được với bản HeThong 2.0 cũ (khác tên gói).
 
@@ -27,7 +28,7 @@ Máy Xiaomi, Oppo, Vivo, Realme hay chặn app nhắc giờ: vào Cài đặt c�
 | `app/` | Phần dính tới Android: lưu dữ liệu, nhắc giờ, máy ảnh, cảm biến nghiêng. |
 | `ci/` | Kịch bản chơi thử một ngày trên máy ảo. |
 
-Số liệu của luật nằm ở `core/.../Rules.kt`, `Catalog.kt`, lịch theo thứ ở `Plan.kt`. Lịch, giờ ăn, giờ học còn sửa được ngay trong app.
+Số liệu của luật nằm ở `core/.../Catalog.kt`, lịch theo thứ ở `Plan.kt`, 8 người chơi ảo ở `Rivals.kt`. Lịch, giờ ăn, giờ học còn sửa được ngay trong app.
 
 ## Những chỗ luật chưa ghi rõ, app hiểu như sau
 

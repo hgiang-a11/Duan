@@ -7,11 +7,17 @@ import time
 import xml.etree.ElementTree as ET
 
 PKG = "vn.hethong.kimloai"
+BOX = f"/data/data/{PKG}/files/he-thong.json"
 VN = datetime.timezone(datetime.timedelta(hours=7))
+EMULATOR = "-port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot"
 
 
 class Missing(Exception):
     pass
+
+
+class Dead(Exception):
+    """Chương trình máy ảo trên máy chủ đã tắt, không phải app."""
 
 
 class Phone:
@@ -19,13 +25,35 @@ class Phone:
         self.api = api
         self.out = out
         self.count = 0
+        self.deaths = 0
+        self.clock = None
+        self.saved = b""
         self.problems = []
         os.makedirs(out, exist_ok=True)
 
     # --- lệnh gốc -----------------------------------------------------------
 
     def adb(self, *args, timeout=90):
-        return subprocess.run(["adb", *args], capture_output=True, timeout=timeout).stdout
+        try:
+            done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            if self.online():
+                raise
+            raise Dead(" ".join(args)[:120]) from None
+        if done.returncode and re.search(rb"no devices|offline|not found|closed|refused", done.stderr) and not self.online():
+            raise Dead(" ".join(args)[:120])
+        return done.stdout
+
+    @staticmethod
+    def online():
+        for _ in range(4):
+            try:
+                if subprocess.run(["adb", "get-state"], capture_output=True, timeout=20).stdout.strip() == b"device":
+                    return True
+            except subprocess.TimeoutExpired:
+                pass
+            time.sleep(2)
+        return False
 
     def sh(self, command, timeout=90):
         return self.adb("shell", command, timeout=timeout).decode("utf-8", "replace").strip()
@@ -173,8 +201,70 @@ class Phone:
 
     # --- máy ---------------------------------------------------------------
 
+    def prepare(self):
+        """Chờ Android bật xong rồi chỉnh máy ảo cho hợp với việc chơi thử. Bật lại máy ảo thì gọi lại."""
+        subprocess.run(["adb", "wait-for-device"], timeout=300)
+        for _ in range(150):
+            if self.sh("getprop sys.boot_completed") == "1":
+                break
+            time.sleep(2)
+        subprocess.run(["adb", "root"], capture_output=True, timeout=60)
+        time.sleep(2)
+        subprocess.run(["adb", "wait-for-device"], timeout=120)
+        for line in (
+            "settings put global hide_error_dialogs 1", "settings put global auto_time 0", "settings put global auto_time_zone 0",
+            "settings put system screen_off_timeout 1800000", "svc power stayon true",
+            "setprop persist.sys.timezone Asia/Ho_Chi_Minh", "service call alarm 3 s16 Asia/Ho_Chi_Minh", "input keyevent 82",
+        ):
+            self.sh(line)
+        self.adb("logcat", "-G", "8M")
+        # Vừa bật máy thì Android còn bận nạp dịch vụ: chờ rảnh bớt rồi mới bấm.
+        load = "?"
+        for _ in range(36):
+            load = self.sh("cat /proc/loadavg").split(" ")[0]
+            if load and float(load) < 2.5:
+                break
+            time.sleep(5)
+        self.note(f"máy ảo đã rảnh, tải trung bình {load}")
+
+    def revive(self):
+        """Máy ảo tự tắt thì ghi lại lý do rồi bật lại, dữ liệu trong máy còn nguyên."""
+        self.deaths += 1
+        why = subprocess.run("sudo dmesg | grep -iE 'qemu|emulator|oom|killed|segfault|trap' | tail -6; free -m | head -2", shell=True, capture_output=True).stdout.decode("utf-8", "replace")
+        print(f"::warning title=Android API {self.api}::máy ảo tự tắt lần {self.deaths}: {why.strip()[:1200]!r}", flush=True)
+        if self.deaths > 3:
+            raise SystemExit("máy ảo tắt quá nhiều lần, không chơi thử tiếp được")
+        subprocess.run(["pkill", "-9", "-f", "qemu-system"])
+        subprocess.run("rm -f ~/.android/avd/test.avd/*.lock ~/.android/avd/test.avd/*/*.lock", shell=True)
+        home = os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"]
+        with open(f"{self.out}/bat-lai-{self.deaths}.txt", "wb") as log:
+            subprocess.Popen([f"{home}/emulator/emulator", *EMULATOR.split()], stdout=log, stderr=log, start_new_session=True)
+        self.prepare()
+        self.give_back()
+
+    def keep(self):
+        """Chép dữ liệu của app ra trước mỗi bước, để máy ảo có tắt giữa chừng thì chơi lại đúng từ đầu bước đó."""
+        self.saved = self.adb("exec-out", f"cat {BOX} 2>/dev/null")
+
+    def give_back(self):
+        self.stop_app()
+        if not self.saved:
+            return
+        with open("/tmp/he-thong.json", "wb") as f:
+            f.write(self.saved)
+        self.adb("push", "/tmp/he-thong.json", "/data/local/tmp/he-thong.json")
+        self.sh(f"cat /data/local/tmp/he-thong.json > {BOX}")
+        self.set_clock(*self.clock)
+        self.open_app()
+
+    def burden(self):
+        """Máy ảo đang chiếm bao nhiêu bộ nhớ của máy chủ."""
+        said = subprocess.run("ps -C qemu-system-x86_64-headless,qemu-system-x86_64,qemu-system-x86 -o rss= | sort -n | tail -1; free -m | awk 'NR==2{print $7}'", shell=True, capture_output=True).stdout.decode().split()
+        return f"máy ảo chiếm {int(said[0]) // 1024} MB, máy chủ còn {said[1]} MB" if len(said) == 2 else ""
+
     def set_clock(self, day, clock):
         """Đặt giờ của máy ảo theo giờ Việt Nam."""
+        self.clock = (day, clock)
         at = datetime.datetime.fromisoformat(f"{day}T{clock}:00").replace(tzinfo=VN).astimezone(datetime.timezone.utc)
         self.sh(f"date -u {at.strftime('%m%d%H%M%Y.%S')}")
         got = int(self.sh("date +%s") or 0)
@@ -204,8 +294,38 @@ class Phone:
     def alive(self):
         return bool(self.sh(f"pidof {PKG}"))
 
-    def log(self, name="logcat"):
+    def as_if_rebooted(self):
+        """Máy vừa khởi động lại: đồng hồ đếm từ lúc bật máy không còn dùng được, báo thức mất hết, rồi Android báo đã bật xong."""
+        self.stop_app()
+        self.sh(f"sed 's/,\"startElapsed\":[0-9]*//g' {BOX} > /data/local/tmp/he-thong.json && cat /data/local/tmp/he-thong.json > {BOX}")
+        if "startElapsed" in self.sh(f"cat {BOX}"):
+            self.fail("không sửa được file lưu trên máy ảo")
+        if self.alarms():
+            self.fail("tắt hẳn app rồi mà báo thức vẫn còn, bước khởi động lại máy không thử được gì")
+        self.sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -p {PKG} --include-stopped-packages")
+        for _ in range(15):
+            if self.alarms():
+                return
+            time.sleep(1)
+        self.fail("máy khởi động lại mà app không đặt lại nhắc giờ")
+
+    def alarms(self):
+        """Báo thức app đang đặt, không tính báo thức đã hủy mà Android còn ghi lại."""
+        return re.findall(rf"^\s*(?:RTC|ELAPSED)\w* #\d+: Alarm\{{.*{re.escape(PKG)}.*$", self.sh("dumpsys alarm"), re.M)
+
+    def read_log(self, step):
+        """Lấy nhật ký của máy sau mỗi bước: app sập hay đơ thì biết ngay là ở bước nào."""
         text = self.adb("logcat", "-b", "all", "-d", timeout=60).decode("utf-8", "replace")
-        with open(f"{self.out}/{name}.txt", "w") as f:
-            f.write(text)
+        with open(f"{self.out}/logcat.txt", "a") as f:
+            f.write(f"\n===== {step} =====\n{text}")
+        self.adb("logcat", "-b", "all", "-c")
+        for block in re.findall(r"FATAL EXCEPTION.*?(?=\n(?!.*AndroidRuntime))", text, re.S):
+            if PKG in block:
+                self.fail(f"app sập ở bước {step}: " + block[:1500].replace("\n", " / "))
+        if re.search(rf"ANR in {re.escape(PKG)}|am_anr.*{re.escape(PKG)}", text):
+            self.fail(f"app bị đơ ở bước {step}")
+        words = ("Fatal signal", "am_crash", "am_anr", "am_kill", "am_proc_died", "am_proc_start", "Force finishing", "has died", ">>> ")
+        for line in text.splitlines():
+            if re.search(r" [WEI] HeThong", line) or (PKG in line and any(w in line for w in words)):
+                self.note("nhật ký máy: " + line[:300])
         return text

@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -269,13 +270,15 @@ private fun SheetHost(model: AppModel, content: @Composable (Sheet) -> Unit) {
     val shop = LocalWorkshop.current
     val light = LocalLight.current
     val place = rememberPlace()
+    // Tờ đang trượt xuống thì không nhận chạm nữa: màn bên dưới dùng được ngay, bấm đúp cũng không check hai lần.
+    val open = model.sheet != null
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val top = safeArea().calculateTopPadding()
         val tall = maxHeight - top - 26.dp
         Box(
-            Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.68f * lift.value.coerceIn(0f, 1f))) }
-                .clickable(remember { MutableInteractionSource() }, null) { model.sheet = null }
-                .semantics { contentDescription = "Đóng tờ đang mở" },
+            Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.68f * lift.value.coerceIn(0f, 1f))) }.then(
+                if (open) Modifier.clickable(remember { MutableInteractionSource() }, null) { model.sheet = null }.semantics { contentDescription = "Đóng tờ đang mở" } else Modifier,
+            ),
         )
         Column(
             Modifier.align(Alignment.BottomCenter).widthIn(max = WIDE).fillMaxWidth().heightIn(max = tall)
@@ -284,6 +287,7 @@ private fun SheetHost(model: AppModel, content: @Composable (Sheet) -> Unit) {
                     steel(shop, light, Cut.Plate.copy(radius = 24.dp, bevel = 2.8.dp, depth = 9.dp, gloss = 0.5f), place.root, place.screen, Offset.Zero, Size(size.width, size.height + 80.dp.toPx()))
                 }
                 .clickable(remember { MutableInteractionSource() }, null) {}
+                .then(if (open) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } })
                 .aboveKeyboard(),
         ) {
             // Tay nắm khía nhám, kéo xuống để đóng.
