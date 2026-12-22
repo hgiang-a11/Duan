@@ -290,26 +290,23 @@ private fun rawPoints(move: Move, b: Int, racer: Racer, playerXp: Int): Double =
 
 data class RaceRow(
     val place: Int,
-    /** null = Bạn. */
+    /** Người chơi ảo. null với người chơi và bạn bè. */
     val rival: Rival?,
     val name: String,
     val xp: Int,
     val level: Int,
     val rank: Rank,
     val today: Int,
-    /** 📖 đang cày / 💤 đang ngủ hoặc bận. null với Bạn. */
+    /** Đang cày hoặc đang nghỉ. Chỉ có với người chơi ảo. */
     val working: Boolean?,
+    val friend: Friend? = null,
 ) {
-    val todayText: String
-        get() = today.signed() + when (working) {
-            true -> " 📖"
-            false -> " 💤"
-            null -> ""
-        }
+    /** Dòng của chính người chơi. */
+    val me: Boolean get() = rival == null && friend == null
 }
 
-/** Bảng 9 dòng, XP từ cao xuống thấp, bằng điểm thì chung hạng. */
-fun RaceState.rows(now: Moment, playerXp: Int, playerToday: Int, playerName: String = "Bạn"): List<RaceRow> {
+/** Bảng 9 dòng cộng bạn bè, XP từ cao xuống thấp, bằng điểm thì chung hạng. */
+fun RaceState.rows(now: Moment, playerXp: Int, playerToday: Int, playerName: String = "Bạn", friends: List<Friend> = emptyList()): List<RaceRow> {
     val runningShift = now.finishedShifts + 1
     val computedToday = lastDate == now.date.toString()
     val all = racers.map { racer ->
@@ -323,18 +320,21 @@ fun RaceState.rows(now: Moment, playerXp: Int, playerToday: Int, playerName: Str
     } + RaceRow(
         place = 0, rival = null, name = playerName, xp = playerXp,
         level = levelForXp(playerXp), rank = Rank.ofXp(playerXp), today = playerToday, working = null,
-    )
-    return all.sortedWith(compareByDescending<RaceRow> { it.xp }.thenBy { it.rival?.id ?: 0 })
+    ) + friends.map { f ->
+        RaceRow(
+            place = 0, rival = null, name = f.name, xp = f.xp, level = levelForXp(f.xp), rank = Rank.ofXp(f.xp),
+            today = if (f.sent == now.date.toString()) f.today else 0, working = null, friend = f,
+        )
+    }
+    return all.sortedWith(compareByDescending<RaceRow> { it.xp }.thenBy { if (it.me) 0 else if (it.friend != null) 1 else 1 + it.rival!!.id })
         .map { row -> row.copy(place = 1 + all.count { it.xp > row.xp }) }
 }
 
-fun RaceState.playerPlace(playerXp: Int): Int = 1 + racers.count { it.xp > playerXp }
+/** Hạng của người chơi, tính cả bạn bè. */
+val GameState.place: Int get() = 1 + race.racers.count { it.xp > xp } + friends.count { it.xp > xp }
 
-/** "Ca gần nhất (03–06h): Ethan +45 Hăng say · …". null khi chưa ca nào kết thúc. */
-fun RaceState.latestShiftText(): String? {
-    val last = recent.lastOrNull() ?: return null
-    return "Ca gần nhất (${shiftRange(last.shift)}): ${last.text.ifEmpty { "không ai cày" }}"
-}
+/** Số người trong bảng xếp hạng. */
+val GameState.players: Int get() = race.racers.size + 1 + friends.size
 
 /** Dòng ghi nhớ đúng mẫu mục 7. */
 private fun RaceState.memoryLine(now: Moment, reader: TableReader, computed: List<ShiftLog>, playerXp: Int): String {
@@ -380,5 +380,5 @@ private fun RaceState.memoryLine(now: Moment, reader: TableReader, computed: Lis
 
     return "${now.date.dayMonth()} ${clockText(now.minute)} | tính $days | số phận ${reader.startText} | $detail" +
         " | XP: $xp | hôm nay ${lastDay.dayMonth()}: $today | trạng thái: $state | biến cố: $events" +
-        " | Bạn ${playerXp.grouped()}, hạng ${playerPlace(playerXp)}/9"
+        " | Bạn ${playerXp.grouped()}, hạng ${racers.count { it.xp > playerXp } + 1}/9"
 }

@@ -3,18 +3,35 @@ package vn.hethong.core
 import java.time.LocalDate
 
 // ---------------------------------------------------------------------------
-// Bàn 21 ngày
+// Lịch tháng
 // ---------------------------------------------------------------------------
 
-/** Một ngày của lượt đang chơi. */
-data class CycleDay(val number: Int, val date: LocalDate, val report: NightReport?)
+/** Kết quả của một ô trên lịch tháng. */
+enum class DayFace(val label: String) {
+    PERFECT("hoàn hảo"),
+    CLEAN("không lỗi"),
+    FAULTY("có lỗi"),
+    PAUSED("tạm dừng"),
+    TODAY("hôm nay"),
+    /** Ngày đã qua mà chưa tổng kết. */
+    OPEN("chưa tổng kết"),
+    FUTURE("chưa tới"),
+    /** Trước ngày bắt đầu. */
+    BEFORE("trước khi chơi"),
+}
 
-/** 21 ngày của lượt. Ngày đã tổng kết lấy theo số đã ghi, vì tạm dừng làm dời ngày bắt đầu lượt. */
-fun GameState.cycleDays(): List<CycleDay> {
-    val closed = days.values.mapNotNull { it.report }.filter { it.cycle == cycle.number }.associateBy { it.dayNumber }
-    return (1..Rules.CYCLE_DAYS).map { n ->
-        val report = closed[n]
-        CycleDay(n, report?.let { LocalDate.parse(it.date) } ?: cycle.startDate.plusDays(n - 1L), report)
+fun GameState.face(date: LocalDate, today: LocalDate): DayFace {
+    if (date < cycle.startDate) return DayFace.BEFORE
+    val rec = record(date)
+    val report = rec?.report
+    val past = old[date.toString()]
+    return when {
+        report != null -> if (report.perfect) DayFace.PERFECT else if (report.faults.isEmpty()) DayFace.CLEAN else DayFace.FAULTY
+        rec?.paused == true || past?.paused == true -> DayFace.PAUSED
+        past != null -> if (past.perfect) DayFace.PERFECT else if (past.faults == 0) DayFace.CLEAN else DayFace.FAULTY
+        date == today -> DayFace.TODAY
+        date < today -> DayFace.OPEN
+        else -> DayFace.FUTURE
     }
 }
 
@@ -50,7 +67,7 @@ fun GameState.timeline(date: LocalDate): List<TimeEntry> {
             ),
         )
         day.side?.let { side ->
-            add(TimeEntry(side.start, side.end, "Môn phụ", if (hasSide(date)) "Lập trình hoặc Đồ họa, 30 phút" else "có từ Ngày ${Rules.SIDE_FROM_DAY} của lượt", TimeEntry.Kind.STUDY))
+            add(TimeEntry(side.start, side.end, "Môn phụ", if (hasSide(date)) "Lập trình hoặc Đồ họa, 30 phút" else "có từ Ngày ${Rules.SIDE_FROM_DAY}", TimeEntry.Kind.STUDY))
         }
         if (hasMedia(date)) add(TimeEntry(day.study.end, null, "Media", "30 phút, không bắt buộc", TimeEntry.Kind.STUDY))
         // Giờ thể dục ở trường trùng luôn giờ lớp thì không ghi thêm một dòng.
@@ -96,7 +113,7 @@ private fun GameState.dayReminders(date: LocalDate): List<Reminder> {
             val n = cycle.dayOf(date)
             add(
                 Reminder(
-                    zero + day.wake * 60_000L, "MO_NGAY", "Ngày $n/${Rules.CYCLE_DAYS}, ${date.weekdayText()}",
+                    zero + day.wake * 60_000L, "MO_NGAY", "Ngày $n, ${date.weekdayText()}",
                     (if (MissionId.CAN in todo) "Cân trước khi ăn. " else "") + "Mở hệ thống để nhận nhiệm vụ.",
                 ),
             )
@@ -106,7 +123,7 @@ private fun GameState.dayReminders(date: LocalDate): List<Reminder> {
                 val slot = plan.slot(meal)
                 val amount = if (o.hideKcal) "" else " · ${rec.mealTarget(meal)} kcal"
                 add(maxOf(day.mealAt[meal] ?: slot.start, day.wake + 5), meal.mission, meal.label, "Khung ${slot.text}$amount")
-                if (meal.main) add(slot.end + 15, meal.mission, "Chưa check ${meal.label.lowercase()}", "Đúng giờ đến ${clockText(slot.end + Rules.MEAL_GRACE)}. Bỏ một bữa chính là reset.")
+                if (meal.main) add(slot.end + 15, meal.mission, "Chưa check ${meal.label.lowercase()}", "Đúng giờ đến ${clockText(slot.end + Rules.MEAL_GRACE)}. Bỏ một bữa chính là mở Vùng trừng phạt.")
             }
         }
         if (o.remindStudy) {

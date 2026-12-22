@@ -48,6 +48,30 @@ class ItemsTest {
     }
 
     @Test
+    fun `the cho doi dung duoc cho Tieng Anh`() {
+        // Thứ 4: học chính 8:00–9:00, Tiếng Anh đúng giờ đến 10:00.
+        val date = "2026-12-02"
+        val play = play(Item.CHO_DOI to 1)
+        play.state = play.state.copy(cycle = Cycle(1, date), race = RaceState.newSeason(1, LocalDate.parse(date)))
+        play.at(date, "06:50") { openDay() }
+        assertTrue("Tiếng Anh thêm 5 phút" in play.at(date, "10:03") { useWait(WaitTarget.Frame(MissionId.TIENG_ANH)) }.text)
+        assertTrue("+15 XP" in play.at(date, "10:04") { checkEnglish(newPhoto()) }.text)
+    }
+
+    @Test
+    fun `the cho doi cho Tieng Anh lay khung lop truc tuyen khi da qua buoi hoc`() {
+        // Thứ 3: học chính tới 14:30 (đúng giờ đến 15:30), lớp trực tuyến 18:00–21:35 (đúng giờ đến 22:35).
+        val date = "2026-12-01"
+        val play = play(Item.CHO_DOI to 1)
+        play.state = play.state.copy(cycle = Cycle(1, date), race = RaceState.newSeason(1, LocalDate.parse(date)))
+        play.at(date, "05:20") { openDay() }
+        fun offered(time: String) = play.state.waitTargets(Moment.at(date, time)).firstOrNull { it.first == WaitTarget.Frame(MissionId.TIENG_ANH) }?.second
+        assertEquals("Khung đúng giờ Tiếng Anh (đến 15:30)", offered("15:33"))
+        assertEquals("Khung đúng giờ Tiếng Anh (đến 22:35)", offered("15:40"))
+        assertEquals(null, offered("22:41"))
+    }
+
+    @Test
     fun `chon dap an sai thi doi cau khac`() {
         val play = play(Item.THU_THACH to 1)
         play.at(day, "14:00") { openDay() }

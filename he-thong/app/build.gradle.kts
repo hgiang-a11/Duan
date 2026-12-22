@@ -21,8 +21,8 @@ android {
         applicationId = "vn.hethong.kimloai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 300
-        versionName = "3.0.0"
+        versionCode = 400
+        versionName = "4.0.0"
         // App chỉ có tiếng Việt, bỏ bản dịch của thư viện cho nhẹ.
         resourceConfigurations += "vi"
     }
@@ -66,7 +66,8 @@ android {
         }
     }
     packaging {
-        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "DebugProbesKt.bin", "kotlin-tooling-metadata.json", "/kotlin/**")
+        // Giữ các file /kotlin/** vì thư viện Claude đọc chúng lúc chạy.
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "/META-INF/INDEX.LIST", "/META-INF/LICENSE*", "/META-INF/NOTICE*", "/META-INF/licenses/**", "/META-INF/maven/**", "/META-INF/native-image/**", "/META-INF/versions/**", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
     }
 }
 
@@ -81,6 +82,8 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.animation)
+    // Thư viện chính thức để hỏi Claude.
+    implementation(libs.anthropic)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

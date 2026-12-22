@@ -19,15 +19,16 @@ import vn.hethong.core.Moment
 object PhotoReader {
     private const val LIMIT = 60 * 1024 * 1024
     private const val THUMB = 200
+    private const val SENT = 1024
 
-    /** [fresh] = vừa chụp bằng máy ảnh trong app, khỏi cần xem ngày chụp. */
-    fun read(context: Context, uri: Uri, fresh: Boolean): Photo? {
+    /** [fresh] = vừa chụp bằng máy ảnh trong app, khỏi cần xem ngày chụp. [forClaude] = làm thêm bản thu nhỏ để gửi Claude đọc. */
+    fun read(context: Context, uri: Uri, fresh: Boolean, forClaude: Boolean = false): Photo? {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readUpTo(LIMIT) } ?: return null
         val exif = runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
         val picture = decode(bytes)?.let { turn(it, exif) } ?: return null
-        val small = thumbSized(picture)
+        val small = shrunk(picture, 480)
         val pixels = IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }
-        return Photo(Look.print(bytes, Look.shrink(small.width, small.height, pixels)), thumb(picture).asImageBitmap(), if (fresh) null else takenOn(context, uri, exif))
+        return Photo(Look.print(bytes, Look.shrink(small.width, small.height, pixels)), thumb(picture).asImageBitmap(), if (fresh) null else takenOn(context, uri, exif), if (forClaude) jpeg(picture) else null)
     }
 
     private fun InputStream.readUpTo(limit: Int): ByteArray? {
@@ -60,12 +61,15 @@ object PhotoReader {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(angle) }, true)
     }
 
-    /** Thu cạnh dài về khoảng 480 điểm cho nhẹ. */
-    private fun thumbSized(bitmap: Bitmap): Bitmap {
+    /** Thu cạnh dài về nhiều nhất [side] điểm. */
+    private fun shrunk(bitmap: Bitmap, side: Int): Bitmap {
         val long = maxOf(bitmap.width, bitmap.height)
-        if (long <= 480) return bitmap
-        return Bitmap.createScaledBitmap(bitmap, (bitmap.width * 480 / long).coerceAtLeast(1), (bitmap.height * 480 / long).coerceAtLeast(1), true)
+        if (long <= side) return bitmap
+        return Bitmap.createScaledBitmap(bitmap, (bitmap.width * side / long).coerceAtLeast(1), (bitmap.height * side / long).coerceAtLeast(1), true)
     }
+
+    /** Bản gửi đi được nén lại nên không còn nơi chụp, ngày giờ hay tên máy ghi trong ảnh gốc. */
+    private fun jpeg(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().also { shrunk(bitmap, SENT).compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
 
     private fun thumb(bitmap: Bitmap): Bitmap {
         val side = minOf(bitmap.width, bitmap.height)

@@ -2,77 +2,13 @@ package vn.hethong.core
 
 import java.time.LocalDate
 
-// Các bảng chữ đúng mẫu mục 15. Dùng cho ô Lệnh, nút sao chép và xuất nhật ký.
-
-fun GameState.xpBlock(): String = "XP: ${xp.grouped()}\nCấp độ: $level\nCấp bậc: ${rank.letter}"
-
-fun GameState.statsBlock(): String =
-    "Chỉ số:\n+ Thể lực: ${stats.strength}\n+ Trí tuệ: ${stats.wisdom} (chuỗi đúng: $rightStreak)\n+ Kỷ luật: ${stats.discipline}"
-
-fun GameState.itemsBlock(): String = buildList {
-    add("Vật phẩm:")
-    addAll(itemLines(items, rewardsWaiting))
-}.joinToString("\n")
+// Các bảng chữ đúng mẫu mục 15. Dùng cho nút sao chép và xuất nhật ký.
 
 private fun itemLines(items: Map<Item, Int>, rewards: Int): List<String> = buildList {
     Item.entries.filter { (items[it] ?: 0) > 0 }.forEach { add("+ ${it.label} ×${items[it]}") }
     if (isEmpty()) add("+ Chưa có thẻ nào")
     if (rewards > 0) add("+ Chờ chọn thưởng lên cấp${if (rewards > 1) " ×$rewards" else ""}: ${Item.REWARDS.joinToString(" / ") { it.label }}")
 }
-
-/** "☐ Phạt — Thẻ 7: cắt mạng xã hội 1 giờ (hạn 23:59)" */
-fun GameState.penaltyLines(today: LocalDate): List<String> = waitingPenalties.sortedWith(compareBy({ it.due }, { it.card })).map {
-    "☐ ${if (it.debt) "Nợ phạt" else "Phạt"} — ${it.text} (hạn ${it.dueText(today)})"
-}
-
-fun GameState.missionsBlock(date: LocalDate): String = buildList {
-    addAll(missions(date).map { it.line })
-    addAll(penaltyLines(date))
-    zone?.let { add("☐ Vùng trừng phạt — ${if (it.makeupDone) "đã học bù" else "còn 30 phút học bù"}, chưa đóng thì không giải trí") }
-    val warnings = resetWarnings()
-    if (warnings.isNotEmpty()) add("⚠ Cảnh báo reset: ${warnings.joinToString("; ")}")
-}.joinToString("\n")
-
-fun GameState.boardBlock(now: Moment): String = buildList {
-    add("Bảng xếp hạng:")
-    add("")
-    add("| # | Người chơi | XP | Cấp | Hôm nay |")
-    add("|---|---|---|---|---|")
-    val rec = recordOrPreview(now.date)
-    race.rows(now, xp, rec.xpGained - rec.xpLost, playerName).forEach { row ->
-        val cells = listOf("${row.place}", row.name, row.xp.grouped(), "${row.level} · ${row.rank.letter}", row.todayText)
-        add("| " + cells.withIndex().joinToString(" | ") { (i, c) -> if (row.rival == null && i > 0) "**$c**" else c } + " |")
-    }
-    race.latestShiftText()?.let {
-        add("")
-        add(it)
-    }
-}.joinToString("\n")
-
-/** Bảng đầy đủ khi mở hệ thống đầu ngày. */
-fun GameState.openingText(now: Moment): String = listOf(
-    "[HỆ THỐNG]\nNgày ${dayNumber(now.date)} - ${clockText(now.minute)} - ${now.date.weekdayText()} - ${now.date.dayMonth()}",
-    xpBlock(),
-    statsBlock(),
-    itemsBlock(),
-    "Nhiệm vụ (không hoàn thành sẽ bị phạt):\n${missionsBlock(now.date)}",
-    boardBlock(now),
-).joinToString("\n\n")
-
-/** Trả lời "nhiệm vụ". */
-fun GameState.missionsText(now: Moment): String =
-    "[HỆ THỐNG] Nhiệm vụ — ${clockText(now.minute)} ${now.date.weekdayText()} ${now.date.dayMonth()}\n${missionsBlock(now.date)}"
-
-/** Trả lời "trạng thái": XP, cấp, chuỗi, nợ, phạt đang chờ. */
-fun GameState.statusText(today: LocalDate): String = buildList {
-    add("[HỆ THỐNG] Trạng thái")
-    add(xpBlock())
-    add("Chuỗi hoàn hảo: $perfectStreak · chuỗi lỗi: $faultStreak · chuỗi đúng: $rightStreak")
-    if (titles.isNotEmpty()) add("Danh hiệu: ${titles.last()}${if (titles.size > 1) " ×${titles.size}" else ""}")
-    val lines = penaltyLines(today)
-    if (lines.isEmpty()) add("Nợ: 0 · Phạt đang chờ: 0") else addAll(lines)
-    if (zone != null) add("Vùng trừng phạt đang mở")
-}.joinToString("\n")
 
 /** "Quay thẻ: 47 → Thẻ chờ đợi" */
 fun NightReport.rollText(): String? = roll?.let { "Quay thẻ: ${it.toString().padStart(2, '0')} → ${rollItem?.label ?: "Ô trống"}" }
@@ -105,7 +41,7 @@ fun GameState.nightText(r: NightReport): String {
     val missions = "Nhiệm vụ:\n" + (r.lines.map { Mission(it.id, it.mark, it.title, it.detail, it.required).line } + fresh).joinToString("\n")
     val faults = if (r.faults.isEmpty()) "0 lỗi" else "${r.faults.size} lỗi (${r.faults.joinToString(", ") { it.text }})"
     val result = buildList {
-        add("Kết quả: $faults · chuỗi lỗi ${r.faultStreak} · chuỗi hoàn hảo ${r.perfectStreak} · hạng ${r.place}/9")
+        add("Kết quả: $faults · chuỗi lỗi ${r.faultStreak} · chuỗi hoàn hảo ${r.perfectStreak} · hạng ${r.place}/${r.players}")
         r.rollText()?.let { add(it) }
         r.pardoned?.let { add("Giảm án: xóa thẻ nợ $it") }
         if (r.zoneOpened.isNotEmpty()) add("⚠ Mở Vùng trừng phạt: ${r.zoneOpened.joinToString(", ")}")
@@ -124,62 +60,6 @@ fun WeekReport.text(): String = buildList {
     add("+ Cần sửa: $fix")
     add("+ Hạng: $placeStart → $placeEnd")
 }.joinToString("\n")
-
-/** Thông báo reset (mẫu mục 15). Gọi sau khi đã reset. */
-fun GameState.resetText(r: NightReport): String {
-    val date = LocalDate.parse(r.date)
-    val start = cycle.startDate
-    val keep = listOfNotNull(
-        kcalPlan.current?.let { "mức ăn ${it.total.grouped()} kcal" }, "mức tập ${training.sets} hiệp", "cân nặng", "món quen",
-    )
-    val whenText = if (start == date.plusDays(1) && r.late.not()) "ngày mai (${start.dayMonth()})" else start.dayMonth()
-    return listOf(
-        "[HỆ THỐNG] ⚠ ĐIỀU KIỆN RESET ĐÃ KÍCH HOẠT",
-        "Lý do: ${r.resetReason} (${date.dayMonth()})",
-        "Toàn bộ tiến trình đã bị xóa:\nXP: 0\nCấp độ: 1\nCấp bậc: E\nChỉ số: Thể lực 0 · Trí tuệ 0 · Kỷ luật 0\nVật phẩm: Thẻ hoãn ×2",
-        "Giữ lại: ${keep.joinToString(" · ")}",
-        "Bảng xếp hạng: người chơi khác vẫn giữ điểm, Bạn xuống cuối bảng với 0 XP.",
-        "Lượt mới bắt đầu $whenText: Ngày 1/${Rules.CYCLE_DAYS}.",
-    ).joinToString("\n\n")
-}
-
-// ---------------------------------------------------------------------------
-// Tổng kết cả lượt 21 ngày
-// ---------------------------------------------------------------------------
-
-data class CycleSummary(
-    val number: Int,
-    val from: LocalDate,
-    val to: LocalDate,
-    val days: Int,
-    val perfectDays: Int,
-    val faults: Int,
-    val xp: Int,
-    val stats: Stats,
-    val studyMinutes: Int,
-    val problemsRight: Int,
-    val problems: Int,
-    val moveDays: Int,
-    val weightChange: Double?,
-)
-
-fun GameState.cycleSummary(number: Int): CycleSummary? {
-    val records = days.values.filter { it.report?.cycle == number }.sortedBy { it.date }
-    if (records.isEmpty()) return null
-    val from = records.first().day
-    val to = records.last().day
-    val studies = records.flatMap { listOfNotNull(it.study, it.side, it.english, it.media) }
-    val inside = weights.filter { LocalDate.parse(it.date) in from.minusDays(3)..to }
-    return CycleSummary(
-        number = number, from = from, to = to, days = records.size,
-        perfectDays = records.count { it.report!!.perfect }, faults = records.sumOf { it.report!!.faults.size },
-        xp = records.sumOf { it.xpGained - it.xpLost },
-        stats = records.fold(Stats()) { sum, r -> sum + r.gained },
-        studyMinutes = studies.sumOf { it.minutes }, problemsRight = studies.sumOf { it.right ?: 0 }, problems = studies.sumOf { it.total ?: 0 },
-        moveDays = records.count { it.moveXp > 0 },
-        weightChange = if (inside.size >= 2) inside.last().kg - inside.first().kg else null,
-    )
-}
 
 /** Toàn bộ nhật ký dạng chữ, để sao chép hoặc chia sẻ. */
 fun GameState.logText(): String = log.joinToString("\n") { "- [stated] ${it.line}" } +

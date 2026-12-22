@@ -21,7 +21,7 @@ internal fun Game.weekReport(date: LocalDate, current: NightReport): WeekReport 
     val previous = weight?.let { w -> s.weights.lastOrNull { daysBetween(LocalDate.parse(it.date), LocalDate.parse(w.date)) >= 4 } }
     val adjust = s.kcalPlan.pending ?: KcalAdjust.THEO_BANG
     val nextWeek = s.cycle.weekOf(date) + 1
-    val next = nextKcalLevel(if (nextWeek > 3) 1 else nextWeek, s.kcalPlan.current, adjust)
+    val next = nextKcalLevel(nextWeek, s.kcalPlan.current, adjust)
     val startPlace = s.days.values.filter { it.day < from && it.report != null }.maxByOrNull { it.date }?.report?.place
         ?: reports.firstOrNull()?.place ?: current.place
 

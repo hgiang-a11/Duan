@@ -6,12 +6,10 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-import why
-
 PKG = "vn.hethong.kimloai"
 BOX = f"/data/data/{PKG}/files/he-thong.json"
 VN = datetime.timezone(datetime.timedelta(hours=7))
-EMULATOR = f"-port 5554 -avd test -no-window -gpu {os.environ.get('HETHONG_GPU') or 'swiftshader_indirect'} -noaudio -no-boot-anim -camera-back emulated -no-snapshot"
+EMULATOR = "-port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot"
 
 
 class Missing(Exception):
@@ -262,7 +260,7 @@ class Phone:
                 return
             if size > 1:
                 self.note(f"gõ \"{text}\" bị rơi chữ, xóa đi gõ lại")
-                self.sh("input keyevent 123" + " 67" * 40)
+                self.sh("input keyevent 123" + " 67" * (len(text) + 10))
                 self.quiet()
 
     def back(self):
@@ -314,20 +312,9 @@ class Phone:
             time.sleep(5)
         self.note(f"máy ảo đã rảnh, tải trung bình {load}")
 
-    def tell_why(self):
-        """Chương trình máy ảo có ghi lại lúc nó sập thì đọc ra."""
-        time.sleep(6)
-        try:
-            record = why.newest()
-            for line in why.tell(record) if record else ["không có bản ghi sập nào"]:
-                print(line, flush=True)
-        except Exception as e:  # noqa: BLE001 - chỉ để tìm hiểu, đọc không được thì thôi
-            self.note(f"không đọc được bản ghi sập: {e!r}")
-
     def revive(self):
         """Máy ảo tự tắt thì ghi lại lý do rồi bật lại, dữ liệu trong máy còn nguyên."""
         self.deaths += 1
-        self.tell_why()
         why = subprocess.run("sudo dmesg | grep -iE 'qemu|emulator|oom|killed|segfault|trap' | tail -6; free -m | head -2", shell=True, capture_output=True).stdout.decode("utf-8", "replace")
         print(f"::warning title=Android API {self.api}::máy ảo tự tắt lần {self.deaths}: {why.strip()[:1200]!r}", flush=True)
         if self.deaths > 3:
@@ -354,14 +341,21 @@ class Phone:
         """Chép dữ liệu của app ra trước mỗi bước, để máy ảo có tắt giữa chừng thì chơi lại đúng từ đầu bước đó."""
         self.saved = self.adb("exec-out", f"cat {BOX} 2>/dev/null")
 
+    def put_state(self, data):
+        """Thay file dữ liệu của app bằng [data], giữ đúng chủ file để app còn ghi tiếp được."""
+        self.stop_app()
+        with open("/tmp/he-thong.json", "wb") as f:
+            f.write(data)
+        self.adb("push", "/tmp/he-thong.json", "/data/local/tmp/he-thong.json")
+        home, files = f"/data/data/{PKG}", os.path.dirname(BOX)
+        owner = self.sh(f"stat -c %U {home}")
+        self.sh(f"mkdir -p {files}; cat /data/local/tmp/he-thong.json > {BOX}; chown {owner}:{owner} {files} {BOX}; restorecon -R {files}")
+
     def give_back(self):
         self.stop_app()
         if not self.saved:
             return
-        with open("/tmp/he-thong.json", "wb") as f:
-            f.write(self.saved)
-        self.adb("push", "/tmp/he-thong.json", "/data/local/tmp/he-thong.json")
-        self.sh(f"cat /data/local/tmp/he-thong.json > {BOX}")
+        self.put_state(self.saved)
         self.set_clock(*self.clock)
         self.open_app()
 

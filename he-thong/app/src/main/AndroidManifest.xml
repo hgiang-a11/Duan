@@ -2,7 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Nhắc giờ. App không xin quyền mạng, không xin quyền đọc bộ nhớ hay máy ảnh. -->
+    <!-- Mạng chỉ dùng khi người chơi nhập khóa Claude và nhờ Claude đọc bữa ăn. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Nhắc giờ. App không xin quyền đọc bộ nhớ hay máy ảnh. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission
@@ -12,7 +14,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
 
     <application
         android:name=".HeThongApp"

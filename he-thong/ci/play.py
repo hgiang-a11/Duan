@@ -1,16 +1,22 @@
-"""Chơi thử một ngày trên máy ảo với bản APK đã đóng gói (Thứ 3, 22/12/2026), chụp lại từng màn.
+"""Chơi thử trên máy ảo với bản APK đã đóng gói, chụp lại từng màn.
 
+Mở dữ liệu của bản 3.0.0, rồi chơi mới trọn một ngày (Thứ 3, 22/12/2026), kết bạn, thử khóa AI, sao lưu, bấm bừa, reset.
 Dùng: play.py <mức API> <thư mục ảnh> <file APK>. Mã thoát 0 khi mọi bước đều chạy đúng.
 """
+import base64
+import datetime
 import re
 import sys
 import time
 import traceback
+import zlib
 
 from phone import PKG, Dead, Missing, Phone
 
 DAY = "2026-12-22"
 NEXT = "2026-12-23"
+OLD_DAY = "2026-12-11"
+OLD_FILE = "he-thong/core/src/test/resources/ban-3-dang-hoc.json"
 phone = Phone(int(sys.argv[1]), sys.argv[2], sys.argv[3])
 STEPS = []
 
@@ -25,31 +31,44 @@ def must(text, why, seconds=10):
         phone.fail(f"{why}: không thấy \"{text}\". Đang có: {' | '.join(phone.texts())[:500]}")
 
 
-def today():
-    """Về màn Hôm nay từ bất cứ đâu."""
+def home():
+    """Về màn chính từ bất cứ đâu."""
     phone.open_app()
     for _ in range(6):
-        if phone.find("Hôm nay", 1.5, exact=True) is not None and phone.find("Đóng tờ đang mở", 0.1) is None:
-            phone.tap("Hôm nay", exact=True, scroll=False, sure=False)
+        nodes = phone.dump()
+        if phone.match(nodes, "Màn chính", exact=True) is not None and phone.match(nodes, "Đóng tấm đang mở", exact=True) is None:
+            phone.tap("Màn chính", exact=True, scroll=False, sure=False)
             phone.quiet()
-            for _ in range(5):
-                if phone.match(phone.dump(), "Cài đặt", exact=True) is not None:
-                    break
-                phone.swipe(up=False)
             return
         phone.back()
-    raise Missing("không về được màn Hôm nay")
+    raise Missing("không về được màn chính")
 
 
-def booked(mission):
-    if phone.scroll_to(f"{mission}, đã xong") is None:
-        phone.fail(f"check {mission.lower()} không vào sổ")
+def tab(name):
+    """Mở một màn trên thanh dưới."""
+    home()
+    phone.tap(name, exact=True, last=True, scroll=False)
+
+
+def settings():
+    home()
+    phone.tap("Hồ sơ", exact=True, scroll=False)
+    phone.tap("Cài đặt", exact=True, scroll=False)
+
+
+def quest(mission):
+    tab("Nhiệm vụ")
+    phone.tap(f"{mission}, ")
+
+
+def booked(mission, state="đã xong"):
+    if phone.scroll_to(f"{mission}, {state}") is None:
+        phone.fail(f"{mission.lower()} không chuyển sang \"{state}\"")
 
 
 def eat(mission, button, kcal, clock):
     phone.set_clock(DAY, clock)
-    today()
-    phone.tap(f"{mission}, ")
+    quest(mission)
     phone.tap("Số kcal nhập thẳng")
     phone.type(str(kcal))
     phone.hide_keyboard()
@@ -58,7 +77,66 @@ def eat(mission, button, kcal, clock):
     booked(mission)
 
 
+def friend_code(ident, name, xp, today, streak, day):
+    """Mã kết bạn, viết lại theo đúng cách của app (FriendCode.of)."""
+    body = f"{ident}|{xp}|{today}|{streak}|{(datetime.date.fromisoformat(day) - datetime.date(1970, 1, 1)).days}|{name}".encode()
+    return "HT1-" + base64.urlsafe_b64encode(body + (zlib.crc32(body) & 0xFFFFFF).to_bytes(3, "big")).decode().rstrip("=")
+
+
 # ---------------------------------------------------------------------------
+
+
+@step
+def du_lieu_cu():
+    """Máy đang có dữ liệu của bản 3.0.0: mở bằng bản mới phải còn nguyên, rồi mở rương, hoãn việc, làm thẻ phạt, mặc áo ngay trong túi."""
+    phone.sh(f"pm clear {PKG}")
+    phone.set_clock(OLD_DAY, "09:20")
+    phone.open_app()
+    must("Bắt đầu chơi", "màn chào không hiện", 30)
+    phone.shot("chao", 3)
+    with open(OLD_FILE, "rb") as f:
+        phone.put_state(f.read())
+    phone.open_app()
+    must("Mở buổi đang làm", "dữ liệu bản 3.0.0 mất buổi học đang làm", 30)
+    must("Ngày 14. ", "dữ liệu bản 3.0.0 mở ra sai ngày")
+    phone.shot("ban-3-man-chinh", 2)
+    tab("Túi")
+    phone.shot("ban-3-tui", 2)
+
+    phone.tap("Rương thưởng lên cấp")
+    phone.shot("ruong-thuong")
+    phone.tap("Nhận", exact=True)
+    must("Còn 4 lượt chọn", "nhận thưởng mà rương không vơi")
+    phone.tap("Đóng", exact=True, scroll=False)
+    must("Thẻ hoãn, 3 cái", "nhận Thẻ hoãn mà túi không có thêm")
+
+    phone.tap("Thẻ hoãn, ")
+    must("Công dụng", "bấm vật phẩm không hiện công dụng")
+    phone.shot("the-hoan")
+    phone.tap("Dùng", exact=True)
+    phone.tap("Vận động", exact=True, last=True)
+    phone.tap("Lý do, ví dụ")
+    phone.type("hop nhom")
+    phone.hide_keyboard()
+    phone.tap("Dùng 1 Thẻ hoãn")
+    tab("Nhiệm vụ")
+    booked("Vận động", "đã hoãn")
+
+    tab("Túi")
+    phone.tap("Thẻ phạt squat")
+    phone.shot("the-phat")
+    phone.tap("Dùng", exact=True)
+    phone.tap("Hiệp 1: ")
+    phone.shot("lam-the-phat")
+    phone.tap("Đã làm đủ")
+    must("Ô trang bị", "làm xong thẻ phạt không về lại túi")
+    if phone.find("Thẻ phạt squat", 1) is not None:
+        phone.fail("làm xong mà thẻ phạt vẫn còn trong túi")
+
+    phone.tap("Áo vải thô")
+    phone.tap("Mặc", exact=True)
+    must("Ô trang bị, đang mặc Áo vải thô", "không mặc được áo")
+    phone.shot("da-mac-ao", 2)
 
 
 @step
@@ -66,35 +144,32 @@ def lan_dau():
     phone.sh(f"pm clear {PKG}")
     phone.set_clock(DAY, "05:40")
     phone.open_app()
-    must("Bắt đầu lượt mới", "màn chào không hiện", 30)
-    phone.shot("chao", 3)
-    phone.tap("Bắt đầu lượt mới")
-    phone.shot("luot-moi")
+    phone.tap("Bắt đầu chơi", seconds=30)
     phone.tap("Ví dụ 45,5")
     phone.type("45.5")
-    phone.shot("go-can-nang")
     phone.hide_keyboard()
+    phone.shot("bat-dau-choi")
     phone.tap("Bắt đầu Thứ 3")
     if phone.api >= 33:
-        phone.shot("xin-quyen")
         phone.tap("Allow", exact=True, scroll=False)
         if "POST_NOTIFICATIONS: granted=true" not in phone.sh(f"dumpsys package {PKG}"):
             phone.fail("bấm Cho phép rồi mà quyền thông báo chưa bật")
-    must("Hôm nay chưa mở hệ thống", "không vào được màn Hôm nay")
-    phone.shot("hom-nay-chua-mo")
-    phone.tap("Mở ngày 1")
-    phone.shot("hom-nay", 3)
+    must("Hôm nay chưa mở hệ thống", "không vào được màn chính")
+    phone.shot("chua-mo-ngay")
+    phone.tap("Mở ngày 1", exact=True)
+    phone.shot("man-chinh", 3)
 
 
 @step
 def an_sang():
     phone.set_clock(DAY, "06:10")
+    tab("Nhiệm vụ")
+    phone.shot("nhiem-vu", 2)
     phone.tap("Ăn sáng, ")
     phone.shot("an-sang")
     phone.tap("Xôi · ")
     phone.tap("Số kcal nhập thẳng")
     phone.type("250")
-    phone.shot("an-sang-da-chon")
     phone.hide_keyboard()
     phone.tap("Check ăn sáng", last=True)
     phone.shot("an-sang-xong", 0.8)
@@ -126,7 +201,6 @@ def nhac_gio():
         return
     phone.tap("Ăn trưa", scroll=False)
     must("Check ăn trưa", "chạm lời nhắc không mở phần check ăn trưa", 20)
-    phone.shot("mo-tu-loi-nhac")
 
 
 @step
@@ -134,11 +208,9 @@ def an_trua_go_chu():
     """Gõ món bằng bàn phím của máy, không dấu."""
     phone.open_app()
     if phone.find("Gõ món đã ăn", 3) is None:
-        today()
-        phone.tap("Ăn trưa, ")
+        quest("Ăn trưa")
     phone.tap("Gõ món đã ăn")
     phone.type("2 chen com, 1 trung chien")
-    phone.shot("go-mon")
     phone.tap("Thêm món vừa gõ", scroll=False)
     phone.hide_keyboard()
     phone.tap("Số kcal nhập thẳng")
@@ -153,8 +225,7 @@ def an_trua_go_chu():
 def hoc_toan():
     eat("Phụ 1", "Check phụ 1", 330, "13:05")
     phone.set_clock(DAY, "13:32")
-    today()
-    phone.tap("Học chính, ")
+    quest("Học chính")
     phone.shot("bat-dau-hoc")
     phone.tap("Bắt đầu 13:32")
     phone.shot("dang-hoc", 2)
@@ -181,37 +252,30 @@ def nop_bai_toan():
     phone.open_app()
     phone.tap("Mở buổi đang làm")
     must("Nộp được từ", "vặn đồng hồ tới 40 phút mà app cho nộp bài luôn")
-    phone.shot("van-dong-ho")
     phone.as_if_rebooted()
     phone.open_app()
     phone.tap("Mở buổi đang làm")
     must("Xong, nộp bài", "đủ 30 phút mà chưa nộp được bài")
-    phone.shot("du-gio-hoc")
     phone.tap("Xong, nộp bài", scroll=False)
     if phone.find("Khoan đã", 3) is not None:
-        phone.shot("hoi-lai-truoc-khi-nop")
         phone.tap("Đồng ý", exact=True, scroll=False)
-    must("Về màn chính", "nộp bài xong không ra kết quả")
+    must("Về nhiệm vụ", "nộp bài xong không ra kết quả")
     phone.shot("ket-qua-hoc")
-    phone.swipe()
-    phone.shot("ket-qua-hoc-cuon")
-    phone.tap("Về màn chính", scroll=False)
+    phone.tap("Về nhiệm vụ", scroll=False)
     booked("Học chính")
 
 
-def pick(p):
+def pick():
     """Chạm ảnh đầu tiên trong trình chọn ảnh của Android."""
     for _ in range(12):
-        nodes = p.dump()
-        for n in nodes:
-            text = n.get("content-desc", "")
+        for n in phone.dump():
             rid = n.get("resource-id", "")
-            if text.startswith("Photo taken") or "icon_thumbnail" in rid or rid.endswith("/icon_thumb") or "bai-lam" in p.label(n):
-                p.touch(*p.center(n))
+            if n.get("content-desc", "").startswith("Photo taken") or "icon_thumbnail" in rid or rid.endswith("/icon_thumb") or "bai-lam" in phone.label(n):
+                phone.touch(*phone.center(n))
                 time.sleep(2)
                 return
         time.sleep(1)
-    raise Missing("trình chọn ảnh không có ảnh nào: " + " | ".join(p.texts())[:400])
+    raise Missing("trình chọn ảnh không có ảnh nào: " + " | ".join(phone.texts())[:400])
 
 
 @step
@@ -222,14 +286,11 @@ def anh_tieng_anh():
     phone.sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/bai-lam.jpg")
     phone.sh("content call --method scan_volume --uri content://media --arg external_primary")
     phone.set_clock(DAY, "14:20")
-    today()
-    phone.tap("Tiếng Anh, ")
-    phone.shot("tieng-anh")
+    quest("Tiếng Anh")
     phone.tap("Chọn ảnh")
     phone.shot("chon-anh", 3)
-    pick(phone)
+    pick()
     must("Ảnh đã chọn", "chọn ảnh xong mà không thấy ảnh trong app", 15)
-    phone.shot("da-co-anh")
     # App Máy ảnh của máy ảo mà phải hỏi quyền lần đầu thì quên mất đang chụp hộ app khác: cấp quyền trước cho nó.
     for right in ("CAMERA", "RECORD_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO"):
         phone.sh(f"pm grant com.android.camera2 android.permission.{right}")
@@ -262,7 +323,6 @@ def take_photo():
             time.sleep(1)
             continue
         trail.append(wanted)
-        phone.shot(f"may-anh-{len(trail)}-{wanted}", 0)
         phone.touch(*phone.center(target))
         time.sleep(2.5)
     seen = [f"{n.get('resource-id', '').split('/')[-1]}={phone.label(n)}" for n in phone.dump() if n.get("resource-id") or phone.label(n)]
@@ -277,14 +337,12 @@ def take_photo():
 @step
 def van_dong():
     phone.set_clock(DAY, "14:40")
-    today()
-    phone.tap("Vận động, ")
+    quest("Vận động")
     phone.shot("van-dong")
     phone.tap("Tập theo bài")
     phone.shot("buoi-tap", 2)
     phone.back()
-    today()
-    phone.tap("Vận động, ")
+    quest("Vận động")
     phone.tap("Check vận động")
     booked("Vận động")
 
@@ -298,9 +356,7 @@ def an_toi():
 @step
 def tong_ket():
     phone.set_clock(DAY, "22:03")
-    today()
-    phone.shot("truoc-tong-ket")
-    phone.tap("Check cuối ngày, ")
+    quest("Check cuối ngày")
     phone.shot("tong-ket")
     if phone.find("Trả lời câu hỏi ở trên", 1.5) is not None:
         phone.fail("đã học và nộp bài mà lúc tổng kết còn hỏi có học không")
@@ -309,53 +365,84 @@ def tong_ket():
     phone.shot("chot-ngay-1", 0.1, still=False)
     phone.shot("chot-ngay-2", 1.0, still=False)
     phone.shot("chot-ngay-3", 5.0)
-    phone.swipe()
-    phone.shot("chot-ngay-4", 0.5)
     phone.tap("Xong", exact=True, scroll=False)
+    must("Ngày 1. ", "chốt ngày xong không về màn chính")
     phone.shot("sau-tong-ket", 2)
 
 
 @step
 def cac_man():
-    today()
-    for tab in ("Lịch", "Xếp hạng", "Kho"):
-        phone.tap(tab, exact=True, scroll=False)
-        phone.shot(f"the-{tab}", 2)
+    home()
+    for name in ("Lịch", "Xếp hạng", "Túi"):
+        phone.tap(name, exact=True, last=True, scroll=False)
+        phone.shot(name, 2)
         phone.swipe()
-        phone.shot(f"the-{tab}-cuon", 0.6)
-    today()
-    phone.tap("Cài đặt", scroll=False)
+        phone.shot(f"{name}-cuon", 0.6)
+    home()
+    phone.tap("Hồ sơ", exact=True, scroll=False)
+    must("Mã kết bạn của bạn", "bấm nút hồ sơ mà trang không mở")
+    phone.shot("ho-so")
+    if phone.scroll_to("Đăng nhập", exact=True) is None:
+        phone.fail("hồ sơ không có khung đăng nhập")
+    phone.shot("dang-nhap")
+    settings()
     phone.shot("cai-dat")
     for name, inside in (("Lịch theo thứ", "Đổi thời khóa biểu"), ("Luật chơi", "Chạm vào từng mục"), ("Nhật ký", "mới nhất trước")):
         phone.tap(name, exact=True)
         must(inside, f"chạm {name} mà trang không mở")
         phone.shot(f"cd-{name}")
         phone.back()
-    must("Cài đặt", "xem xong các trang con thì không về lại Cài đặt")
+    # Gạt công tắc đi rồi gạt lại.
+    for _ in range(2):
+        before = phone.switched("Rung khi bấm phím")
+        phone.tap("Rung khi bấm phím", exact=True)
+        time.sleep(1)
+        if phone.switched("Rung khi bấm phím") == before:
+            phone.fail("gạt công tắc mà không đổi")
 
 
 @step
-def o_lenh():
-    today()
-    phone.tap("Mở ô Lệnh", scroll=False)
-    phone.tap("Gõ lệnh", scroll=False, last=True)
-    phone.type("trang thai")
-    phone.sh("input keyevent 66")
-    phone.shot("o-lenh", 2)
+def ket_ban():
+    """Dán mã của bạn thì họ phải vào bảng xếp hạng."""
+    tab("Xếp hạng")
+    phone.tap("Kết bạn", exact=True)
+    phone.tap("Mã kết bạn", exact=True)
+    phone.type(friend_code("AB23CD45", "Minh", 5400, 120, 4, DAY))
     phone.hide_keyboard()
-    phone.shot("o-lenh-2")
-    today()
+    phone.shot("ket-ban")
+    phone.tap("Kết bạn", exact=True, last=True)
+    if phone.scroll_to("Minh, 5400 XP") is None:
+        phone.fail("kết bạn xong mà bạn không vào bảng xếp hạng")
+    phone.shot("ban-trong-bang")
+
+
+@step
+def khoa_ai():
+    """Khóa AI không có thật: app phải hỏi được máy chủ của Claude, báo khóa sai, rồi xóa được khóa."""
+    settings()
+    phone.tap("Khóa Claude", exact=True)
+    phone.type("sk-ant-khong-co-that-0000")
+    phone.hide_keyboard()
+    phone.shot("nhap-khoa")
+    phone.tap("Lưu khóa", exact=True, sure=False)
+    if phone.find("Khóa không đúng", 45) is None:
+        phone.shot("khoa-lan-1", 0)
+        phone.tap("Kiểm tra khóa", exact=True, sure=False)
+        must("Khóa không đúng", "hỏi máy chủ của Claude không ra kết quả", 45)
+    phone.shot("khoa-sai", 0)
+    phone.tap("Xóa khóa", exact=True)
+    phone.tap("Đồng ý", exact=True)
+    must("Lưu khóa", "xóa khóa không được")
 
 
 @step
 def sao_luu():
     """Lưu ra file bằng trình chọn của Android rồi mở lại đúng file đó."""
-    phone.tap("Cài đặt", scroll=False)
-    phone.tap("Dữ liệu")
+    settings()
+    phone.tap("Dữ liệu", exact=True)
     phone.shot("du-lieu")
     phone.tap("Lưu file")
     time.sleep(3)
-    phone.shot("noi-luu-file")
     save = phone.find("SAVE", 6, exact=True)
     if save is None:
         save = phone.find("Save", 3, exact=True)
@@ -366,54 +453,16 @@ def sao_luu():
     must("Đã lưu file", "lưu file xong không có thông báo", 12)
     phone.tap("Mở file")
     time.sleep(3)
-    phone.shot("chon-file")
     # Android 11 có thêm nút xem trước mang tên file, nên phải tìm đúng dòng tên.
-    phone.tap("he-thong-2026-12-22.json", scroll=False)
+    phone.tap(f"he-thong-{DAY}.json", scroll=False)
     must("Khôi phục", "mở file sao lưu nhưng app không đọc được", 12)
-    phone.shot("file-vua-mo")
     phone.tap("Khôi phục", exact=True)
     must("Đã khôi phục dữ liệu", "khôi phục không thành", 8)
 
 
 @step
-def thep_chi_tiet():
-    """Máy ảo không có chip đồ họa nên app hay tự chuyển sang kiểu nhẹ. Bật lại kiểu chi tiết để xem trên Android thật."""
-    if phone.api < 33:
-        return
-    today()
-    phone.tap("Cài đặt", scroll=False)
-    kept = phone.switched("Mặt thép chi tiết")
-    phone.note("app vẫn đang vẽ kiểu chi tiết, máy ảo theo kịp" if kept else "app đã tự chuyển sang kiểu nhẹ")
-    if not kept:
-        phone.tap("Mặt thép chi tiết")
-        if not phone.switched("Mặt thép chi tiết"):
-            phone.fail("bật lại mặt thép chi tiết không được")
-    phone.shot("chi-tiet-cai-dat", 5)
-    phone.back()
-    time.sleep(3)
-    today()
-    phone.shot("chi-tiet-hom-nay", 5)
-    phone.swipe()
-    phone.shot("chi-tiet-hom-nay-cuon", 5)
-    for tab in ("Lịch", "Xếp hạng", "Kho"):
-        phone.tap(tab, exact=True, scroll=False)
-        phone.shot(f"chi-tiet-{tab}", 6)
-    today()
-    phone.tap("Mở ô Lệnh", scroll=False)
-    phone.shot("chi-tiet-to-truot", 6)
-    phone.back()
-    if kept:
-        return
-    today()
-    phone.tap("Cài đặt", scroll=False)
-    phone.tap("Mặt thép chi tiết")
-    time.sleep(2)
-    today()
-
-
-@step
 def xoay_va_chu_to():
-    today()
+    home()
     phone.sh("settings put system accelerometer_rotation 0")
     phone.sh("settings put system user_rotation 1")
     phone.shot("xoay-ngang", 3)
@@ -422,6 +471,8 @@ def xoay_va_chu_to():
     phone.sh("settings put system user_rotation 0")
     phone.sh("settings put system font_scale 1.3")
     phone.shot("chu-to", 3)
+    tab("Túi")
+    phone.shot("chu-to-tui", 2)
     phone.sh("settings put system font_scale 1.0")
     time.sleep(2)
 
@@ -429,18 +480,17 @@ def xoay_va_chu_to():
 @step
 def ngay_hom_sau():
     phone.set_clock(NEXT, "05:35")
-    today()
+    home()
     must("Mở ngày 2", "sang ngày mới không hiện phím mở ngày 2")
-    phone.shot("ngay-2")
-    phone.tap("Mở ngày 2")
-    phone.shot("ngay-2-da-mo", 2)
+    phone.tap("Mở ngày 2", exact=True)
+    phone.shot("ngay-2", 2)
 
 
 @step
 def bam_lung_tung():
     """Công cụ monkey của Android bấm bừa vào app: không được sập, không được đơ."""
     phone.open_app()
-    many = 1500 if phone.api < 33 else 700
+    many = 1500
     # App khác sập thì vẫn bấm tiếp; app mình sập hay đơ thì ngoài chỗ này, nhật ký máy cũng cho biết.
     said = phone.sh(
         f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-flip 0 --ignore-crashes --ignore-timeouts --throttle 90 -s 21 {many}", timeout=420)
@@ -450,6 +500,17 @@ def bam_lung_tung():
         phone.fail("chưa bấm đủ số lần: " + said[-400:].replace("\n", " / "))
     phone.open_app()
     phone.shot("sau-khi-bam-lung-tung", 2)
+
+
+@step
+def choi_lai():
+    """Nút reset hỏi lại một lần rồi đưa về Ngày 1."""
+    settings()
+    phone.tap("Reset", exact=True, last=True)
+    phone.shot("hoi-truoc-khi-reset")
+    phone.tap("Đồng ý", exact=True, last=True)
+    must("Mở ngày 1", "reset xong không về Ngày 1", 15)
+    phone.shot("sau-reset", 2)
 
 
 def play(fn):
@@ -476,9 +537,9 @@ def main():
     phone.adb("logcat", "-b", "all", "-c")
     for fn in STEPS:
         phone.keep()
+        before = len(phone.problems)
         while True:
             phone.note(f"== {fn.__name__}: {fn.__doc__ or ''} ({phone.burden()})")
-            before = len(phone.problems)
             try:
                 if play(fn):
                     break
@@ -487,7 +548,7 @@ def main():
             # Máy ảo tắt thì những gì báo hỏng ngay trước đó không đáng tin: bỏ đi, bật lại máy và chơi lại bước này.
             del phone.problems[before:]
             phone.revive()
-        if fn is lan_dau and phone.problems:
+        if fn is lan_dau and len(phone.problems) > before:
             phone.note("không qua được phần thiết lập, chơi tiếp cũng vô ích")
             break
     print(f"xong, {len(phone.problems)} lỗi, máy ảo tự tắt {phone.deaths} lần")

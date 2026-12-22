@@ -21,39 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
-import vn.hethong.app.ui.metal.Choices
-import vn.hethong.app.ui.metal.CutText
-import vn.hethong.app.ui.metal.Field
-import vn.hethong.app.ui.metal.Finish
-import vn.hethong.app.ui.metal.Groove
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.IconKey
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Key
-import vn.hethong.app.ui.metal.Pocket
-import vn.hethong.app.ui.metal.Stepper
-import vn.hethong.app.ui.metal.SwitchLine
-import vn.hethong.app.ui.metal.Tag
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.core.Foods
-import vn.hethong.core.Meal
-import vn.hethong.core.MealVerdict
-import vn.hethong.core.Rules
-import vn.hethong.core.SavedDish
-import vn.hethong.core.checkExtra
-import vn.hethong.core.checkMeal
-import vn.hethong.core.clockText
-import vn.hethong.core.countDish
-import vn.hethong.core.dayMonth
-import vn.hethong.core.grouped
-import vn.hethong.core.kgText
-import vn.hethong.core.mealVerdict
-import vn.hethong.core.mission
-import vn.hethong.core.recordOrPreview
-import vn.hethong.core.saveDish
-import vn.hethong.core.undoMeal
-import vn.hethong.core.weigh
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 /** Một món trong bữa đang ghi. [unit] rỗng nghĩa là món ghi theo khối lượng hoặc món tự ước lượng. */
 data class Bite(val name: String, val unit: String, val each: Int, val protein: Boolean, val count: Double = 1.0, val fixed: String? = null) {
@@ -110,10 +79,11 @@ fun FoodPicker(model: AppModel, bites: SnapshotStateList<Bite>, unknown: Snapsho
                 typed = if (word.isEmpty()) typed else typed.dropLast(typed.substringAfterLast(',').length).trimEnd(',', ' ')
             })
         }
+        if (!model.options.hideKcal) ClaudeReader(model, typed) { dishes -> dishes.forEach(::put); typed = "" }
         if (bites.isNotEmpty() || unknown.isNotEmpty()) {
             Pocket(Modifier.fillMaxWidth()) {
                 bites.forEachIndexed { i, b ->
-                    if (i > 0) Groove()
+                    if (i > 0) InkLine()
                     Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Txt(b.name, Type.Strong, Ink.Bright)
@@ -133,7 +103,7 @@ fun FoodPicker(model: AppModel, bites: SnapshotStateList<Bite>, unknown: Snapsho
                 }
                 unknown.toList().forEach { name ->
                     key(name) {
-                        if (bites.isNotEmpty()) Groove()
+                        if (bites.isNotEmpty()) InkLine()
                         UnknownDish(name, onAdd = { kcal, protein, keep ->
                             put(Bite(name, "", kcal, protein))
                             if (keep) model.change { saveDish(name, kcal, protein) }
@@ -158,7 +128,7 @@ private fun UnknownDish(name: String, onAdd: (Int, Boolean, Boolean) -> Unit, on
     var protein by remember { mutableStateOf(false) }
     var keep by remember { mutableStateOf(true) }
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Txt("\"$name\" chưa có trong bảng. Ước lượng bao nhiêu kcal?", Type.Body, Ink.Brass)
+        Txt("\"$name\" chưa có trong bảng. Ước lượng bao nhiêu kcal?", Type.Body, Ink.Gold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Field(kcal, { kcal = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), "400", Type.Head, number = true, unit = "kcal")
             Key("Thêm", { onAdd(kcal.toInt(), protein, keep) }, compact = true, enabled = (kcal.toIntOrNull() ?: 0) > 0)
@@ -166,6 +136,42 @@ private fun UnknownDish(name: String, onAdd: (Int, Boolean, Boolean) -> Unit, on
         }
         SwitchLine("Có thịt, cá, trứng hoặc đậu", protein) { protein = it }
         SwitchLine("Nhớ món này cho lần sau", keep) { keep = it }
+    }
+}
+
+/** Nhờ Claude đọc ảnh hoặc câu kể trong ô gõ món. Kết quả vào danh sách món, vẫn chỉnh được trước khi check. */
+@Composable
+private fun ClaudeReader(model: AppModel, story: String, onRead: (List<Bite>) -> Unit) {
+    val helper = model.helper
+    val slot = "bua-an"
+    var open by remember { mutableStateOf(false) }
+    if (!open) {
+        Key("Nhờ Claude đọc ảnh bữa ăn", {
+            if (helper.keyTail != null) open = true
+            else {
+                model.open(Page.Settings)
+                model.tell(Reply(Tone.INFO, "Cần khóa Claude", "Nhập khóa ở khung Khóa AI trong Cài đặt."))
+            }
+        }, Modifier.fillMaxWidth(), Finish.DARK, Icon.CAMERA, compact = true)
+        return
+    }
+    Pocket(Modifier.fillMaxWidth()) {
+        PhotoRow(model, slot, "Chụp bữa ăn, hoặc kể món ở ô phía trên. Ảnh được gửi tới máy chủ của Anthropic để đọc.")
+        Spacer(Modifier.height(10.dp))
+        val ready = (model.photosOf(slot).isNotEmpty() || story.isNotBlank()) && !helper.busy
+        Key(if (helper.busy) "Claude đang đọc…" else "Nhờ Claude đọc", {
+            helper.readMeal(story, model.photosOf(slot).takeLast(3)) { got ->
+                when (got) {
+                    is Served.No -> model.tell(Reply(Tone.WARN, "Claude chưa đọc được", got.why))
+                    is Served.Yes -> {
+                        onRead(got.value.map { Bite(if (it.amount.isBlank()) it.name else "${it.name} (${it.amount})", "", it.kcal, it.protein) })
+                        model.clearPhotos(slot)
+                        open = false
+                        model.tell(Reply(Tone.OK, "Claude đọc được ${got.value.size} món", "Số calo là ước lượng, xem lại rồi hãy check."))
+                    }
+                }
+            }
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = ready, compact = true)
     }
 }
 
@@ -218,10 +224,10 @@ fun EatSheet(model: AppModel, ask: Sheet.Eat) {
         EatTime(model, meal, at) { at = it }
         if (!hide && kcal > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CutText("${kcal.grouped()} / ${target.grouped()} kcal", Type.Head, Ink.Bright, Modifier.weight(1f))
+                Label("${kcal.grouped()} / ${target.grouped()} kcal", Type.Head, Ink.Bright, Modifier.weight(1f))
                 if (meal.main) {
                     val v = mealVerdict(kcal, target)
-                    Tag(if (v == MealVerdict.DAT) "đạt" else if (v == MealVerdict.GAN_DAT) "gần đạt, mốc đạt ${(target * 8 / 10).grouped()}" else "còn ít, mốc đạt ${(target * 8 / 10).grouped()}", if (v == MealVerdict.DAT) Ink.Ok else Ink.Brass)
+                    Tag(if (v == MealVerdict.DAT) "đạt" else if (v == MealVerdict.GAN_DAT) "gần đạt, mốc đạt ${(target * 8 / 10).grouped()}" else "còn ít, mốc đạt ${(target * 8 / 10).grouped()}", if (v == MealVerdict.DAT) Ink.Ok else Ink.Gold)
                 }
             }
         }
@@ -240,9 +246,9 @@ fun EatSheet(model: AppModel, ask: Sheet.Eat) {
                     model.sheet = null
                 }
             },
-            Modifier.fillMaxWidth(), Finish.BRASS, Icon.MEAL, enabled = kcal > 0 && unknown.isEmpty(),
+            Modifier.fillMaxWidth(), Finish.GOLD, Icon.MEAL, enabled = kcal > 0 && unknown.isEmpty(),
         )
-        if (unknown.isNotEmpty()) Txt("Điền kcal cho món chưa có trong bảng, hoặc bỏ món đó.", Type.Small, Ink.Brass)
+        if (unknown.isNotEmpty()) Txt("Điền kcal cho món chưa có trong bảng, hoặc bỏ món đó.", Type.Small, Ink.Gold)
     }
 }
 
@@ -275,7 +281,7 @@ fun ExtraSheet(model: AppModel) {
         Key("Ghi bữa bù", {
             model.act { checkExtra(kcal, bites.joinToString(" + ") { it.text }) }
             model.sheet = null
-        }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.MEAL, enabled = kcal > 0 && unknown.isEmpty())
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MEAL, enabled = kcal > 0 && unknown.isEmpty())
     }
 }
 
@@ -303,6 +309,6 @@ fun WeighSheet(model: AppModel) {
         Key("Ghi ${kg?.let { "${it.kgText()} kg" } ?: "cân nặng"}", {
             val reply = model.act { weigh(kg!!) }
             if (reply.accepted) model.sheet = null
-        }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.SCALE, enabled = kg != null && kg in 20.0..250.0)
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.SCALE, enabled = kg != null && kg in 20.0..250.0)
     }
 }

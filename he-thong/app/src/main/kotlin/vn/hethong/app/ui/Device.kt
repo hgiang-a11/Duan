@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.ImageBitmap
 import java.time.LocalDate
 import vn.hethong.core.GameState
+import vn.hethong.core.Served
 
 /** Ảnh vừa chụp hoặc vừa chọn. App chỉ nhớ dấu vân [print] để phát hiện ảnh trùng, không giữ ảnh gốc. */
 @Stable
@@ -12,6 +13,8 @@ class Photo(
     val thumb: ImageBitmap,
     /** Ngày chụp ghi trong ảnh, null nếu ảnh không ghi. */
     val takenOn: LocalDate? = null,
+    /** Bản thu nhỏ để gửi Claude đọc, chỉ nằm trong bộ nhớ tạm. */
+    val small: ByteArray? = null,
 )
 
 enum class Buzz { TICK, STAMP, WARN }
@@ -21,11 +24,6 @@ interface Device {
     val version: String
     /** Người dùng tắt hiệu ứng chuyển động trong cài đặt máy. */
     val calm: Boolean
-    /** Máy vẽ được kim loại bằng chip đồ họa (Android 13 trở lên). */
-    val fullMetal: Boolean
-    /** Đang vẽ mặt thép chi tiết. Tắt thì vẽ kiểu nhẹ như trên máy đời cũ. */
-    var fineSteel: Boolean
-    val hasTilt: Boolean
 
     /** Hãng máy hay tự tắt app chạy nền, làm mất lời nhắc nếu người chơi không cho phép. */
     val stopsApps: Boolean
@@ -54,4 +52,24 @@ interface Vault {
     fun backup(state: GameState, label: String)
     fun backups(): List<Backup>
     fun read(name: String): GameState?
+}
+
+/** Một món Claude đọc được từ ảnh hoặc lời kể. [amount] là lượng, ví dụ "1 tô" hoặc "150 g". [protein] = có món đạm. */
+data class ReadDish(val name: String, val amount: String, val kcal: Int, val protein: Boolean)
+
+/**
+ * Trợ lý Claude. Khóa do người chơi tự nhập và chỉ cất trong máy này. Câu trả lời về sau vài giây,
+ * luôn gọi lại trên luồng giao diện.
+ */
+interface Helper {
+    /** 4 ký tự cuối của khóa đang cất, null là chưa có khóa. */
+    val keyTail: String?
+    /** Đang chờ Claude trả lời. */
+    val busy: Boolean
+
+    fun keep(key: String)
+    fun forget()
+    /** Thử khóa, không tốn tiền. Trả về tên mô hình sẽ dùng. */
+    fun check(done: (Served<String>) -> Unit)
+    fun readMeal(text: String, photos: List<Photo>, done: (Served<List<ReadDish>>) -> Unit)
 }

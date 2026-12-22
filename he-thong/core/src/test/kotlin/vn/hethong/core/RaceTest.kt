@@ -33,7 +33,7 @@ class RaceTest {
         val result = example().advance(now, playerXp = 400).state
         assertEquals(listOf(1075, 600, 735, 350, 640, 650, 610, 450), result.racers.map { it.xp })
         val rows = result.rows(now, playerXp = 400, playerToday = 0)
-        val table = rows.map { "${it.place} | ${it.name} | ${it.xp.grouped()} | ${it.level} · ${it.rank.letter} | ${it.todayText}" }
+        val table = rows.map { "${it.place} | ${it.name} | ${it.xp.grouped()} | ${it.level} · ${it.rank.letter} | ${it.today.signed()}${when (it.working) { true -> " 📖"; false -> " 💤"; null -> "" }}" }
         assertEquals(
             listOf(
                 "1 | Ethan Walker | 1.075 | 5 · D | +75 📖",
@@ -49,8 +49,8 @@ class RaceTest {
             table,
         )
         assertEquals(
-            "Ca gần nhất (03–06h): Ethan +45 Hăng say · Lucas −20 Mất động lực · Kevin +25 ★ Tăng ca · Sofia +60 Hăng say",
-            result.latestShiftText(),
+            "Ethan +45 Hăng say · Lucas −20 Mất động lực · Kevin +25 ★ Tăng ca · Sofia +60 Hăng say",
+            result.recent.last().text,
         )
     }
 

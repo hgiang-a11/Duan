@@ -29,33 +29,28 @@ class NightTest {
     }
 
     @Test
-    fun `tron 21 ngay hoan hao duoc danh hieu va sang luot moi`() {
+    fun `qua ngay 21 van chay tiep, khong ve ngay 1`() {
         val play = start()
-        for (i in 0..20) {
+        for (i in 0..29) {
             val date = LocalDate.parse("2026-11-28").plusDays(i.toLong())
             play.perfectDay(date.toString(), closeAt = if (date.dayOfWeek.value == 7) "21:30" else "22:06")
             assertEquals("ngày ${i + 1}: ${play.state.lastReport!!.faults}", true, play.state.lastReport!!.perfect)
             assertEquals(i + 1, play.state.lastReport!!.dayNumber)
         }
-        assertEquals(listOf(TITLE_AWAKENED), play.state.titles)
-        assertTrue(play.state.lastReport!!.cycleDone)
-        assertEquals(Cycle(2, "2026-12-19"), play.state.cycle)
-        assertEquals(21, play.state.perfectStreak)
-        assertEquals(21, play.state.stats.discipline)
-        assertTrue(play.state.askPhaseTwo)
-        assertTrue(play.state.xp > 3000)
-        val summary = play.state.cycleSummary(1)!!
-        assertEquals(21, summary.perfectDays)
-        assertEquals(0, summary.faults)
-        assertEquals(play.state.xp, summary.xp)
-        // Mức ăn không tụt khi sang lượt mới.
-        assertEquals(2500, play.state.kcalFor(LocalDate.parse("2026-12-19")).total)
+        val s = play.state
+        assertEquals(Cycle(1, "2026-11-28"), s.cycle)
+        assertEquals(30, s.perfectStreak)
+        assertEquals(30, s.stats.discipline)
+        assertTrue(s.log.last().line, "TỔNG KẾT ngày 30 |" in s.log.last().line)
+        // Mức ăn giữ ở tuần 3, môn phụ vẫn có từ Ngày 8 trở đi.
+        assertEquals(2500, s.kcalFor(LocalDate.parse("2026-12-28")).total)
+        assertTrue(s.hasSide(LocalDate.parse("2026-12-30")))
         // Đọc lại từ file vẫn y nguyên.
-        assertEquals(play.state, StateCodec.decode(StateCodec.encode(play.state)))
+        assertEquals(s, StateCodec.decode(StateCodec.encode(s)))
     }
 
     @Test
-    fun `bo bua chinh khong an thi reset, quen check thi mot loi`() {
+    fun `bo bua chinh khong an thi mo vung phat, quen check thi mot loi`() {
         fun almost(): Play {
             val play = start()
             play.at("2026-11-28", "05:20") { openDay() }
@@ -74,46 +69,37 @@ class NightTest {
 
         asked.at("2026-11-28", "22:00") { closeDay(today, NightAnswers(meals = mapOf(Meal.TRUA to MealAnswer(true, 500, "cơm hộp")))) }
         assertEquals(listOf("quên check bữa trưa"), asked.state.lastReport!!.faults.map { it.text })
-        assertNull(asked.state.lastReport!!.resetReason)
+        assertTrue(asked.state.lastReport!!.zoneOpened.isEmpty())
         assertEquals(1900, asked.state.lastReport!!.eaten)
 
         val skipped = almost()
-        skipped.state = skipped.state.copy(weights = listOf(Weight("2026-11-27", 45.0)), dishes = listOf(SavedDish("cơm mẹ nấu", 700, true)))
-        val before = skipped.state.race
         skipped.at("2026-11-28", "22:00") { closeDay(today) }
         val s = skipped.state
-        assertEquals("bỏ bữa trưa", s.lastReport!!.resetReason)
-        assertEquals(0, s.xp)
-        assertEquals(Stats(), s.stats)
-        assertEquals(mapOf(Item.HOAN to 2), s.items)
-        assertEquals(Cycle(2, "2026-11-29"), s.cycle)
-        assertEquals(1, s.weights.size)
-        assertEquals(1, s.dishes.size)
-        assertEquals(2000, s.kcalPlan.current!!.total)
-        assertTrue(s.waitingPenalties.isEmpty())
-        assertTrue(s.race.racers.map { it.xp }.sum() >= before.racers.map { it.xp }.sum())
-        assertEquals("28/11 22:00 | RESET lần 1 | lý do: bỏ bữa trưa | lượt mới: Ngày 1 = 29/11 | giữ: calo 2.000, cân, món quen", s.log.last().line)
-        val text = s.resetText(s.lastReport!!)
-        assertTrue(text, "Lượt mới bắt đầu ngày mai (29/11): Ngày 1/21." in text)
+        assertEquals(listOf("bỏ bữa trưa"), s.lastReport!!.zoneOpened)
+        assertEquals(listOf("bỏ bữa trưa"), s.zone!!.reasons)
+        // Tiến trình vẫn còn, hôm sau là Ngày 2.
+        assertTrue(s.xp > 0)
+        assertEquals(0, s.resets)
+        assertEquals(2, s.cycle.dayOf(LocalDate.parse("2026-11-29")))
     }
 
     @Test
-    fun `khong hoc ca ngay thi reset, hoan hoac om thi khong`() {
+    fun `khong hoc ca ngay thi mo vung phat, hoan hoac om thi khong`() {
         val play = start()
         play.at("2026-11-28", "05:20") { openDay() }
         Meal.entries.forEach { m -> play.at("2026-11-28", clockText(play.state.plan.slot(m).start + 5)) { checkMeal(m, 700, "cơm", true) } }
         val preview = play.state.previewNight(LocalDate.parse("2026-11-28"), NightAnswers(), Moment.at("2026-11-28", "22:00"))!!
-        assertEquals("cả ngày không học", preview.resetReason)
-        assertEquals(0, play.state.resets)
+        assertEquals(listOf("cả ngày không học"), preview.zoneOpened)
+        assertNull(play.state.zone)
         play.at("2026-11-28", "20:00") { defer(MissionId.HOC, "ôn thi") }
         play.at("2026-11-28", "22:00") { closeDay(today) }
-        assertNull(play.state.lastReport!!.resetReason)
+        assertTrue(play.state.lastReport!!.zoneOpened.isEmpty())
         // Tiếng Anh và vận động thiếu.
         assertEquals(2, play.state.lastReport!!.faults.size)
     }
 
     @Test
-    fun `no nhan doi moi ngay tre va cham tran thi reset`() {
+    fun `no nhan doi moi ngay tre, dung o tran va mo vung phat`() {
         val play = start()
         play.perfectDay("2026-11-28")
         play.state = play.state.copy(penalties = listOf(Penalty(1, 7, 1, "2026-11-28", "2026-11-29")), nextPenaltyId = 2)
@@ -125,18 +111,18 @@ class NightTest {
         assertTrue(debt.debt)
         assertEquals("2026-11-30", debt.due)
         assertEquals("Thẻ 7: cắt mạng xã hội 2 giờ", debt.text)
-        assertTrue(play.state.resetWarnings().single().startsWith("nợ màn hình 2/3 giờ"))
-        // Ngày 30/11 có 1 lỗi nên không được giảm án; sang 1/12 nợ thành 4 giờ, tổng kết là reset.
+        assertTrue(play.state.debtWarnings().single().startsWith("nợ màn hình 2/3 giờ"))
+        // Ngày 30/11 có 1 lỗi nên không được giảm án; sang 1/12 nợ dừng ở trần 3 giờ chứ không thành 4.
         play.at("2026-11-30", "22:00") {
             edit(today) { it.copy(skipped = MissionId.entries.toSet() - MissionId.TIENG_ANH - MissionId.CUOI_NGAY) }
             closeDay(today)
         }
         assertEquals(1, play.state.lastReport!!.faults.size)
-        assertNull(play.state.lastReport!!.resetReason)
+        assertTrue(play.state.lastReport!!.zoneOpened.isEmpty())
         play.at("2026-12-01", "05:20") { openDay() }
-        assertEquals(4, play.state.waitingPenalties.first { it.card == 7 && it.debt }.times)
+        assertEquals(3, play.state.waitingPenalties.first { it.card == 7 && it.debt }.times)
         play.perfectDay("2026-12-01")
-        assertEquals("nợ màn hình 4 giờ, chạm trần 3 giờ", play.state.lastReport!!.resetReason)
+        assertEquals(listOf("nợ màn hình 3 giờ, chạm trần 3 giờ"), play.state.lastReport!!.zoneOpened)
     }
 
     @Test
@@ -216,7 +202,7 @@ class NightTest {
     }
 
     @Test
-    fun `nghi nhieu ngay thi hoi truoc, tam dung thi doi ca luot`() {
+    fun `nghi nhieu ngay thi hoi truoc, tam dung thi doi han phat`() {
         val play = start()
         play.perfectDay("2026-11-28")
         play.state = play.state.copy(penalties = listOf(Penalty(1, 7, 1, "2026-11-28", "2026-11-29")), nextPenaltyId = 2)
@@ -224,7 +210,8 @@ class NightTest {
         assertEquals(Phase.Gap(LocalDate.parse("2026-11-29"), 3), play.state.phase(now))
         play.at("2026-12-02", "08:00") { answerGap(played = false) }
         assertEquals(Phase.Unopened, play.state.phase(now))
-        assertEquals(2, play.state.cycle.dayOf(LocalDate.parse("2026-12-02")))
+        assertEquals(5, play.state.cycle.dayOf(LocalDate.parse("2026-12-02")))
+        assertEquals(2, play.state.cycle.playedOf(LocalDate.parse("2026-12-02")))
         assertEquals("2026-12-02", play.state.waitingPenalties.single().due)
         play.at("2026-12-02", "08:01") { openDay() }
         assertEquals(1, play.state.waitingPenalties.single().times)
@@ -334,4 +321,52 @@ class NightTest {
         assertEquals(Phase.Waiting(LocalDate.parse("2026-12-01")), play.state.phase(Moment.at("2026-11-30", "10:00")))
         assertEquals(Phase.Unopened, play.state.phase(Moment.at("2026-12-01", "05:00")))
     }
+
+    @Test
+    fun `reset giu ban be, muc an, can nang va xoa phan con lai`() {
+        val play = start()
+        play.perfectDay("2026-11-28")
+        val friend = Friend("ABCDEFGH", "Lan", 500, sent = "2026-11-28")
+        play.state = play.state.copy(weights = listOf(Weight("2026-11-27", 45.0)), dishes = listOf(SavedDish("cơm mẹ nấu", 700, true)), friends = listOf(friend), worn = Gear.AO_VAI)
+        val id = play.state.playerId
+        play.at("2026-11-29", "08:00") { fullReset(today) }
+        val s = play.state
+        assertEquals(0, s.xp)
+        assertEquals(Stats(), s.shownStats)
+        assertEquals(mapOf(Item.HOAN to 2), s.items)
+        assertTrue(s.days.isEmpty() && s.penalties.isEmpty())
+        assertEquals(1, s.cycle.dayOf(LocalDate.parse("2026-11-29")))
+        assertEquals(listOf(friend), s.friends)
+        assertEquals(id, s.playerId)
+        assertEquals(1, s.weights.size)
+        assertEquals(1, s.dishes.size)
+        assertEquals(2000, s.kcalPlan.current!!.total)
+    }
+
+    @Test
+    fun `choi hon mot nam thi ngay cu van con tren lich`() {
+        val first = LocalDate.parse("2026-01-01")
+        val days = (0L until 400).associate { i ->
+            val date = first.plusDays(i).toString()
+            date to if (i % 7 == 3L) DayRecord(date, paused = true) else DayRecord(date, xpGained = 50, report = report(date, i.toInt() + 1, faults = (i % 3).toInt()))
+        }
+        val play = Play(GameState.fresh(first).copy(days = days))
+        val now = first.plusDays(400)
+        play.at(now.toString(), "06:00") { settle() }
+        val s = play.state
+        assertEquals(Phase.Unopened, s.phase(Moment.at(now.toString(), "06:00")))
+        assertEquals(150, s.days.size)
+        assertEquals(250, s.old.size)
+        assertEquals(DayFace.PERFECT, s.face(first, now))
+        assertEquals(DayFace.FAULTY, s.face(first.plusDays(1), now))
+        assertEquals(DayFace.PAUSED, s.face(first.plusDays(3), now))
+        assertEquals(401, s.dayNumber(now))
+        assertEquals(2, s.dayNumber(first.plusDays(1)))
+        assertEquals(s, StateCodec.decode(StateCodec.encode(s)))
+    }
+
+    private fun report(date: String, number: Int, faults: Int) = NightReport(
+        date = date, dayNumber = number, cycle = 1, closedAt = 1320, done = 8, total = 8, faults = List(faults) { Fault(text = "thiếu") },
+        eaten = 2000, kcalTarget = 2000, xpBefore = 0, xpAfter = 50, perfect = faults == 0,
+    )
 }

@@ -1,5 +1,26 @@
 package vn.hethong.core
 
+/** Màn cần mở để làm một việc. */
+sealed interface Go {
+    data class Eat(val meal: Meal, val text: String = "", val at: Int? = null) : Go
+    /** Buổi học đang mở, hoặc chọn môn để bắt đầu. */
+    data object Study : Go
+    data object Side : Go
+    /** Việc hoãn từ hôm trước. */
+    data class Carried(val mission: MissionId) : Go
+    data object Weigh : Go
+    data object English : Go
+    data class Move(val text: String = "") : Go
+    data object Workout : Go
+    data class PenaltyInfo(val id: Int) : Go
+    data object Night : Go
+    data object ChallengePlay : Go
+    data class RivalInfo(val id: Int) : Go
+    data object Bag : Go
+    data object RulesBook : Go
+    data object Settings : Go
+}
+
 /** Một việc nên làm lúc này, dùng cho ô "Bây giờ" ở màn chính và cho lời nhắc. */
 data class NextUp(
     val mission: MissionId?,
@@ -27,7 +48,7 @@ fun durationText(minutes: Int): String {
 
 /**
  * Các việc còn lại của hôm nay, việc nên làm trước đứng đầu:
- * đang trong khung giờ → đã trễ (bữa chính và học đứng trước vì bỏ là reset) → thẻ phạt → tổng kết → sắp tới.
+ * đang trong khung giờ → đã trễ (bữa chính và học đứng trước vì bỏ là lỗi nặng) → thẻ phạt → tổng kết → sắp tới.
  */
 fun GameState.nextUps(now: Moment): List<NextUp> {
     val date = now.date
@@ -53,7 +74,7 @@ fun GameState.nextUps(now: Moment): List<NextUp> {
         }
         val order = when (state) {
             NextUp.State.LIVE -> until
-            // Gần giờ tổng kết: việc mà bỏ là reset (bữa chính, học chính) được nhắc trước mọi việc khác.
+            // Gần giờ tổng kết: việc mà bỏ là lỗi nặng (bữa chính, học chính) được nhắc trước mọi việc khác.
             NextUp.State.LATE -> if (weight <= 2 && minute >= opens) weight else 2000 + weight * 100 + from / 15
             NextUp.State.SOON -> 6000 + from
         }

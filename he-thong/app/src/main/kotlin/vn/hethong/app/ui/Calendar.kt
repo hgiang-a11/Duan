@@ -4,13 +4,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,112 +30,135 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import vn.hethong.app.ui.metal.Alloy
-import vn.hethong.app.ui.metal.Choices
-import vn.hethong.app.ui.metal.CutText
-import vn.hethong.app.ui.metal.CycleBoard
-import vn.hethong.app.ui.metal.Finish
-import vn.hethong.app.ui.metal.Glyph
-import vn.hethong.app.ui.metal.Groove
-import vn.hethong.app.ui.metal.Hole
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Key
-import vn.hethong.app.ui.metal.LocalLight
-import vn.hethong.app.ui.metal.LocalWorkshop
-import vn.hethong.app.ui.metal.MetalText
-import vn.hethong.app.ui.metal.Plate
-import vn.hethong.app.ui.metal.Pocket
-import vn.hethong.app.ui.metal.Stud
-import vn.hethong.app.ui.metal.Tag
-import vn.hethong.app.ui.metal.TapRow
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.app.ui.metal.disc
-import vn.hethong.app.ui.metal.rememberPlace
-import vn.hethong.app.ui.metal.track
-import vn.hethong.core.GameState
-import vn.hethong.core.Mark
-import vn.hethong.core.Rules
-import vn.hethong.core.TimeEntry
-import vn.hethong.core.Weight
-import vn.hethong.core.cycleDays
-import vn.hethong.core.cycleSummary
-import vn.hethong.core.dayMonth
-import vn.hethong.core.dayNumber
-import vn.hethong.core.grouped
-import vn.hethong.core.kgSigned
-import vn.hethong.core.kgText
-import vn.hethong.core.missions
-import vn.hethong.core.shortVietnamese
-import vn.hethong.core.signed
-import vn.hethong.core.timeline
-import vn.hethong.core.weekdayText
+import vn.hethong.app.platform.picture
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 @Composable
 fun CalendarScreen(model: AppModel) {
-    val s = model.game
-    val board = s.cycleDays()
-    val holes = s.holes(model.today)
-    TabFrame {
-        MetalText("LỊCH", Type.Huge, height = 1.5.dp)
-        Plate(
-            title = "Lượt ${s.cycle.number}", note = "${board.first().date.weekdayText()} ${board.first().date.dayMonth()} đến ${board.last().date.weekdayText()} ${board.last().date.dayMonth()}",
-            trailing = { Tag("${holes.count { it == Hole.PERFECT || it == Hole.CLEAN || it == Hole.FAULTY || it == Hole.PASSED }}/${Rules.CYCLE_DAYS} ngày", Ink.Text) },
-        ) {
-            CycleBoard(holes) { n -> model.sheet = Sheet.DayInfo(board[n - 1].date) }
-            Spacer(Modifier.height(10.dp))
-            HoleLegend(holes)
-        }
+    TabFrame("Lịch", "Ngày ${model.game.dayNumber(model.today).coerceAtLeast(1)}, chơi từ ${model.game.cycle.startDate.fullDate()}") {
+        MonthPlate(model)
         TimetablePlate(model)
         WeightPlate(model)
-        WeekReports(s)
-        PastCycles(s)
+        WeekReports(model.game)
         Key("Nhật ký", { model.open(Page.Journal) }, Modifier.fillMaxWidth(), icon = Icon.PEN)
     }
 }
 
-/** Giải thích các loại đinh tán đang có trên bàn. */
+// ---------------------------------------------------------------------------
+// Lịch tháng
+// ---------------------------------------------------------------------------
+
+private val DayFace.dye: Dye?
+    get() = when (this) {
+        DayFace.PERFECT -> Dye.COIN
+        DayFace.CLEAN -> Dye.GREEN
+        DayFace.FAULTY -> Dye.RED
+        DayFace.PAUSED -> Dye.GREY
+        else -> null
+    }
+
+/** Lịch một tháng, mỗi ngày đã qua là một dấu sáp. Không lùi quá tháng bắt đầu, không tới quá tháng sau. */
+@Composable
+private fun MonthPlate(model: AppModel) {
+    val s = model.game
+    val today = model.today
+    val first = YearMonth.from(s.cycle.startDate)
+    val last = maxOf(YearMonth.from(today), first).plusMonths(1)
+    var month by remember(first) { mutableStateOf(maxOf(YearMonth.from(today), first)) }
+    val days = (1..month.lengthOfMonth()).map { month.atDay(it) }
+    val faces = days.map { s.face(it, today) }
+    Plate {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconKey(Icon.BACK, "Tháng trước", { month = month.minusMonths(1) }, size = 42.dp, enabled = month > first)
+            CapFont(1.1f) { Heading("Tháng ${month.monthValue}/${month.year}", if (LocalWide.current < 350f) Type.Head else Type.Title, Modifier.weight(1f), align = TextAlign.Center) }
+            IconKey(Icon.NEXT, "Tháng sau", { month = month.plusMonths(1) }, size = 42.dp, enabled = month < last)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row { DayOfWeek.entries.forEach { Label(it.shortVietnamese(), Type.Tiny, Ink.Soft, Modifier.weight(1f), align = TextAlign.Center) } }
+        Spacer(Modifier.height(4.dp))
+        val blank = month.atDay(1).dayOfWeek.value - 1
+        val rows = (blank + days.size + 6) / 7
+        repeat(rows) { r ->
+            Row {
+                repeat(7) { c ->
+                    val i = r * 7 + c - blank
+                    if (i !in days.indices) Spacer(Modifier.weight(1f))
+                    else DayCell(days[i], faces[i], s.dayNumber(days[i]), days[i] == today, Modifier.weight(1f)) { model.sheet = Sheet.DayInfo(days[i]) }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Legend(faces)
+    }
+}
+
+@OptIn(ExperimentalTextApi::class)
+@Composable
+private fun DayCell(date: LocalDate, face: DayFace, number: Int, now: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val seals = picture(Picture.SEALS)
+    val measurer = rememberTextMeasurer(cacheSize = 2)
+    val tap = LocalTap.current
+    val live = face != DayFace.BEFORE
+    val dye = face.dye
+    val ink = dye?.mark ?: if (now) Ink.Bright else if (live) Ink.Text else Ink.Faint
+    val ring = Ink.Gold
+    val warn = Ink.Red
+    Canvas(
+        modifier.aspectRatio(1f)
+            .then(if (live) Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { tap(); onClick() } else Modifier)
+            .semantics { contentDescription = "Ngày ${date.dayMonth()}, " + if (live) "ngày thứ $number, ${face.label}" else face.label },
+    ) {
+        val r = size.minDimension / 2 - 2.dp.toPx()
+        if (dye != null) seal(seals, dye, center, r)
+        // Hôm nay có vòng vàng, ngày quên tổng kết có vòng đỏ.
+        if (now) drawCircle(ring, r - 0.6.dp.toPx(), center, style = Stroke(2.2.dp.toPx()))
+        else if (face == DayFace.OPEN) drawCircle(warn, r - 1.dp.toPx(), center, style = Stroke(1.6.dp.toPx()))
+        val px = minOf(r * 0.92f, 19.dp.toPx()) / density / fontScale
+        val t = measurer.measure(AnnotatedString("${date.dayOfMonth}"), Type.Number.copy(fontSize = px.sp, lineHeight = px.sp))
+        drawText(t, ink, Offset(center.x - t.size.width / 2f, center.y - t.size.height / 2f))
+    }
+}
+
+/** Giải thích các dấu đang có trong tháng. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HoleLegend(holes: List<Hole>) {
-    val shop = LocalWorkshop.current
-    val light = LocalLight.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Hole.entries.filter { it != Hole.FUTURE && it != Hole.TODAY && it in holes }.forEach { hole ->
+private fun Legend(faces: List<DayFace>) {
+    val seals = picture(Picture.SEALS)
+    val warn = Ink.Red
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        DayFace.entries.filter { it in faces && (it.dye != null || it == DayFace.OPEN) }.forEach { face ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val place = rememberPlace()
-                Canvas(Modifier.size(12.dp).track(place)) {
-                    val alloy = when (hole) {
-                        Hole.PERFECT -> Alloy.GOLD
-                        Hole.CLEAN -> Alloy.SILVER
-                        Hole.FAULTY -> Alloy.RUST
-                        Hole.PASSED -> Alloy.IRON
-                        else -> Alloy.BRASS
-                    }
-                    disc(shop, light, alloy, place.root, place.screen, center, 5.5.dp.toPx(), bevel = 1.2.dp.toPx(), ambient = 0.2f)
+                Canvas(Modifier.size(16.dp)) {
+                    val dye = face.dye
+                    if (dye != null) seal(seals, dye, center, size.minDimension / 2) else drawCircle(warn, 6.dp.toPx(), center, style = Stroke(1.6.dp.toPx()))
                 }
-                Txt(hole.label, Type.Small, Ink.Soft)
+                Txt(face.label, Type.Small, Ink.Soft)
             }
         }
         Txt("Chạm vào một ngày để xem", Type.Small, Ink.Faint)
@@ -147,7 +174,7 @@ private fun TimetablePlate(model: AppModel) {
     var dow by remember { mutableStateOf(model.today.dayOfWeek) }
     val date = generateSequence(model.today) { it.plusDays(1) }.first { it.dayOfWeek == dow }
     Plate(title = "Thời gian biểu", note = if (date == model.today) "Hôm nay" else "${date.weekdayText()} ${date.dayMonth()}") {
-        Choices(DayOfWeek.entries, dow, { it.shortVietnamese() }, { dow = it }, even = true)
+        CapFont(1.1f) { Choices(DayOfWeek.entries, dow, { it.shortVietnamese() }, { dow = it }, even = true) }
         Spacer(Modifier.height(14.dp))
         Timeline(model.game.timeline(date), if (date == model.today) model.now.minute else null)
         Spacer(Modifier.height(12.dp))
@@ -155,29 +182,28 @@ private fun TimetablePlate(model: AppModel) {
     }
 }
 
-/** Các mốc trong ngày dọc theo một thanh ray. [minute] khác null thì đánh dấu mốc đang diễn ra. */
+/** Các mốc trong ngày dọc theo một sợi mực. [minute] khác null thì đánh dấu mốc đang diễn ra. */
 @Composable
 fun Timeline(entries: List<TimeEntry>, minute: Int?) {
-    val shop = LocalWorkshop.current
-    val light = LocalLight.current
     val live = if (minute == null) -1 else entries.indexOfLast { e -> minute >= e.at && (e.end == null || minute < e.end!!) && (e.end != null || minute - e.at < 30) }
+    val thread = Ink.Faint
+    val dot = Ink.Text
+    val seals = picture(Picture.SEALS)
     Column {
         entries.forEachIndexed { i, e ->
             val main = e.kind == TimeEntry.Kind.MEAL || e.kind == TimeEntry.Kind.STUDY || e.kind == TimeEntry.Kind.MOVE || e.kind == TimeEntry.Kind.NIGHT
             val past = minute != null && minute >= (e.end ?: (e.at + 30))
-            val ink = if (i == live) Ink.Brass else if (past) Ink.Faint else if (main) Ink.Bright else Ink.Soft
+            val ink = if (i == live) Ink.Gold else if (past) Ink.Faint else if (main) Ink.Bright else Ink.Soft
             Row(Modifier.height(IntrinsicSize.Min)) {
-                Txt(e.timeText, Type.Small, if (i == live) Ink.Brass else if (past) Ink.Faint else Ink.Soft, Modifier.width(84.dp).padding(top = 7.dp))
-                val place = rememberPlace()
-                Canvas(Modifier.width(18.dp).fillMaxHeight().track(place)) {
+                Txt(e.timeText, Type.Small, if (i == live) Ink.Gold else if (past) Ink.Faint else Ink.Soft, Modifier.width(88.dp).padding(top = 7.dp))
+                Canvas(Modifier.width(20.dp).fillMaxHeight()) {
                     val x = center.x
                     val y = 18.dp.toPx()
-                    drawLine(Color.Black, Offset(x, if (i == 0) y else 0f), Offset(x, if (i == entries.lastIndex) y else size.height), 3.dp.toPx())
-                    drawLine(Color.White.copy(alpha = 0.12f), Offset(x + 1.8.dp.toPx(), if (i == 0) y else 0f), Offset(x + 1.8.dp.toPx(), if (i == entries.lastIndex) y else size.height), 0.8.dp.toPx())
-                    val alloy = if (i == live) Alloy.BRASS else if (main) Alloy.STEEL else Alloy.GUN
-                    disc(shop, light, alloy, place.root, place.screen, Offset(x, y), (if (main) 5.5.dp else 4.dp).toPx(), bevel = 1.2.dp.toPx(), ambient = if (i == live) 0.4f else 0.14f)
+                    drawLine(thread, Offset(x, if (i == 0) y else 0f), Offset(x, if (i == entries.lastIndex) y else size.height), 1.4.dp.toPx())
+                    if (i == live) seal(seals, Dye.GOLD, Offset(x, y), 9.dp.toPx())
+                    else drawCircle(if (past) thread else dot, (if (main) 4.4.dp else 3.dp).toPx(), Offset(x, y))
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                     Txt(e.title, if (main) Type.Strong else Type.Body, ink)
                     if (e.detail.isNotEmpty()) Txt(e.detail, Type.Small, if (past) Ink.Faint else Ink.Soft)
@@ -196,27 +222,36 @@ fun DaySheet(model: AppModel, date: LocalDate) {
     val s = model.game
     val rec = s.record(date)
     val report = rec?.report
-    SheetFrame(model, "Ngày ${s.dayNumber(date)}/${Rules.CYCLE_DAYS}", "${date.weekdayText()} ${date.dayMonth()}" + if (date == model.today) " · hôm nay" else "") {
+    SheetFrame(model, "Ngày ${s.dayNumber(date)}", "${date.weekdayText()} ${date.dayMonth()}" + if (date == model.today) " · hôm nay" else "") {
         when {
             report != null -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tag(if (report.resetReason != null) "reset" else if (report.perfect) "hoàn hảo" else if (report.faults.isEmpty()) "không lỗi" else "${report.faults.size} lỗi", if (report.faults.isEmpty() && report.resetReason == null) Ink.Ok else Ink.Rust)
+                    Tag(if (report.perfect) "hoàn hảo" else if (report.faults.isEmpty()) "không lỗi" else "${report.faults.size} lỗi", if (report.faults.isEmpty()) Ink.Ok else Ink.Red)
                     Tag("${(report.xpAfter - report.xpBefore).signed()} XP", Ink.Bright)
                     Tag("${report.done}/${report.total} việc", Ink.Text)
                 }
-                report.faults.forEach { Txt("· ${it.text}", Type.Body, Ink.Rust) }
-                Key("Xem tổng kết", { model.open(Page.Report(report)) }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.MOON)
+                report.faults.forEach { Txt("· ${it.text}", Type.Body, Ink.Red) }
+                Key("Xem tổng kết", { model.open(Page.Report(report)) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MOON)
                 DayDetails(s, date)
+            }
+            s.old[date.toString()] != null -> {
+                // Ngày cũ hơn 150 ngày chỉ còn giữ kết quả gọn.
+                val past = s.old.getValue(date.toString())
+                if (past.paused) Txt("Ngày này không có ghi nhận trong app và không tính lỗi.", Type.Body, Ink.Soft)
+                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tag(if (past.perfect) "hoàn hảo" else if (past.faults == 0) "không lỗi" else "${past.faults} lỗi", if (past.faults == 0) Ink.Ok else Ink.Red)
+                    Tag("${past.xp.signed()} XP", Ink.Bright)
+                }
             }
             rec?.paused == true -> Txt("Ngày này không có ghi nhận trong app và không tính lỗi.", Type.Body, Ink.Soft)
             date < model.today -> {
-                Txt("Ngày này chưa tổng kết.", Type.Body, Ink.Brass)
-                Key("Tổng kết bù", { model.show(Tab.TODAY) }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.MOON)
+                Txt("Ngày này chưa tổng kết.", Type.Body, Ink.Gold)
+                Key("Tổng kết bù", { model.show(Tab.HOME) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MOON)
             }
             date == model.today -> {
                 val need = s.missions(date).filter { it.required }
                 Txt("Đã xong ${need.count { it.mark == Mark.DONE }}/${need.size} việc.", Type.Lead, Ink.Bright)
-                Key("Mở việc hôm nay", { model.show(Tab.TODAY) }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.TODAY)
+                Key("Mở nhiệm vụ", { model.show(Tab.QUESTS) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.QUEST)
                 Timeline(s.timeline(date), model.now.minute)
             }
             else -> Timeline(s.timeline(date), null)
@@ -254,7 +289,7 @@ private fun WeightPlate(model: AppModel) {
         when {
             list.isEmpty() -> Empty("Chưa có lần cân nào. Cân sáng Chủ nhật để chỉnh mức ăn tuần sau.")
             table || list.size == 1 -> list.asReversed().take(20).forEachIndexed { i, w ->
-                if (i > 0) Groove()
+                if (i > 0) InkLine()
                 val before = list.getOrNull(list.lastIndex - i - 1)
                 Row(Modifier.padding(vertical = 7.dp)) {
                     Txt("${LocalDate.parse(w.date).weekdayText()} ${LocalDate.parse(w.date).dayMonth()}", Type.Body, Ink.Soft, Modifier.weight(1f))
@@ -266,7 +301,7 @@ private fun WeightPlate(model: AppModel) {
                 val w = list[picked.coerceIn(0, list.lastIndex)]
                 val first = list.first()
                 Row(verticalAlignment = Alignment.Bottom) {
-                    CutText("${w.kg.kgText()} kg", Type.Large, Ink.Bright)
+                    Label("${w.kg.kgText()} kg", Type.Large, Ink.Bright)
                     Spacer(Modifier.width(10.dp))
                     Txt(
                         LocalDate.parse(w.date).dayMonth() + if (w === first) "" else ", ${(w.kg - first.kg).kgSigned()} kg từ ${LocalDate.parse(first.date).dayMonth()}",
@@ -287,6 +322,10 @@ private fun WeightPlate(model: AppModel) {
 @Composable
 private fun WeightChart(list: List<Weight>, picked: Int, onPick: (Int) -> Unit) {
     val measurer = rememberTextMeasurer()
+    val soft = Ink.Soft
+    val line = Ink.Red
+    val dark = Ink.Bright
+    val grid = Ink.Faint
     val pick by rememberUpdatedState(onPick)
     val days = remember(list) { list.map { LocalDate.parse(it.date).toEpochDay() } }
     val from = days.first()
@@ -327,33 +366,32 @@ private fun WeightChart(list: List<Weight>, picked: Int, onPick: (Int) -> Unit) 
             val small = Type.Tiny.copy(fontSize = 13.sp / fontScale.coerceAtLeast(1f), lineHeight = 15.sp / fontScale.coerceAtLeast(1f))
             var v = bottom
             while (v <= top + 0.001) {
-                drawLine(Color.White.copy(alpha = 0.10f), Offset(left, y(v)), Offset(right, y(v)), 1.dp.toPx())
+                drawLine(grid.copy(alpha = 0.35f), Offset(left, y(v)), Offset(right, y(v)), 1.dp.toPx())
                 val t = measurer.measure(AnnotatedString(v.kgText()), small)
-                drawText(t, Ink.Soft, Offset(left - 8.dp.toPx() - t.size.width, y(v) - t.size.height / 2f))
+                drawText(t, soft, Offset(left - 8.dp.toPx() - t.size.width, y(v) - t.size.height / 2f))
                 v += step
             }
             val path = Path()
             list.indices.forEach { i -> if (i == 0) path.moveTo(x(i), y(list[i].kg)) else path.lineTo(x(i), y(list[i].kg)) }
-            drawPath(path, Color.Black.copy(alpha = 0.7f), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(path, Ink.Brass, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, line, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             val dense = list.size > 24
             list.indices.forEach { i ->
                 if (dense && i != picked && i != list.lastIndex) return@forEach
                 val at = Offset(x(i), y(list[i].kg))
-                if (i == picked) drawLine(Color.White.copy(alpha = 0.35f), Offset(at.x, y0), Offset(at.x, y1), 1.dp.toPx())
-                drawCircle(Color(0xFF0A0B0D), (if (i == picked) 8.dp else 6.dp).toPx(), at)
-                drawCircle(if (i == picked) Color(0xFFFFE9BC) else Ink.Brass, (if (i == picked) 6.dp else 4.dp).toPx(), at)
+                if (i == picked) drawLine(dark.copy(alpha = 0.4f), Offset(at.x, y0), Offset(at.x, y1), 1.dp.toPx())
+                drawCircle(Color(0xFFF3E3BC), (if (i == picked) 8.dp else 6.dp).toPx(), at)
+                drawCircle(if (i == picked) dark else line, (if (i == picked) 6.dp else 4.dp).toPx(), at)
             }
             listOf(0, list.lastIndex).forEach { i ->
                 val t = measurer.measure(AnnotatedString(LocalDate.ofEpochDay(days[i]).dayMonth()), small)
-                drawText(t, Ink.Soft, Offset((x(i) - t.size.width / 2f).coerceIn(left, right - t.size.width + 8.dp.toPx()), y1 + 5.dp.toPx()))
+                drawText(t, soft, Offset((x(i) - t.size.width / 2f).coerceIn(left, right - t.size.width + 8.dp.toPx()), y1 + 5.dp.toPx()))
             }
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Báo cáo tuần, các lượt trước
+// Báo cáo tuần
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -373,22 +411,7 @@ private fun WeekReports(s: GameState) {
                         Glyph(Icon.NEXT, Ink.Faint, 18.dp)
                     }
                 }
-                Groove()
-            }
-        }
-    }
-}
-
-@Composable
-private fun PastCycles(s: GameState) {
-    val list = s.days.values.mapNotNull { it.report?.cycle }.distinct().filter { it != s.cycle.number }.sortedDescending().mapNotNull { s.cycleSummary(it) }
-    if (list.isEmpty()) return
-    Plate(title = "Các lượt trước") {
-        list.forEachIndexed { i, c ->
-            if (i > 0) Groove()
-            Column(Modifier.padding(vertical = 8.dp)) {
-                Txt("Lượt ${c.number}: ${c.days} ngày, ${c.from.dayMonth()}–${c.to.dayMonth()}", Type.Strong, Ink.Bright)
-                Txt("${c.perfectDays} ngày hoàn hảo · ${c.faults} lỗi · ${c.xp.signed()} XP · học ${c.studyMinutes / 60} giờ ${c.studyMinutes % 60} phút", Type.Small, Ink.Soft)
+                InkLine()
             }
         }
     }

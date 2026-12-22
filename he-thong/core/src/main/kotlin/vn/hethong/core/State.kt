@@ -19,12 +19,21 @@ data class Stats(val strength: Int = 0, val wisdom: Int = 0, val discipline: Int
         ).joinToString(" · ")
 }
 
-/** Một lượt 21 ngày. */
+/** Mốc bắt đầu chơi. Ngày đếm liên tục từ [start] và chạy mãi, chỉ về Ngày 1 khi người chơi tự reset. */
 @Serializable
-data class Cycle(val number: Int = 1, val start: String) {
+data class Cycle(
+    /** Lần chơi thứ mấy, tăng thêm 1 sau mỗi lần reset. */
+    val number: Int = 1,
+    val start: String,
+    /** Số ngày đã tạm dừng. Vẫn đếm vào "Ngày n" nhưng không tính vào tuần tăng mức ăn, mức tập. */
+    val rest: Int = 0,
+) {
     val startDate: LocalDate get() = LocalDate.parse(start)
     fun dayOf(date: LocalDate): Int = daysBetween(startDate, date) + 1
-    fun weekOf(date: LocalDate): Int = ((dayOf(date) - 1).coerceAtLeast(0) / 7 + 1).coerceAtMost(3)
+
+    /** Số ngày chơi thật, không kể ngày tạm dừng. */
+    fun playedOf(date: LocalDate): Int = (dayOf(date) - rest).coerceAtLeast(1)
+    fun weekOf(date: LocalDate): Int = (playedOf(date) - 1) / 7 + 1
 }
 
 // ---------------------------------------------------------------------------
@@ -121,9 +130,9 @@ data class DayRecord(
     val xpGained: Int = 0,
     val xpLost: Int = 0,
     val gained: Stats = Stats(),
-    /** XP bị trừ về 0 trong ngày: điều kiện reset 1. */
+    /** XP bị trừ về 0 trong ngày: mở Vùng trừng phạt khi tổng kết. */
     val wiped: Boolean = false,
-    /** Ngày tạm dừng (nhiều ngày liền không chơi): không tính vào lượt. */
+    /** Ngày tạm dừng (nhiều ngày liền không chơi): không tính lỗi. */
     val paused: Boolean = false,
     val report: NightReport? = null,
 ) {
@@ -234,6 +243,10 @@ data class Session(
 // Tổng kết cuối ngày
 // ---------------------------------------------------------------------------
 
+/** Kết quả rút gọn của một ngày đã cũ. */
+@Serializable
+data class OldDay(val number: Int = 0, val faults: Int = 0, val perfect: Boolean = false, val xp: Int = 0, val paused: Boolean = false)
+
 /** Buổi đã chấm: đề và câu trả lời, không có lời giải. */
 @Serializable
 data class Lesson(val date: String, val subject: Subject, val exercises: List<Exercise>)
@@ -288,8 +301,8 @@ data class NightReport(
     val perfectStreak: Int = 0,
     val faultStreak: Int = 0,
     val place: Int = 9,
-    val resetReason: String? = null,
-    val cycleDone: Boolean = false,
+    /** Số người trong bảng xếp hạng lúc tổng kết: 9, cộng thêm bạn bè. */
+    val players: Int = 9,
     val week: WeekReport? = null,
     val underfed: Boolean = false,
     val lines: List<ReportLine> = emptyList(),
@@ -365,8 +378,6 @@ data class Options(
     val remindStudy: Boolean = true,
     val remindMove: Boolean = true,
     val remindNight: Boolean = true,
-    /** Ánh sáng chạy theo độ nghiêng của điện thoại. */
-    val tiltLight: Boolean = true,
     val haptics: Boolean = true,
     /** Chỉ hỏi "đã ăn đủ bữa", không hiện con số (mục 12.5). */
     val hideKcal: Boolean = false,
@@ -398,7 +409,8 @@ data class GameState(
     val faultStreak: Int = 0,
     val items: Map<Item, Int> = START_ITEMS,
     val rewardsWaiting: Int = 0,
-    val titles: List<String> = emptyList(),
+    /** Món đang mặc ở ô trang bị. */
+    val worn: Gear? = null,
     val penalties: List<Penalty> = emptyList(),
     val nextPenaltyId: Int = 1,
     val zone: Zone? = null,
@@ -418,8 +430,6 @@ data class GameState(
     val resets: Int = 0,
     /** Dấu vân của các ảnh đã gửi (không lưu ảnh), để phát hiện ảnh trùng. */
     val photoPrints: List<String> = emptyList(),
-    /** Lượt đã xong mà người chơi chưa trả lời về giai đoạn 2. */
-    val askPhaseTwo: Boolean = false,
     /** Buổi vừa chấm gần nhất, để dùng Thẻ gợi ý bài sau khi chấm. */
     val lastLesson: Lesson? = null,
     val lastReport: NightReport? = null,
@@ -427,6 +437,13 @@ data class GameState(
     val gapAnswered: String? = null,
     /** Lần gần nhất Hệ thống xem giờ, để phát hiện điện thoại bị lùi giờ. */
     val lastSeenMs: Long = 0,
+    /** Mã riêng của người chơi, nằm trong mã kết bạn. */
+    val playerId: String = "",
+    val friends: List<Friend> = emptyList(),
+    /** Kết quả các ngày đã cũ, để lịch còn hiện được mãi mà file không phình ra. */
+    val old: Map<String, OldDay> = emptyMap(),
+    /** Mọi ngày đến hết ngày này đã chuyển sang [old]. */
+    val oldUntil: String? = null,
 ) {
     val level: Int get() = levelForXp(xp)
     val rank: Rank get() = Rank.ofLevel(level)
@@ -444,7 +461,7 @@ data class GameState(
     companion object {
         val START_ITEMS: Map<Item, Int> = mapOf(Item.HOAN to 2)
 
-        /** Bắt đầu từ con số 0: lượt mới và mùa giải mới cùng ngày. */
+        /** Bắt đầu từ con số 0: Ngày 1 và mùa giải mới cùng ngày. */
         fun fresh(start: LocalDate, weight: Double? = null, weighedOn: LocalDate = start): GameState = GameState(
             cycle = Cycle(1, start.toString()),
             race = RaceState.newSeason(1, start),

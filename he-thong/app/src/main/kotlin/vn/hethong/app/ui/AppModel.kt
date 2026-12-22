@@ -7,8 +7,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
+import vn.hethong.core.AccountDesk
 import vn.hethong.core.Game
 import vn.hethong.core.GameState
+import vn.hethong.core.Gear
 import vn.hethong.core.Go
 import vn.hethong.core.Item
 import vn.hethong.core.Meal
@@ -21,13 +23,13 @@ import vn.hethong.core.Reply
 import vn.hethong.core.SessionKind
 import vn.hethong.core.StateCodec
 import vn.hethong.core.Tone
-import vn.hethong.core.command
 import vn.hethong.core.dayMonth
 import vn.hethong.core.phase
 import vn.hethong.core.settle
 import vn.hethong.core.studySession
 
-enum class Tab { TODAY, CALENDAR, BOARD, BAG }
+/** Các mục trên thanh dưới, đúng thứ tự từ trái sang phải. Màn chính nằm giữa. */
+enum class Tab { BOARD, QUESTS, HOME, CALENDAR, BAG }
 
 /** Màn hình mở đè lên các thẻ chính. */
 sealed interface Page {
@@ -39,6 +41,7 @@ sealed interface Page {
     /** [fresh] = vừa chốt xong: chạy đủ hiệu ứng dập dấu, quay số, lật thẻ. */
     data class Report(val report: NightReport, val fresh: Boolean = false) : Page
     data object ChallengePlay : Page
+    data object Profile : Page
     data object Settings : Page
     data object WeekPlan : Page
     data object RulesBook : Page
@@ -46,7 +49,7 @@ sealed interface Page {
     data object DataPage : Page
 }
 
-/** Tờ thép trượt lên từ dưới. */
+/** Tấm da trượt lên từ dưới. */
 sealed interface Sheet {
     data class Eat(val meal: Meal, val text: String = "", val at: Int? = null) : Sheet
     /** Ăn bù trước khi ngủ, sau khi đã tổng kết. */
@@ -57,24 +60,27 @@ sealed interface Sheet {
     data object Weigh : Sheet
     data class Defer(val mission: MissionId? = null) : Sheet
     data object Sick : Sheet
-    data object Command : Sheet
     data class RivalInfo(val id: Int) : Sheet
     data class UseItem(val item: Item) : Sheet
+    /** Một thẻ phạt trong túi. */
+    data class UsePenalty(val id: Int) : Sheet
+    data class WearGear(val gear: Gear) : Sheet
+    data class FriendInfo(val id: String) : Sheet
+    data object AddFriend : Sheet
     data object Reward : Sheet
     data class DayInfo(val date: LocalDate) : Sheet
 }
 
 class News(val reply: Reply, val id: Int)
 
-/** Một dòng trong ô Lệnh. */
-class Said(val mine: Boolean, val text: String, val tone: Tone = Tone.INFO, val board: Boolean = false)
-
 /**
  * Bộ điều khiển của app: giữ trạng thái chơi, giờ hiện tại và màn đang mở. Không dính gì tới Android
  * nên chạy thử được trên máy tính. [state] là null khi chưa thiết lập lần đầu.
  */
 @Stable
-class AppModel(start: GameState?, private val vault: Vault, val device: Device, private val clock: () -> Moment) {
+class AppModel(
+    start: GameState?, private val vault: Vault, val device: Device, val helper: Helper, val desk: AccountDesk, private val clock: () -> Moment,
+) {
     var state: GameState? by mutableStateOf(start)
         private set
     val game: GameState get() = state!!
@@ -87,13 +93,12 @@ class AppModel(start: GameState?, private val vault: Vault, val device: Device, 
     var tick: Moment by mutableStateOf(now)
         private set
 
-    var tab by mutableStateOf(Tab.TODAY)
+    var tab by mutableStateOf(Tab.HOME)
     val pages = mutableStateListOf<Page>()
     var sheet: Sheet? by mutableStateOf(null)
     val news = mutableStateListOf<News>()
     private var nextNews = 0
     val photos = mutableStateMapOf<String, List<Photo>>()
-    val talk = mutableStateListOf<Said>()
     val workout = WorkoutRun()
 
     /** Cấp vừa đạt, để hiện màn lên cấp. */
@@ -159,28 +164,6 @@ class AppModel(start: GameState?, private val vault: Vault, val device: Device, 
         return reply
     }
 
-    /** Gõ một dòng lệnh: trả lời hiện trong ô Lệnh, thiếu gì thì mở đúng màn để làm tiếp. */
-    fun say(input: String) {
-        val line = input.trim()
-        if (line.isEmpty()) return
-        now = clock()
-        tick = now
-        val g = Game(game, now)
-        g.settle()
-        val answers = g.command(line)
-        talk += Said(true, line)
-        answers.forEach { talk += Said(false, it.text, it.tone, it.board) }
-        while (talk.size > 60) talk.removeAt(0)
-        commit(g)
-        // Nhiều dòng lệnh thì mở màn của câu trả lời cuối cùng còn cần làm thêm.
-        val last = answers.lastOrNull { it.go != null } ?: return
-        if (last.tone != Tone.INFO) {
-            val lines = last.text.lines().map { it.removePrefix("[HỆ THỐNG] ").removePrefix("✅ ").removePrefix("⚠ ") }.filter { it.isNotBlank() }
-            tell(Reply(last.tone, lines.first(), lines.drop(1).take(3)))
-        }
-        go(last.go!!)
-    }
-
     /** Thao tác không có câu trả lời, ví dụ ghi đáp án đang làm dở. */
     fun change(block: Game.() -> Unit) {
         val g = Game(game, clock())
@@ -202,7 +185,7 @@ class AppModel(start: GameState?, private val vault: Vault, val device: Device, 
     fun begin(first: GameState) {
         state = first
         vault.save(first)
-        tab = Tab.TODAY
+        tab = Tab.HOME
         pages.clear()
         sheet = null
         wake()
@@ -241,17 +224,19 @@ class AppModel(start: GameState?, private val vault: Vault, val device: Device, 
 
     fun open(page: Page) {
         sheet = null
-        if (pages.lastOrNull() != page) pages += page
+        // Màn đã mở sẵn bên dưới thì quay về nó, không chồng thêm một lớp nữa.
+        val at = pages.indexOf(page)
+        if (at < 0) pages += page else while (pages.lastIndex > at) pages.removeAt(pages.lastIndex)
     }
 
     fun back() {
         if (levelUp != null) levelUp = null
         else if (sheet != null) sheet = null
         else if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
-        else tab = Tab.TODAY
+        else tab = Tab.HOME
     }
 
-    val canGoBack: Boolean get() = levelUp != null || sheet != null || pages.isNotEmpty() || tab != Tab.TODAY
+    val canGoBack: Boolean get() = levelUp != null || sheet != null || pages.isNotEmpty() || tab != Tab.HOME
 
     fun close(page: Page) {
         pages.remove(page)
@@ -268,7 +253,9 @@ class AppModel(start: GameState?, private val vault: Vault, val device: Device, 
             is Go.Move -> sheet = Sheet.Move(to.text)
             Go.Workout -> open(Page.Workout)
             Go.Weigh -> sheet = Sheet.Weigh
-            is Go.PenaltyInfo -> open(Page.PenaltyWork(to.id))
+            is Go.PenaltyInfo ->
+                if (game.sessions.any { it.penaltyId == to.id }) open(Page.PenaltyWork(to.id))
+                else { show(Tab.BAG); sheet = Sheet.UsePenalty(to.id) }
             Go.Night -> open(Page.Night)
             Go.ChallengePlay -> open(Page.ChallengePlay)
             is Go.RivalInfo -> { show(Tab.BOARD); sheet = Sheet.RivalInfo(to.id) }

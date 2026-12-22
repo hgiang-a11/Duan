@@ -31,14 +31,14 @@ class TimelineTest {
     fun `môn phụ ghi rõ là từ ngày 8`() {
         val s = cycleTwo()
         fun side(date: String) = s.timeline(LocalDate.parse(date)).first { it.title == "Môn phụ" }.detail
-        assertEquals("có từ Ngày 8 của lượt", side("2026-11-28"))
+        assertEquals("có từ Ngày 8", side("2026-11-28"))
         assertEquals("Lập trình hoặc Đồ họa, 30 phút", side("2026-12-05"))
     }
 
     @Test
     fun `lời nhắc một ngày chưa làm gì`() {
         val list = cycleTwo().titles("2026-11-30" to "00:00", "2026-11-30" to "23:59")
-        assertEquals("05:15 Ngày 3/21, Thứ 2", list.first())
+        assertEquals("05:15 Ngày 3, Thứ 2", list.first())
         assertTrue("06:00 Ăn sáng" in list)
         assertTrue("11:00 Ăn trưa" in list)
         assertTrue("11:30 Học Triết 45 phút" in list)
@@ -68,19 +68,25 @@ class TimelineTest {
         val play = Play(s)
         play.perfectDay("2026-11-28")
         assertTrue(play.state.titles("2026-11-28" to "22:10", "2026-11-28" to "23:59").isEmpty())
-        assertTrue(play.state.titles("2026-11-28" to "22:10", "2026-11-29" to "08:00").any { it == "07:00 Ngày 2/21, Chủ nhật" })
+        assertTrue(play.state.titles("2026-11-28" to "22:10", "2026-11-29" to "08:00").any { it == "07:00 Ngày 2, Chủ nhật" })
     }
 
     @Test
-    fun `bàn 21 ngày vẫn đúng số sau khi tạm dừng`() {
+    fun `lịch tháng đúng mặt từng ngày, tạm dừng vẫn đếm ngày`() {
         val play = Play(cycleTwo())
         play.perfectDay("2026-11-28")
         play.perfectDay("2026-11-29", "21:35")
-        play.at("2026-12-02", "08:00") { answerGap(false) }
-        val board = play.state.cycleDays()
-        assertEquals(listOf("2026-11-28", "2026-11-29", "2026-12-02"), board.take(3).map { it.date.toString() })
-        assertEquals(listOf(true, true, false), board.take(3).map { it.report != null })
-        assertEquals(3, play.state.dayNumber(LocalDate.parse("2026-12-02")))
-        assertEquals("2026-12-20", board.last().date.toString())
+        play.at("2026-12-03", "08:00") { answerGap(played = false) }
+        val s = play.state
+        val today = LocalDate.parse("2026-12-03")
+        fun face(iso: String) = s.face(LocalDate.parse(iso), today)
+        assertEquals(DayFace.BEFORE, face("2026-11-27"))
+        assertEquals(listOf(DayFace.PERFECT, DayFace.PERFECT), listOf(face("2026-11-28"), face("2026-11-29")))
+        assertEquals(List(3) { DayFace.PAUSED }, listOf("2026-11-30", "2026-12-01", "2026-12-02").map(::face))
+        assertEquals(DayFace.TODAY, face("2026-12-03"))
+        assertEquals(DayFace.FUTURE, face("2026-12-04"))
+        // Ngày 6 trên lịch, nhưng mới là ngày chơi thứ 3 nên mức ăn vẫn ở tuần 1.
+        assertEquals(6, s.dayNumber(today))
+        assertEquals(1, s.cycle.weekOf(today))
     }
 }

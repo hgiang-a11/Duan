@@ -72,6 +72,9 @@ enum class MissionId(val label: String) {
 
     /** Chỉ những việc này được dời bằng Thẻ hoãn (mục 11: không dùng cho bữa ăn). */
     val deferrable: Boolean get() = this == HOC || this == TIENG_ANH || this == VAN_DONG || this == MON_PHU
+
+    /** Cách gọi giữa câu: "học chính", nhưng tên riêng thì vẫn viết hoa: "Tiếng Anh". */
+    val spoken: String get() = if (this == TIENG_ANH) label else label.lowercase()
 }
 
 val Meal.mission: MissionId
@@ -275,7 +278,6 @@ enum class PenaltyCard(
 // ---------------------------------------------------------------------------
 
 object Rules {
-    const val CYCLE_DAYS = 21
     const val MIN_STUDY_MINUTES = 30
     const val ON_TIME_MINUTES = 60
     const val MEAL_GRACE = 30
@@ -296,7 +298,6 @@ object Rules {
     const val XP_FAKE = -30
     const val XP_OVER_CAP = -20
 
-    const val WARN_XP = 60
     val PHYSICAL_LATEST = hm(22, 30)
     val DAY_END = hm(23, 59)
 }

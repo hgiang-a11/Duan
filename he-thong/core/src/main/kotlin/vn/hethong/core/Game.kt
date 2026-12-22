@@ -65,12 +65,12 @@ class Game(state: GameState, val now: Moment) {
             s = s.copy(topLevel = level, rewardsWaiting = s.rewardsWaiting + (level - s.topLevel))
             notices += Reply(
                 Tone.REWARD, "Lên cấp $level",
-                "Cấp bậc ${Rank.ofLevel(level).letter} · chọn 1 thẻ thưởng trong Kho",
+                "Cấp bậc ${Rank.ofLevel(level).letter} · mở rương thưởng trong Túi",
             )
         }
     }
 
-    /** Trừ XP vì vi phạm. Bị trừ về 0 là điều kiện reset 1. */
+    /** Trừ XP vì vi phạm. Bị trừ về 0 là lỗi nặng. */
     internal fun lose(xp: Int, date: LocalDate = today) {
         val after = (s.xp - xp).coerceAtLeast(0)
         val lost = s.xp - after

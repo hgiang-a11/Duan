@@ -29,7 +29,7 @@ data class ChatImport(
     val found: List<String>
         get() = buildList {
             if (xp != null) {
-                add("Tổng kết ngày ${closedOn?.dayMonth()}: Ngày $dayNumber/${Rules.CYCLE_DAYS}, ${xp.grouped()} XP, cấp ${levelForXp(xp)}")
+                add("Tổng kết ngày ${closedOn?.dayMonth()}: Ngày $dayNumber, ${xp.grouped()} XP, cấp ${levelForXp(xp)}")
                 add("Thể lực ${stats.strength} · Trí tuệ ${stats.wisdom} · Kỷ luật ${stats.discipline}")
                 add("Chuỗi đúng $rightStreak · hoàn hảo $perfectStreak · lỗi $faultStreak")
                 add("Vật phẩm: " + items.entries.joinToString(", ") { "${it.key.label} ×${it.value}" }.ifEmpty { "không" })
@@ -39,23 +39,14 @@ data class ChatImport(
             if (weights.isNotEmpty()) add("${weights.size} lần cân, gần nhất ${LocalDate.parse(weights.last().date).dayMonth()}")
         }
 
-    /** Lượt đã đủ 21 ngày: chỉ còn cách mở lượt mới. */
-    val cycleDone: Boolean get() = dayNumber >= Rules.CYCLE_DAYS
+    /** Chơi tiếp được: hôm nay (hoặc ngày mai, nếu hôm nay đã tổng kết) là ngày tiếp theo. */
+    val canContinue: Boolean get() = xp != null && dayNumber >= 1
 
-    /** Đang dở giữa lượt: hôm nay (hoặc ngày mai, nếu hôm nay đã tổng kết) là ngày tiếp theo. */
-    val canContinue: Boolean get() = xp != null && dayNumber in 1 until Rules.CYCLE_DAYS
-
-    /** Số thứ tự của lượt đang đọc: tài liệu gốc ghi lượt 2 bắt đầu 28/11/2026. */
-    private val cycleNumber: Int
-        get() = if (closedOn != null && closedOn.minusDays(dayNumber - 1L) >= SECOND_CYCLE) 2 else 1
-
-    /**
-     * Dựng trạng thái để chơi tiếp. [start] là ngày bắt đầu lượt mới; null nghĩa là nối tiếp đúng lượt đang dở.
-     */
+    /** Dựng trạng thái để chơi tiếp. [start] là ngày đặt làm Ngày 1; null nghĩa là đếm tiếp số ngày đang có. */
     fun toState(today: LocalDate, start: LocalDate?, name: String): GameState {
         val closed = closedOn ?: today.minusDays(1)
         val resume = start == null && canContinue
-        // Nối tiếp giữa lượt: các ngày từ sau lần tổng kết gần nhất đến hôm qua coi như tạm dừng, không tính lỗi.
+        // Đếm tiếp: các ngày từ sau lần tổng kết gần nhất đến hôm qua coi như tạm dừng, không tính lỗi.
         val lastDone = if (closed >= today) today else today.minusDays(1)
         val cycleStart = if (resume) lastDone.minusDays(dayNumber - 1L) else start ?: maxOf(closed.plusDays(1), today)
         val passed = if (!resume) emptyMap() else generateSequence(cycleStart) { it.plusDays(1) }.takeWhile { it <= lastDone }
@@ -66,25 +57,22 @@ data class ChatImport(
         val due = maxOf(cycleStart, today, closed.plusDays(1))
         return fresh.copy(
             playerName = name,
-            cycle = Cycle(if (xp == null) 1 else if (resume) cycleNumber else cycleNumber + 1, cycleStart.toString()),
+            cycle = Cycle(1, cycleStart.toString()),
             days = passed,
             xp = xp ?: 0, topLevel = level, stats = stats, rightStreak = rightStreak, perfectStreak = perfectStreak, faultStreak = faultStreak,
-            items = if (xp != null) (if (cycleDone && (items[Item.HOAN] ?: 0) < 2) items + (Item.HOAN to 2) else items) else fresh.items,
-            titles = if (cycleDone) listOf(TITLE_AWAKENED) else emptyList(),
+            items = if (xp != null) items else fresh.items,
             penalties = penalties.map { (card, times, debt) -> Penalty(id++, card, times, closed.toString(), due.toString(), debt = debt) },
             nextPenaltyId = penalties.size + 1,
             race = race ?: fresh.race, weights = weights,
             kcalPlan = KcalPlan(
                 current = kcal?.let { total -> listOf(KcalLevel.WEEK1, KcalLevel.WEEK2, KcalLevel.WEEK3).lastOrNull { it.total <= total }?.let { base -> base.plusSnacks(total - base.total) } },
-                // Còn trong cùng tuần của lượt thì giữ nguyên mức đang ăn; sang tuần mới thì tính lại lúc mở ngày.
-                cycle = if (resume) cycleNumber else 0, week = if (resume) (dayNumber - 1) / 7 + 1 else 0,
+                // Còn trong cùng tuần thì giữ nguyên mức đang ăn; sang tuần mới thì tính lại lúc mở ngày.
+                cycle = if (resume) 1 else 0, week = if (resume) (dayNumber - 1) / 7 + 1 else 0,
             ),
         )
     }
 
     companion object {
-        private val SECOND_CYCLE: LocalDate = LocalDate.of(2026, 11, 28)
-
         fun parse(text: String, today: LocalDate): ChatImport {
             val lines = text.lines().map { it.replace("**", "").trim().removePrefix("-").trim().removePrefix("[stated]").trim() }.filter { it.isNotEmpty() }
             var out = ChatImport()

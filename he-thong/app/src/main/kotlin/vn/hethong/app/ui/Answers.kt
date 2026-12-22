@@ -43,26 +43,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import vn.hethong.app.ui.metal.ChoiceKey
-import vn.hethong.app.ui.metal.Cut
-import vn.hethong.app.ui.metal.CutText
-import vn.hethong.app.ui.metal.Field
-import vn.hethong.app.ui.metal.Finish
-import vn.hethong.app.ui.metal.Glyph
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.IconKey
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Key
-import vn.hethong.app.ui.metal.LocalTap
-import vn.hethong.app.ui.metal.Pocket
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.app.ui.metal.steel
-import vn.hethong.core.AnswerFormat
-import vn.hethong.core.Exercise
-import vn.hethong.core.Item
-import vn.hethong.core.hint
-import vn.hethong.core.sentenceProblems
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 /** Đề của một bài: chữ, công thức, đoạn mã. */
 @Composable
@@ -96,23 +78,24 @@ fun AnswerBox(e: Exercise, active: Boolean, onActive: (Boolean) -> Unit, onChang
     }
 }
 
-/** Ô số chìm, chạm để mở bàn phím thép. */
+/** Ô số, chạm để mở bàn phím gỗ. */
 @Composable
 private fun NumberSlot(value: String, active: Boolean, onClick: () -> Unit) {
     val tap = LocalTap.current
+    val gold = Ink.Gold
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 54.dp).steel(Cut.Pocket)
-            .drawBehind { if (active) drawRect(Ink.Brass, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx())) }
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).slip()
+            .drawBehind { if (active) drawRect(gold, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx())) }
             .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { tap(); onClick() }
             .semantics { contentDescription = if (value.isEmpty()) "Nhập đáp số" else "Đáp số $value" }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (value.isEmpty()) Txt(if (active) "Nhập đáp số" else "Chạm để nhập đáp số", Type.Lead, Ink.Faint) else CutText(value, Type.Title, Ink.Bright)
+        if (value.isEmpty()) Txt(if (active) "Nhập đáp số" else "Chạm để nhập đáp số", Type.Lead, Ink.Faint) else Label(value, Type.Title, Ink.Bright)
     }
 }
 
-/** Bàn phím thép: số, dấu trừ, phân số, dấu phẩy. */
+/** Bàn phím gỗ: số, dấu trừ, phân số, dấu phẩy. */
 @Composable
 fun NumPad(value: String, onChange: (String) -> Unit, onDone: () -> Unit) {
     fun press(c: String) {
@@ -131,14 +114,14 @@ fun NumPad(value: String, onChange: (String) -> Unit, onDone: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 row.forEach { c ->
                     if (c == "⌫") IconPad(Icon.BACK, "Xóa số cuối", Modifier.weight(1f)) { onChange(value.dropLast(1)) }
-                    else Key(c, { press(c) }, Modifier.weight(1f), if (c[0].isDigit()) Finish.STEEL else Finish.DARK, compact = true)
+                    else Key(c, { press(c) }, Modifier.weight(1f), if (c[0].isDigit()) Finish.OAK else Finish.DARK, compact = true)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Key("0", { press("0") }, Modifier.weight(1f), compact = true)
             Key(",", { press(",") }, Modifier.weight(1f), Finish.DARK, compact = true)
-            Key("Xong", onDone, Modifier.weight(2f).padding(start = 1.dp), Finish.BRASS, compact = true)
+            Key("Xong", onDone, Modifier.weight(2f).padding(start = 1.dp), Finish.GOLD, compact = true)
         }
     }
 }
@@ -180,12 +163,12 @@ fun HintArea(model: AppModel, index: Int, e: Exercise, graded: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (e.hintsOpen > 0) {
             Pocket(Modifier.fillMaxWidth()) {
-                CutText("Gợi ý", Type.Tiny, Ink.Brass)
+                Label("Gợi ý", Type.Tiny, Ink.Gold)
                 Spacer(Modifier.height(4.dp))
                 Prompt(e.hint1, style = Type.Body, color = Ink.Text)
                 if (e.hintsOpen > 1) {
                     Spacer(Modifier.height(10.dp))
-                    CutText("Gợi ý tiếp", Type.Tiny, Ink.Brass)
+                    Label("Gợi ý tiếp", Type.Tiny, Ink.Gold)
                     Spacer(Modifier.height(4.dp))
                     Prompt(e.hint2, style = Type.Body, color = Ink.Text)
                 }
@@ -209,7 +192,7 @@ fun PhotoRow(model: AppModel, slot: String, what: String, modifier: Modifier = M
         if (photos.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 photos.takeLast(4).forEach { p ->
-                    Box(Modifier.size(72.dp).steel(Cut.Pocket).padding(4.dp)) {
+                    Box(Modifier.size(72.dp).slip().padding(4.dp)) {
                         Image(p.thumb, "Ảnh đã chọn", Modifier.size(64.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Crop)
                         Box(
                             Modifier.align(Alignment.TopEnd).size(26.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.Button) {
@@ -218,7 +201,7 @@ fun PhotoRow(model: AppModel, slot: String, what: String, modifier: Modifier = M
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(Modifier.size(20.dp).clip(RoundedCornerShape(10.dp)).drawBehind { drawRect(Color.Black.copy(alpha = 0.72f)) })
-                            Glyph(Icon.CLOSE, Ink.Bright, 14.dp)
+                            Glyph(Icon.CLOSE, Color(0xFFF6E7C4), 14.dp)
                         }
                     }
                 }
@@ -233,10 +216,10 @@ fun PhotoRow(model: AppModel, slot: String, what: String, modifier: Modifier = M
 
 /** Phím cần bấm hai lần khi còn việc dở, để không nộp nhầm. */
 @Composable
-fun ConfirmKey(text: String, ask: String?, onClick: () -> Unit, modifier: Modifier = Modifier, finish: Finish = Finish.BRASS, icon: Icon? = null, enabled: Boolean = true, compact: Boolean = false) {
+fun ConfirmKey(text: String, ask: String?, onClick: () -> Unit, modifier: Modifier = Modifier, finish: Finish = Finish.GOLD, icon: Icon? = null, enabled: Boolean = true, compact: Boolean = false) {
     var armed by remember(ask) { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (armed && ask != null) Txt(ask, Type.Body, Ink.Brass)
+        if (armed && ask != null) Txt(ask, Type.Body, Ink.Gold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (armed && ask != null) Key("Khoan đã", { armed = false }, Modifier.weight(1f), compact = compact)
             Key(if (armed && ask != null) "Đồng ý" else text, { if (ask == null || armed) { armed = false; onClick() } else armed = true }, Modifier.weight(1f), finish, icon, enabled, compact)
@@ -250,12 +233,14 @@ fun TypingBox(passage: String, goal: Int?, onResult: (Int, Int) -> Unit) {
     var typed by remember(passage) { mutableStateOf("") }
     var started by remember(passage) { mutableLongStateOf(0L) }
     var result by remember(passage) { mutableStateOf<Pair<Int, Int>?>(null) }
-    val shown = remember(typed, passage) {
+    val right = Ink.Ok
+    val caret = Ink.Bright
+    val shown = remember(typed, passage, right, caret) {
         AnnotatedString.Builder(passage).apply {
             typed.indices.forEach { i ->
-                if (i < passage.length) addStyle(if (typed[i] == passage[i]) SpanStyle(color = Ink.Ok) else SpanStyle(color = Color(0xFFFFB7A2), background = Color(0xFF5A2418)), i, i + 1)
+                if (i < passage.length) addStyle(if (typed[i] == passage[i]) SpanStyle(color = right) else SpanStyle(color = Color(0xFFFBE3D4), background = Color(0xFFA3281B)), i, i + 1)
             }
-            if (typed.length < passage.length) addStyle(SpanStyle(color = Ink.Bright, background = Color(0xFF3A4048)), typed.length, typed.length + 1)
+            if (typed.length < passage.length) addStyle(SpanStyle(color = caret, background = Color(0xFFE2BF6E)), typed.length, typed.length + 1)
         }.toAnnotatedString()
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -269,24 +254,24 @@ fun TypingBox(passage: String, goal: Int?, onResult: (Int, Int) -> Unit) {
                 typed = next.take(passage.length)
                 if (typed.length >= passage.length) {
                     val minutes = (System.nanoTime() - started) / 60e9
-                    val right = passage.indices.count { typed[it] == passage[it] }
-                    val pair = (passage.length / 5.0 / minutes.coerceAtLeast(0.01)).roundToInt() to right * 100 / passage.length
+                    val good = passage.indices.count { typed[it] == passage[it] }
+                    val pair = (passage.length / 5.0 / minutes.coerceAtLeast(0.01)).roundToInt() to good * 100 / passage.length
                     result = pair
                     onResult(pair.first, pair.second)
                 }
             },
             Modifier.fillMaxWidth().semantics { contentDescription = "Gõ đoạn chữ ở trên" },
-            textStyle = Type.Code.copy(fontSize = 15.sp, color = Ink.Bright), cursorBrush = SolidColor(Ink.Brass),
+            textStyle = Type.Code.copy(fontSize = 15.sp, color = Ink.Bright), cursorBrush = SolidColor(Ink.Gold),
             keyboardOptions = KeyboardOptions(autoCorrect = false, imeAction = ImeAction.None),
         ) { inner ->
-            Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).steel(Cut.Pocket).padding(14.dp)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).slip().padding(14.dp)) {
                 if (typed.isEmpty()) Txt("Gõ ở đây, giờ bắt đầu từ phím đầu tiên", Type.Body, Ink.Faint)
                 inner()
             }
         }
         result?.let { (speed, accuracy) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CutText("$speed từ/phút · đúng $accuracy%", Type.Head, if (goal == null || (speed >= goal && accuracy >= 95)) Ink.Ok else Ink.Brass, Modifier.weight(1f))
+                Label("$speed từ/phút · đúng $accuracy%", Type.Head, if (goal == null || (speed >= goal && accuracy >= 95)) Ink.Ok else Ink.Gold, Modifier.weight(1f))
                 IconKey(Icon.PEN, "Gõ lại", { typed = ""; started = 0L; result = null })
             }
         } ?: Txt(if (goal == null) "Đo tốc độ nền. Độ chính xác cần từ 95%." else "Cần $goal từ/phút, đúng từ 95%.", Type.Small, Ink.Soft)

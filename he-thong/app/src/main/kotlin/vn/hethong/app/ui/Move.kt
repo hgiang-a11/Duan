@@ -32,47 +32,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import vn.hethong.app.ui.metal.Alloy
-import vn.hethong.app.ui.metal.Choices
-import vn.hethong.app.ui.metal.Cut
-import vn.hethong.app.ui.metal.CutText
-import vn.hethong.app.ui.metal.Digits
-import vn.hethong.app.ui.metal.Field
-import vn.hethong.app.ui.metal.Finish
-import vn.hethong.app.ui.metal.Groove
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Key
-import vn.hethong.app.ui.metal.LocalTap
-import vn.hethong.app.ui.metal.Plate
-import vn.hethong.app.ui.metal.Pocket
-import vn.hethong.app.ui.metal.ProgressRail
-import vn.hethong.app.ui.metal.Stepper
-import vn.hethong.app.ui.metal.Stud
-import vn.hethong.app.ui.metal.Tag
-import vn.hethong.app.ui.metal.TapRow
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.app.ui.metal.steel
-import vn.hethong.core.DrillTask
-import vn.hethong.core.Item
-import vn.hethong.core.Mark
-import vn.hethong.core.MissionId
-import vn.hethong.core.MoveKind
-import vn.hethong.core.Rules
-import vn.hethong.core.WorkoutPlan
-import vn.hethong.core.Workouts
-import vn.hethong.core.checkMove
-import vn.hethong.core.clockText
-import vn.hethong.core.dayMonth
-import vn.hethong.core.defer
-import vn.hethong.core.eatingAdvice
-import vn.hethong.core.finishWorkout
-import vn.hethong.core.guessMove
-import vn.hethong.core.missions
-import vn.hethong.core.recordOrPreview
-import vn.hethong.core.reportSick
-import vn.hethong.core.reportUnwell
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 @Composable
 fun MoveSheet(model: AppModel, ask: Sheet.Move) {
@@ -93,10 +54,10 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
         }
         Key(
             day.workout?.let { "Tập theo bài: ${it.title}" } ?: "Tập theo bài gợi ý", { model.open(Page.Workout) },
-            Modifier.fillMaxWidth(), if (day.workout != null) Finish.BRASS else Finish.STEEL, Icon.BARBELL, compact = day.workout == null,
+            Modifier.fillMaxWidth(), if (day.workout != null) Finish.GOLD else Finish.OAK, Icon.BARBELL, compact = day.workout == null,
         )
-        Groove()
-        CutText("Hoặc ghi việc đã làm", Type.Label, Ink.Soft)
+        InkLine()
+        Label("Hoặc ghi việc đã làm", Type.Label, Ink.Soft)
         Field(text, { next ->
             text = next.take(80)
             if (!chosen && next.isNotBlank()) kind = guessMove(next).first.takeIf { it != MoveKind.BUOI_TAP } ?: MoveKind.NHE
@@ -109,7 +70,7 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
         Key("Check vận động", {
             val reply = model.act { checkMove(kind, text, minutes) }
             if (reply.lines.isNotEmpty()) model.sheet = null
-        }, Modifier.fillMaxWidth(), if (day.workout != null) Finish.STEEL else Finish.BRASS, Icon.CHECK)
+        }, Modifier.fillMaxWidth(), if (day.workout != null) Finish.OAK else Finish.GOLD, Icon.CHECK)
         Txt(
             when (kind) {
                 MoveKind.NHE -> "Đi bộ, giãn cơ: Thể lực +1."
@@ -167,22 +128,22 @@ fun WorkoutPage(model: AppModel) {
                     val reply = model.act { finishWorkout(run.reps.toMap(), minutes) }
                     if (reply.accepted) {
                         run.reset(null)
-                        model.show(Tab.TODAY)
+                        model.show(Tab.QUESTS)
                     }
                 },
-                Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, enabled = done > 0,
+                Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = done > 0,
             )
         },
     ) {
         val rec = s.recordOrPreview(model.today)
-        if (rec.sick != null || rec.unwell) Notice(Icon.SICK, "Hôm nay nghỉ tập", "Đã báo ốm hoặc không khỏe. Khỏe lại rồi tập tiếp.", Ink.Rust)
+        if (rec.sick != null || rec.unwell) Notice(Icon.SICK, "Hôm nay nghỉ tập", "Đã báo ốm hoặc không khỏe. Khỏe lại rồi tập tiếp.", Tone.BAD)
         s.eatingAdvice(model.now)?.let { Notice(Icon.MEAL, "Trước khi tập", it) }
         if (done == 0) Choices(WorkoutPlan.entries, plan, { it.title }, { run.reset(it) })
         Plate(title = "Khởi động 5 phút") {
             Workouts.WARM_UP.forEachIndexed { i, text ->
                 TapRow({ if (i in run.warm) run.warm.remove(i) else run.warm.add(i); if (run.startedMs == 0L) run.startedMs = model.tick.epochMs }) {
                     Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Stud(if (i in run.warm) Mark.DONE else Mark.TODO)
+                        Tick(if (i in run.warm) Mark.DONE else Mark.TODO)
                         Spacer(Modifier.width(12.dp))
                         Txt(text, Type.Body)
                     }
@@ -236,16 +197,17 @@ private fun DrillPlate(model: AppModel, run: WorkoutRun, t: DrillTask) {
 @Composable
 private fun SetSlot(label: String, n: Int, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tap = LocalTap.current
+    val mark = if (n > 0) Finish.GREEN.ink else Ink.Gold
     Column(
-        modifier.heightIn(min = 72.dp).steel(if (n > 0) Cut.Key.copy(alloy = Alloy.PATINA_KEY) else Cut.Pocket)
-            .drawBehind { if (picked) drawRect(Ink.Brass, Offset(size.width * 0.28f, size.height - 6.dp.toPx()), Size(size.width * 0.44f, 2.dp.toPx())) }
+        modifier.heightIn(min = 72.dp).then(if (n > 0) Modifier.keyFace(Picture.KEY_GREEN, { 0f }) else Modifier.slip())
+            .drawBehind { if (picked) drawRect(mark, Offset(size.width * 0.28f, size.height - 6.dp.toPx()), Size(size.width * 0.44f, 2.dp.toPx())) }
             .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { tap(); onClick() }
             .semantics { contentDescription = if (n > 0) "$label: $n" else "$label chưa làm" }
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        CutText(label, Type.Tiny, if (n > 0) Finish.PATINA.ink else Ink.Soft)
-        CutText(if (n > 0) "$n" else "–", Type.Title, if (n > 0) Ink.Bright else Ink.Faint)
+        Label(label, Type.Tiny, if (n > 0) Finish.GREEN.ink else Ink.Soft)
+        Label(if (n > 0) "$n" else "–", Type.Title, if (n > 0) Finish.GREEN.ink else Ink.Faint)
     }
 }
 
@@ -261,7 +223,7 @@ private fun RestBar(model: AppModel, run: WorkoutRun) {
     }
     if (left > 0) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CutText("Nghỉ", Type.Label, Ink.Soft)
+            Label("Nghỉ", Type.Label, Ink.Soft)
             Digits(countdown(left), Type.Title, Ink.Bright)
             Box(Modifier.weight(1f)) { ProgressRail((left.toFloat() / WorkoutRun.REST_MS).coerceIn(0f, 1f)) }
             Key("Bỏ qua", { run.restUntilMs = 0 }, compact = true)
@@ -290,8 +252,8 @@ fun DeferSheet(model: AppModel, ask: Sheet.Defer) {
         Key("Dùng 1 Thẻ hoãn (còn $cards)", {
             val reply = model.act { defer(pick ?: MissionId.HOC, reason) }
             if (reply.accepted) model.sheet = null
-        }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CARD, enabled = cards > 0 && reason.isNotBlank() && pick != null)
-        if (cards == 0) Txt("Hết Thẻ hoãn. Có thêm khi lên cấp hoặc quay được ở ngày hoàn hảo.", Type.Small, Ink.Brass)
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CARD, enabled = cards > 0 && reason.isNotBlank() && pick != null)
+        if (cards == 0) Txt("Hết Thẻ hoãn. Có thêm khi lên cấp hoặc quay được ở ngày hoàn hảo.", Type.Small, Ink.Gold)
         val waiting = s.carried.filter { !it.done && it.due > model.today.toString() }
         waiting.forEach { Txt("Đã dời: ${it.mission.label} sang ${LocalDate.parse(it.due).dayMonth()}", Type.Small, Ink.Soft) }
     }
@@ -306,13 +268,13 @@ fun SickSheet(model: AppModel) {
             Spacer(Modifier.height(12.dp))
             Field(text, { text = it.take(80) }, Modifier.fillMaxWidth(), "sốt, đau bụng...")
             Spacer(Modifier.height(12.dp))
-            Key("Báo ốm hôm nay", { model.act { reportSick(text) }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.SICK)
+            Key("Báo ốm hôm nay", { model.act { reportSick(text) }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.SICK)
         }
         Plate(title = "Chóng mặt hoặc đau khớp") {
             Txt("Dừng mọi việc thể lực hôm nay, các việc khác vẫn tính như thường.")
             Spacer(Modifier.height(12.dp))
-            Key("Dừng việc thể lực", { model.act { reportUnwell() }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.STEEL, Icon.WARN)
+            Key("Dừng việc thể lực", { model.act { reportUnwell() }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.OAK, Icon.WARN)
         }
-        Txt("Ngất, tim đập nhanh khi nghỉ, khó thở, phù chân hoặc tiêu chảy kéo dài: đi khám ngay.", Type.Body, Ink.Rust)
+        Txt("Ngất, tim đập nhanh khi nghỉ, khó thở, phù chân hoặc tiêu chảy kéo dài: đi khám ngay.", Type.Body, Ink.Red)
     }
 }

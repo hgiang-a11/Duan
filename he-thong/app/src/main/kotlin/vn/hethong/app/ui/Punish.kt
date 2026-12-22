@@ -19,31 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import vn.hethong.app.ui.metal.Field
-import vn.hethong.app.ui.metal.Finish
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Key
-import vn.hethong.app.ui.metal.Plate
-import vn.hethong.app.ui.metal.Stud
-import vn.hethong.app.ui.metal.TapRow
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.core.Item
-import vn.hethong.core.Mark
-import vn.hethong.core.Penalty
-import vn.hethong.core.PenaltyCard
-import vn.hethong.core.Subject
-import vn.hethong.core.Workouts
-import vn.hethong.core.answerPenalty
-import vn.hethong.core.clockText
-import vn.hethong.core.dueText
-import vn.hethong.core.eatingAdvice
-import vn.hethong.core.finishPenalty
-import vn.hethong.core.pardon
-import vn.hethong.core.penalty
-import vn.hethong.core.penaltyBlock
-import vn.hethong.core.startPenalty
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 /** Làm một thẻ phạt: mỗi loại thẻ có đúng bằng chứng mà luật yêu cầu (mục 12.2). */
 @Composable
@@ -78,18 +55,18 @@ fun PenaltyPage(model: AppModel, id: Int) {
         "Thẻ phạt ${p.card}", { model.back() }, note = "${p.kind.group.label} · hạn ${p.dueText(model.today)}${if (p.debt) " · nợ, đã nhân đôi" else ""}",
         bottom = {
             when {
-                block != null -> Txt(block, Type.Body, Ink.Brass)
-                p.kind.physical -> Key("Đã làm đủ", ::finish, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, enabled = sets.size >= need.size)
+                block != null -> Txt(block, Type.Body, Ink.Gold)
+                p.kind.physical -> Key("Đã làm đủ", ::finish, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = sets.size >= need.size)
                 p.kind == PenaltyCard.GIAI_BAI && p.exercises.isEmpty() -> Txt("Chọn môn để nhận bài.", Type.Body, Ink.Soft)
-                p.kind == PenaltyCard.GIAI_BAI -> Key(if (left > 0) "Còn $left bài chưa trả lời" else "Nộp bài", ::finish, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, enabled = left == 0)
-                p.kind == PenaltyCard.TOM_TAT -> Key("Nộp tóm tắt", ::finish, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, enabled = photoOk(model, after))
-                p.kind == PenaltyCard.BA_DONG -> Key("Nộp $written/${3 * p.times} dòng", ::finish, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, enabled = written >= 3 * p.times)
+                p.kind == PenaltyCard.GIAI_BAI -> Key(if (left > 0) "Còn $left bài chưa trả lời" else "Nộp bài", ::finish, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = left == 0)
+                p.kind == PenaltyCard.TOM_TAT -> Key("Nộp tóm tắt", ::finish, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = photoOk(model, after))
+                p.kind == PenaltyCard.BA_DONG -> Key("Nộp $written/${3 * p.times} dòng", ::finish, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = written >= 3 * p.times)
                 session == null -> Key(
-                    "Bắt đầu ${clockText(model.now.minute)}", { model.act { startPenalty(id, photos = model.prints(before)) } }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CLOCK,
+                    "Bắt đầu ${clockText(model.now.minute)}", { model.act { startPenalty(id, photos = model.prints(before)) } }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CLOCK,
                     enabled = p.kind != PenaltyCard.DON_BAN || photoOk(model, before),
                 )
                 else -> Key(
-                    if (ready) "Xong thẻ phạt" else "Xong được từ ${clockText(session.readyAt(model.tick).minute)}", ::finish, Modifier.fillMaxWidth(), Finish.BRASS,
+                    if (ready) "Xong thẻ phạt" else "Xong được từ ${clockText(session.readyAt(model.tick).minute)}", ::finish, Modifier.fillMaxWidth(), Finish.GOLD,
                     if (ready) Icon.CHECK else Icon.LOCK, enabled = ready && (p.kind == PenaltyCard.MANG_XA_HOI || p.kind == PenaltyCard.GIAI_TRI || photoOk(model, after)),
                 )
             }
@@ -106,7 +83,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
                     need.forEachIndexed { i, text ->
                         TapRow({ if (i in sets) sets.remove(i) else sets.add(i) }) {
                             Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Stud(if (i in sets) Mark.DONE else Mark.TODO)
+                                Tick(if (i in sets) Mark.DONE else Mark.TODO)
                                 Spacer(Modifier.width(13.dp))
                                 Txt(text, Type.Strong, Ink.Bright)
                             }
@@ -117,14 +94,14 @@ fun PenaltyPage(model: AppModel, id: Int) {
                     val style = Workouts.task(Workouts.drill("hit_dat"), s.cycle.weekOf(model.today), s.training).style
                     Txt("Kiểu đang tập: ${style.name}. ${style.cue}", Type.Body, Ink.Soft)
                 }
-                Txt("Chóng mặt hoặc đau thì dừng ngay và báo \"Không khỏe\" ở màn Hôm nay, thẻ được dời chứ không nhân đôi.", Type.Small, Ink.Soft)
+                Txt("Chóng mặt hoặc đau thì dừng ngay và báo \"Không khỏe\" ở màn Nhiệm vụ, thẻ được dời chứ không nhân đôi.", Type.Small, Ink.Soft)
             }
             PenaltyCard.GIAI_BAI -> {
                 if (p.exercises.isEmpty()) {
                     Plate(title = "Chọn môn") {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Key("Toán", { model.act { startPenalty(id, Subject.TOAN) } }, Modifier.weight(1f), Finish.BRASS)
-                            Key("Lập trình", { model.act { startPenalty(id, Subject.LAP_TRINH) } }, Modifier.weight(1f), Finish.BRASS)
+                            Key("Toán", { model.act { startPenalty(id, Subject.TOAN) } }, Modifier.weight(1f), Finish.GOLD)
+                            Key("Lập trình", { model.act { startPenalty(id, Subject.LAP_TRINH) } }, Modifier.weight(1f), Finish.GOLD)
                         }
                     }
                 } else {
@@ -151,7 +128,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
         if (s.item(Item.MIEN_PHAT) > 0) {
             ConfirmKey(
                 "Dùng Thẻ miễn phạt (còn ${s.item(Item.MIEN_PHAT)})", "Xóa thẻ phạt này mà không phải làm?",
-                { model.act { pardon(id) }; model.close(Page.PenaltyWork(id)) }, Modifier.fillMaxWidth(), Finish.PATINA, Icon.SHIELD, compact = true,
+                { model.act { pardon(id) }; model.close(Page.PenaltyWork(id)) }, Modifier.fillMaxWidth(), Finish.GREEN, Icon.SHIELD, compact = true,
             )
         }
         Spacer(Modifier.height(1.dp))

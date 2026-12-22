@@ -5,19 +5,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import vn.hethong.app.R
 
-/** Chữ khắc: tiêu đề, số, nhãn phím. */
-val TitleFont: FontFamily = FontFamily(
-    Font(R.font.saira_condensed_500, FontWeight.Medium),
-    Font(R.font.saira_condensed_600, FontWeight.SemiBold),
-    Font(R.font.saira_condensed_700, FontWeight.Bold),
-)
+/** Chữ viết tay kiểu trung cổ: tiêu đề, số cấp. */
+val TitleFont: FontFamily = FontFamily(Font(R.font.grenze_gotisch_600, FontWeight.SemiBold), Font(R.font.grenze_gotisch_700, FontWeight.Bold))
 
-/** Chữ đọc. */
-val TextFont: FontFamily = FontFamily(
-    Font(R.font.be_vietnam_pro_400, FontWeight.Normal),
-    Font(R.font.be_vietnam_pro_500, FontWeight.Medium),
-    Font(R.font.be_vietnam_pro_600, FontWeight.SemiBold),
-)
+/** Chữ sách in cũ: nội dung, nhãn phím, số liệu. */
+val TextFont: FontFamily = FontFamily(Font(R.font.alegreya_500, FontWeight.Medium), Font(R.font.alegreya_700, FontWeight.Bold))
 
-/** Đoạn chương trình trong bài lập trình, và các ký hiệu toán mà hai phông kia không có. */
+/** Đoạn chương trình trong bài lập trình, mã kết bạn. */
 val CodeFont: FontFamily = FontFamily(Font(R.font.jetbrains_mono_400, FontWeight.Normal))

@@ -76,6 +76,12 @@ fun GameState.waitTargets(now: Moment): List<Pair<WaitTarget, String>> = buildLi
         }
         Meal.entries.filter { it !in rec.meals }.forEach { frame(it.mission, plan.slot(it).end + Rules.MEAL_GRACE, "Khung đúng giờ ${it.spoken}") }
         if (rec.study == null && session(SessionKind.HOC) == null) frame(MissionId.HOC, day.study.start + Rules.ON_TIME_MINUTES, "Khung đúng giờ học chính")
+        if (day.english && rec.english == null) {
+            // Có thể có 2 khung: liền buổi học chính, và giờ lớp trực tuyến. Lấy khung chưa hết.
+            val extra = rec.grace[MissionId.TIENG_ANH] ?: 0
+            val ends = listOfNotNull(day.study, day.englishClass).map { it.end + Rules.ON_TIME_MINUTES }
+            frame(MissionId.TIENG_ANH, ends.firstOrNull { now.minute <= it + extra + 5 } ?: ends.last(), "Khung đúng giờ Tiếng Anh")
+        }
         if (rec.moveXp == 0) frame(MissionId.VAN_DONG, day.move.end + Rules.ON_TIME_MINUTES, "Khung đúng giờ vận động")
         if (hasSide(now.date) && rec.side == null && session(SessionKind.MON_PHU) == null) frame(MissionId.MON_PHU, day.side!!.start + Rules.ON_TIME_MINUTES, "Khung đúng giờ môn phụ")
         add(WaitTarget.NightCheck to "Hạn check cuối ngày (${clockText(1439 + (rec.grace[MissionId.CUOI_NGAY] ?: 0))})")
@@ -106,7 +112,7 @@ fun Game.useWait(target: WaitTarget): Reply {
         }
         is WaitTarget.Frame -> {
             edit(today) { it.copy(grace = it.grace + (target.mission to (it.grace[target.mission] ?: 0) + 5)) }
-            "khung đúng giờ ${target.mission.label.lowercase()} thêm 5 phút"
+            "khung đúng giờ ${target.mission.spoken} thêm 5 phút"
         }
         WaitTarget.NightCheck -> {
             val date = if (s.record(today)?.openedAt != null) today else today.minusDays(1)

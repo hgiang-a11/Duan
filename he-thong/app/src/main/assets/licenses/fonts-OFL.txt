@@ -1,12 +1,12 @@
-Phông chữ dùng trong app HỆ THỐNG, giữ nguyên bản, không sửa:
+Phông chữ dùng trong app HỆ THỐNG:
 
-Saira Condensed (Medium, SemiBold, Bold)
-Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
+Grenze Gotisch (SemiBold, Bold; đã cắt bớt ký tự không dùng)
+Copyright 2020 The Grenze Gotisch Project Authors (https://github.com/Omnibus-Type/Grenze-Gotisch)
 
-Be Vietnam Pro (Regular, Medium, SemiBold)
-Copyright 2021 The Be Vietnam Pro Project Authors (https://github.com/bettergui/BeVietnamPro)
+Alegreya (Medium, Bold; đã cắt bớt ký tự không dùng)
+Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
 
-JetBrains Mono (Regular)
+JetBrains Mono (Regular; giữ nguyên bản)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

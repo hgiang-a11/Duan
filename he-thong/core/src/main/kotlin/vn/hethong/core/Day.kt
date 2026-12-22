@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 /** Hệ thống đang ở bước nào. */
 sealed interface Phase {
-    /** Lượt mới chưa tới ngày bắt đầu. */
+    /** Chưa tới ngày bắt đầu. */
     data class Waiting(val start: LocalDate) : Phase
 
     /** Còn ngày trước chưa tổng kết: phải tổng kết bù trước (mục 11). */
@@ -26,7 +26,9 @@ internal fun GameState.nightDeadline(date: LocalDate): Long =
 fun GameState.phase(now: Moment): Phase {
     val start = cycle.startDate
     if (now.date < start) return Phase.Waiting(start)
-    val open = generateSequence(start) { it.plusDays(1) }.takeWhile { it < now.date }
+    // Các ngày đã chuyển sang bản rút gọn đều đã chốt, không cần soát lại.
+    val from = oldUntil?.let { maxOf(start, LocalDate.parse(it).plusDays(1)) } ?: start
+    val open = generateSequence(from) { it.plusDays(1) }.takeWhile { it < now.date }
         .filter { record(it)?.closed != true }.toList()
     if (open.isNotEmpty()) {
         val first = open.first()
@@ -43,8 +45,8 @@ fun GameState.phase(now: Moment): Phase {
     }
 }
 
-/** Ngày thứ mấy của lượt. Ngày đã tổng kết thì lấy số đã ghi, vì tạm dừng làm dời ngày bắt đầu. */
-fun GameState.dayNumber(date: LocalDate): Int = record(date)?.report?.dayNumber ?: cycle.dayOf(date)
+/** Ngày thứ mấy kể từ ngày bắt đầu. Ngày đã tổng kết thì lấy số đã ghi lúc đó. */
+fun GameState.dayNumber(date: LocalDate): Int = record(date)?.report?.dayNumber ?: old[date.toString()]?.number?.takeIf { it > 0 } ?: cycle.dayOf(date)
 
 /** Việc nào trong lịch đã qua giờ dự kiến lúc [minute] (mục 11). */
 fun GameState.overdueMissions(date: LocalDate, minute: Int): Set<MissionId> {
@@ -87,7 +89,7 @@ fun Game.openDay(): Reply {
     val target = rec.kcalTarget
     val skippedText = s.skippedText(today)
     log(
-        "mở hệ thống | Ngày $number/${Rules.CYCLE_DAYS}" + if (skipped.isEmpty()) "" else
+        "mở hệ thống | Ngày $number" + if (skipped.isEmpty()) "" else
             " | bỏ qua vì đã qua giờ: $skippedText | mục tiêu calo hôm nay ${target.grouped()} (đủ khi từ ${rec.kcalEnough.grouped()})",
     )
     return Reply(
@@ -97,7 +99,7 @@ fun Game.openDay(): Reply {
     )
 }
 
-/** Áp mức ăn của tuần mới trong lượt. */
+/** Áp mức ăn của tuần mới. */
 internal fun Game.syncKcal(date: LocalDate) {
     val week = s.cycle.weekOf(date)
     val plan = s.kcalPlan
@@ -107,7 +109,7 @@ internal fun Game.syncKcal(date: LocalDate) {
 
 internal fun Game.blockedReply(p: Phase): Reply? = when (p) {
     is Phase.Waiting -> Reply(
-        Tone.INFO, "Lượt ${s.cycle.number} bắt đầu ${p.start.weekdayText()} ${p.start.dayMonth()}", "Chưa tới ngày bắt đầu nên chưa nhận check.",
+        Tone.INFO, "Bắt đầu chơi từ ${p.start.weekdayText()} ${p.start.dayMonth()}", "Chưa tới ngày bắt đầu nên chưa nhận check.",
     )
     is Phase.CatchUp -> Reply(
         Tone.WARN, "Chưa tổng kết ngày ${p.date.dayMonth()}", "Tổng kết ngày đó trước, rồi mới check được việc hôm nay.",
@@ -133,7 +135,7 @@ fun Game.answerGap(played: Boolean): Reply {
         s = s.copy(gapAnswered = last.toString())
         return Reply(Tone.INFO, "Tổng kết bù từng ngày", "Bắt đầu từ ngày ${gap.from.dayMonth()}. Mỗi ngày bù tính thêm 1 lỗi vì bỏ check cuối ngày.")
     }
-    // Tạm dừng: dời ngày bắt đầu lượt và mọi hạn đang chờ, không phạt, không nhân nợ.
+    // Tạm dừng: ngày vẫn đếm tiếp, chỉ dời mọi hạn đang chờ, không phạt, không nhân nợ.
     val shift = gap.days.toLong()
     fun move(iso: String) = LocalDate.parse(iso).let { if (it >= gap.from) it.plusDays(shift).toString() else iso }
     val paused = (0 until gap.days).associate { i ->
@@ -141,20 +143,21 @@ fun Game.answerGap(played: Boolean): Reply {
         date to DayRecord(date = date, paused = true)
     }
     s = s.copy(
-        cycle = s.cycle.copy(start = s.cycle.startDate.plusDays(shift).toString()),
+        cycle = s.cycle.copy(rest = s.cycle.rest + gap.days),
         days = s.days + paused,
         penalties = s.penalties.map { if (it.waiting) it.copy(due = move(it.due)) else it },
         carried = s.carried.map { if (it.done) it else it.copy(due = move(it.due)) },
     )
-    log("tạm dừng | ${gap.days} ngày: ${gap.from.dayMonth()}–${last.dayMonth()} | không tính vào lượt")
+    log("tạm dừng | ${gap.days} ngày: ${gap.from.dayMonth()}–${last.dayMonth()} | không tính lỗi")
     return Reply(
-        Tone.OK, "Đã tạm dừng ${gap.days} ngày", "Hôm nay là Ngày ${s.cycle.dayOf(today)}/${Rules.CYCLE_DAYS}. Hạn phạt và nợ được dời theo, không nhân đôi.",
+        Tone.OK, "Đã tạm dừng ${gap.days} ngày", "Hôm nay là Ngày ${s.cycle.dayOf(today)}. Hạn phạt và nợ được dời theo, không nhân đôi.",
     )
 }
 
 /** Việc tự chạy theo thời gian. Gọi mỗi khi mở app và trước mỗi thao tác. */
 fun Game.settle() {
     if (now.epochMs > s.lastSeenMs) s = s.copy(lastSeenMs = now.epochMs)
+    if (s.playerId.isEmpty()) s = s.copy(playerId = FriendCode.newId())
     endChallengeIfOver()
     when (phase) {
         is Phase.CatchUp, is Phase.Gap, is Phase.Waiting -> return
@@ -174,14 +177,26 @@ fun Game.refreshRace() {
     s = s.copy(race = s.race.advance(now, s.xp).state)
 }
 
-/** Giữ dữ liệu gọn: bỏ ngày quá cũ, thẻ phạt và việc hoãn đã xong từ lâu. */
+/** Giữ dữ liệu gọn: ngày quá cũ chỉ còn kết quả, bỏ thẻ phạt và việc hoãn đã xong từ lâu. */
 private fun Game.trim() {
-    val oldest = today.minusDays(150).toString()
+    val oldest = today.minusDays(KEEP_DAYS).toString()
+    val past = s.days.filterKeys { it < oldest }
+    if (past.isNotEmpty()) {
+        s = s.copy(
+            days = s.days - past.keys,
+            old = s.old + past.mapValues { (_, d) ->
+                OldDay(d.report?.dayNumber ?: s.cycle.dayOf(d.day), d.report?.faults?.size ?: 0, d.report?.perfect == true, d.xpGained - d.xpLost, d.paused)
+            },
+            oldUntil = past.keys.max(),
+        )
+    }
     val recent = today.minusDays(14).toString()
     s = s.copy(
-        days = if (s.days.keys.any { it < oldest }) s.days.filterKeys { it >= oldest } else s.days,
         penalties = s.penalties.filter { it.waiting || it.due >= recent },
         carried = s.carried.filter { it.due >= recent },
         photoPrints = s.photoPrints.takeLast(600),
     )
 }
+
+/** Số ngày giữ đủ chi tiết. */
+private const val KEEP_DAYS = 150L

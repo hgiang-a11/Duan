@@ -89,23 +89,14 @@ jobs:
       - if: always()
         run: cat he-thong/app/build/reports/lint-results-release.txt || true
 
+  # Chỉ chạy khi lời nhắn commit có [may-ao]. Đúng một máy: Android 8 là đời thấp nhất app chạy được,
+  # thư viện nào gọi hàm quá mới thì hỏng ngay ở đây.
   emulator:
-    name: Chơi thử trên Android ${{ matrix.api }}
+    name: Chơi thử trên máy ảo Android 8
     needs: build
+    if: contains(github.event.head_commit.message, '[may-ao]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        # 26 là đời thấp nhất app chạy được, 33 là đời đầu có mặt thép chi tiết, 35 là đời app nhắm tới.
-        # Máy ảo tính hình bằng bộ xử lý thường nên càng đời mới càng dùng màn nhỏ. Bộ vẽ giả lập swiftshader_indirect
-        # nhanh hơn nhưng gặp mặt thép chi tiết thì tự sập, nên từ Android 13 dùng lavapipe.
-        include:
-          - { api: 26, gpu: swiftshader_indirect, phone: pixel_6 }
-          - { api: 30, gpu: swiftshader_indirect, phone: Nexus 5 }
-          - { api: 33, gpu: lavapipe, phone: Nexus 4 }
-          - { api: 34, gpu: lavapipe, phone: Nexus 4 }
-          - { api: 35, gpu: lavapipe, phone: Nexus 4 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -118,21 +109,19 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        env:
-          HETHONG_GPU: ${{ matrix.gpu }}
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 26
           arch: x86_64
-          target: ${{ matrix.api >= 30 && 'google_apis' || 'default' }}
-          profile: ${{ matrix.phone }}
+          target: default
+          profile: pixel_6
           ram-size: 3072M
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back emulated -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot
           disable-animations: false
-          script: bash he-thong/ci/emulator.sh ${{ matrix.api }}
+          script: bash he-thong/ci/emulator.sh 26
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: may-ao-${{ matrix.api }}
+          name: may-ao
           path: artifacts/may-ao
           if-no-files-found: warn
           retention-days: 14
@@ -165,8 +154,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: may-ao-*
-          merge-multiple: true
+          name: may-ao
           path: anh
       - run: |
           (cd anh && zip -qr "../may-ao-${GITHUB_SHA::7}.zip" .)

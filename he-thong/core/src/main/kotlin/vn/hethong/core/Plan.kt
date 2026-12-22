@@ -41,7 +41,7 @@ data class DayPlan(
     val moveHint: String,
     /** Buổi kháng lực gợi ý: A, B, C hoặc null. */
     val workout: WorkoutPlan? = null,
-    /** Giờ môn phụ (từ ngày 8 của lượt), null nếu thứ này không có. */
+    /** Giờ môn phụ (từ Ngày 8), null nếu thứ này không có. */
     val side: Slot? = null,
     val classes: List<ClassSlot> = emptyList(),
     /** Lớp tiếng Anh trực tuyến có thể thay cho 15 phút trên app (mục 8.1). */
@@ -190,7 +190,7 @@ enum class KcalAdjust(val text: String) {
 
 /**
  * Mức ăn của tuần tiếp theo. Không bao giờ thấp hơn mức đang ăn: đúng với bảng gốc (mỗi tuần tăng 250)
- * và đúng luật "giữ mức calo đang ăn" khi bị reset hay sang lượt mới.
+ * và đúng luật "giữ mức calo đang ăn" khi reset.
  */
 fun nextKcalLevel(week: Int, current: KcalLevel?, adjust: KcalAdjust): KcalLevel {
     val table = KcalLevel.ofWeek(week)

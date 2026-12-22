@@ -31,13 +31,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import kotlin.math.ceil
 import kotlin.math.max
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Pocket
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.app.ui.metal.dressed
-import vn.hethong.core.MathMarkup
-import vn.hethong.core.MathNode
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 /** Một mảnh đã đo: bề ngang, phần trên và phần dưới đường chân chữ. */
 private class Piece(val w: Float, val up: Float, val down: Float, val paint: DrawScope.(Float, Float) -> Unit)
@@ -49,7 +44,7 @@ private class Setter(private val measurer: TextMeasurer, private val style: Text
     private val plain = style.copy(lineHeight = TextUnit.Unspecified)
 
     private fun text(s: String, k: Float): Piece {
-        val t = measurer.measure(dressed(s), plain.copy(fontSize = plain.fontSize * k), softWrap = false, maxLines = 1)
+        val t = measurer.measure(AnnotatedString(s), plain.copy(fontSize = plain.fontSize * k), softWrap = false, maxLines = 1)
         return Piece(t.size.width.toFloat(), 0.80f * em * k, 0.24f * em * k) { x, y -> drawText(t, ink, Offset(x, y - t.firstBaseline)) }
     }
 
@@ -315,18 +310,22 @@ private val KEYWORDS = Regex(
         "def|in|range|print|elif|and|or|not|len|cout|cin|endl|printf|scanf|True|False|true|false)\\b|\\b\\d+(\\.\\d+)?\\b",
 )
 
-/** Đoạn mã khắc chìm, kéo ngang được khi dòng dài. */
+/** Đoạn mã, kéo ngang được khi dòng dài. */
 @Composable
 fun CodeBlock(code: String, modifier: Modifier = Modifier) {
-    val text = remember(code) {
+    val faint = Ink.Faint
+    val good = Ink.Ok
+    val blue = Ink.Blue
+    val gold = Ink.Gold
+    val text = remember(code, faint, gold) {
         AnnotatedString.Builder(code).apply {
             KEYWORDS.findAll(code).forEach { m ->
                 val c = m.value[0]
                 val ink = when {
-                    m.value.startsWith("//") || (c == '#' && !m.value.startsWith("#include")) -> Ink.Faint
-                    c == '"' || c == '\'' -> Ink.Ok
-                    c.isDigit() -> Ink.Blue
-                    else -> Ink.Brass
+                    m.value.startsWith("//") || (c == '#' && !m.value.startsWith("#include")) -> faint
+                    c == '"' || c == '\'' -> good
+                    c.isDigit() -> blue
+                    else -> gold
                 }
                 addStyle(SpanStyle(color = ink), m.range.first, m.range.last + 1)
             }

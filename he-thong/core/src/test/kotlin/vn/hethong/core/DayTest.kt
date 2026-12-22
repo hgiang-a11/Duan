@@ -48,7 +48,7 @@ class DayTest {
         assertEquals("rút: phút 06 → thẻ 7", report.drawText())
         assertEquals(1, play.state.faultStreak)
         assertEquals(1, play.state.rewardsWaiting)
-        assertNull(report.resetReason)
+        assertTrue(report.zoneOpened.isEmpty())
         val penalty = play.state.waitingPenalties.single()
         assertEquals("2026-12-03", penalty.due)
         assertEquals("Thẻ 7: cắt mạng xã hội 1 giờ", penalty.text)
@@ -100,11 +100,11 @@ class DayTest {
         play.exampleDayFive()
         play.at("2026-12-02", "22:06") { closeDay(today) }
         val lines = play.state.log.map { it.line }
-        assertTrue(lines.toString(), "02/12 06:50 | mở hệ thống | Ngày 5/21" in lines)
+        assertTrue(lines.toString(), "02/12 06:50 | mở hệ thống | Ngày 5" in lines)
         assertTrue(lines.toString(), "02/12 08:02 | bắt đầu học | Vẽ – phối cảnh 1 điểm" in lines)
         assertTrue(lines.toString(), "02/12 11:40 | ăn trưa | cơm tấm sườn + trứng ~650/600 kcal | đạt | +15 XP · Thể lực +2" in lines)
         val last = lines.last()
-        assertTrue(last, last.startsWith("02/12 22:06 | TỔNG KẾT ngày 5/21 | 7/8 việc, 1 lỗi (thiếu Tiếng Anh) | calo ~1.900/2.000 | +110 XP → 110, Cấp độ 2, Cấp bậc E | TL 10 · TT 3 · KL 0 · chuỗi đúng 0 | hoàn hảo 0 · lỗi liên tiếp 1 | hạng "))
+        assertTrue(last, last.startsWith("02/12 22:06 | TỔNG KẾT ngày 5 | 7/8 việc, 1 lỗi (thiếu Tiếng Anh) | calo ~1.900/2.000 | +110 XP → 110, Cấp độ 2, Cấp bậc E | TL 10 · TT 3 · KL 0 · chuỗi đúng 0 | hoàn hảo 0 · lỗi liên tiếp 1 | hạng "))
         assertTrue(last, last.endsWith("| phạt: thẻ 7 (hạn 23:59 03/12) | nợ: không | vật phẩm: thẻ hoãn 2"))
     }
 
@@ -117,17 +117,17 @@ class DayTest {
         assertEquals(1550, rec.kcalTarget)
         assertEquals(1240, rec.kcalEnough)
         assertEquals(
-            "02/12 11:12 | mở hệ thống | Ngày 5/21 | bỏ qua vì đã qua giờ: ăn sáng, học chính Vẽ + Tiếng Anh, vận động | mục tiêu calo hôm nay 1.550 (đủ khi từ 1.240)",
+            "02/12 11:12 | mở hệ thống | Ngày 5 | bỏ qua vì đã qua giờ: ăn sáng, học chính Vẽ + Tiếng Anh, vận động | mục tiêu calo hôm nay 1.550 (đủ khi từ 1.240)",
             play.state.log.last().line,
         )
-        // Việc đã bỏ qua không tính lỗi, không xét reset; vẫn làm thì vẫn có XP nhưng không có +5.
+        // Việc đã bỏ qua không tính lỗi, không mở vùng phạt; vẫn làm thì vẫn có XP nhưng không có +5.
         play.at("2026-12-02", "11:30") { checkMeal(Meal.TRUA, 600, "cơm", true) }
         play.at("2026-12-02", "18:30") { checkMeal(Meal.TOI, 650, "cơm", true) }
         play.at("2026-12-02", "20:00") { checkMove(MoveKind.NHE, "đi bộ", 15) }
         assertEquals(10, play.record("2026-12-02").moveXp)
         play.at("2026-12-02", "22:00") { closeDay(today) }
         assertEquals(emptyList<Fault>(), play.state.lastReport!!.faults)
-        assertNull(play.state.lastReport!!.resetReason)
+        assertTrue(play.state.lastReport!!.zoneOpened.isEmpty())
         assertTrue(play.state.lastReport!!.perfect)
     }
 
@@ -145,7 +145,7 @@ class DayTest {
     }
 
     @Test
-    fun `lich 21 ngay dung bang muc 6`() {
+    fun `lich 21 ngay dau dung bang muc 6`() {
         val state = cycleTwo()
         val expected = "Triết,Vẽ,Triết,Toán,Vẽ,Toán,Vẽ,Triết,Vẽ,Triết,Toán,Vẽ,Toán,Vẽ,Triết,Vẽ,Triết,Toán,Vẽ,Toán,Vẽ".split(',')
         val side = setOf(8, 12, 14, 15, 19, 21)
@@ -161,23 +161,6 @@ class DayTest {
             assertEquals("ngày $n", if (date.dayOfWeek.value == 7) 30 else 45, day.studyMinutes)
         }
         assertEquals(listOf(1, 1, 2, 2, 3, 3), listOf(1, 7, 8, 14, 15, 21).map { state.cycle.weekOf(LocalDate.parse("2026-11-28").plusDays(it - 1L)) })
-    }
-
-    @Test
-    fun `mo he thong dau ngay dung mau muc 15`() {
-        val play = Play(dayFive())
-        play.exampleDayFive()
-        play.at("2026-12-02", "22:06") { closeDay(today) }
-        play.at("2026-12-03", "05:20") { openDay() }
-        val text = play.state.openingText(Moment.at("2026-12-03", "05:20"))
-        assertTrue(text, text.startsWith("[HỆ THỐNG]\nNgày 6 - 05:20 - Thứ 5 - 03/12\n\nXP: 110\nCấp độ: 2\nCấp bậc: E\n\nChỉ số:\n+ Thể lực: 10\n+ Trí tuệ: 3 (chuỗi đúng: 0)\n+ Kỷ luật: 0"))
-        listOf(
-            "☐ Ăn sáng 6:00–7:00 — 450 kcal", "☐ Ăn trưa 11:00–12:00 — 600 kcal", "☐ Phụ 1 12:00–14:00 — 250 kcal",
-            "☐ Ăn tối 18:00–19:00 — 550 kcal", "☐ Phụ 2 19:00–21:00 — 150 kcal", "☐ Đủ calo: ≥1.600/2.000 kcal",
-            "☐ Học chính 11:30 — Toán 45'", "☐ Tiếng Anh 15'",
-            "☐ Vận động — gợi ý: thể dục ở trường 7:00 (vận động bất kỳ 10–15' cũng đạt)",
-            "☐ Check cuối ngày 22:00", "☐ Phạt — Thẻ 7: cắt mạng xã hội 1 giờ (hạn 23:59)",
-        ).forEach { assertTrue("Thiếu dòng: $it\n$text", "\n$it" in text) }
     }
 
     @Test
@@ -331,7 +314,7 @@ class DayTest {
         play.at(d, "22:00") { closeDay(today) }
         val report = play.state.lastReport!!
         assertEquals(emptyList<Fault>(), report.faults)
-        assertNull(report.resetReason)
+        assertTrue(report.zoneOpened.isEmpty())
         assertTrue(report.perfect)
     }
 

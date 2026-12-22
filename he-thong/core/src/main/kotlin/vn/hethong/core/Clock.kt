@@ -72,6 +72,9 @@ fun hourText(minute: Int): String {
 fun LocalDate.dayMonth(): String =
     "${dayOfMonth.toString().padStart(2, '0')}/${monthValue.toString().padStart(2, '0')}"
 
+/** "28/11/2026" */
+fun LocalDate.fullDate(): String = "${dayMonth()}/$year"
+
 /** "Thứ 7", "Chủ nhật" */
 fun LocalDate.weekdayText(): String = dayOfWeek.vietnamese()
 

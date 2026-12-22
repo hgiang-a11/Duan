@@ -19,40 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import vn.hethong.app.ui.metal.Alloy
-import vn.hethong.app.ui.metal.CutText
-import vn.hethong.app.ui.metal.Digits
-import vn.hethong.app.ui.metal.Drums
-import vn.hethong.app.ui.metal.Finish
-import vn.hethong.app.ui.metal.Glyph
-import vn.hethong.app.ui.metal.Groove
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Key
-import vn.hethong.app.ui.metal.MetalText
-import vn.hethong.app.ui.metal.Middle
-import vn.hethong.app.ui.metal.Plate
-import vn.hethong.app.ui.metal.ProgressRail
-import vn.hethong.app.ui.metal.Stud
-import vn.hethong.app.ui.metal.Tag
-import vn.hethong.app.ui.metal.TapRow
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.core.AnswerFormat
-import vn.hethong.core.Challenge
-import vn.hethong.core.ChallengeRoll
-import vn.hethong.core.ChallengeType
-import vn.hethong.core.Exercise
-import vn.hethong.core.Item
-import vn.hethong.core.Mark
-import vn.hethong.core.dismissChallenge
-import vn.hethong.core.physicalChallengeBlock
-import vn.hethong.core.recordOrPreview
-import vn.hethong.core.rollChallenge
-import vn.hethong.core.setTypingBase
-import vn.hethong.core.startChallenge
-import vn.hethong.core.stopChallenge
-import vn.hethong.core.submitTask
+import androidx.compose.ui.unit.sp
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 @Composable
 fun ChallengePage(model: AppModel) {
@@ -78,15 +47,15 @@ private fun ChallengeLobby(model: AppModel) {
     PageFrame(
         "Thẻ thử thách", { model.back() }, note = "Còn $cards thẻ · mỗi ngày tối đa 1 thẻ",
         bottom = {
-            if (cards == 0) Txt("Chưa có Thẻ thử thách. Chọn khi lên cấp hoặc quay được ở ngày hoàn hảo.", Type.Body, Ink.Brass)
-            else if (used) Txt("Hôm nay đã dùng 1 thẻ. Mai chơi tiếp.", Type.Body, Ink.Brass)
-            block?.let { Txt(it, Type.Body, Ink.Brass) }
+            if (cards == 0) Txt("Chưa có Thẻ thử thách. Chọn khi lên cấp hoặc quay được ở ngày hoàn hảo.", Type.Body, Ink.Gold)
+            else if (used) Txt("Hôm nay đã dùng 1 thẻ. Mai chơi tiếp.", Type.Body, Ink.Gold)
+            block?.let { Txt(it, Type.Body, Ink.Gold) }
             if (needBase) {
-                Key("Đo tốc độ gõ trước", { measuring = true }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.PEN)
+                Key("Đo tốc độ gõ trước", { measuring = true }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.PEN)
             } else {
                 Key(
                     pick?.let { "Bắt đầu ${it.label}, ${it.minutes} phút" } ?: "Chọn một loại",
-                    { pick?.let { t -> model.act { startChallenge(t, roll) } } }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.BOLT,
+                    { pick?.let { t -> model.act { startChallenge(t, roll) } } }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.BOLT,
                     enabled = pick != null && cards > 0 && !used && block == null,
                 )
             }
@@ -110,22 +79,22 @@ private fun ChallengeLobby(model: AppModel) {
                 Spacer(Modifier.height(10.dp))
                 if (stopped) Txt(r.type?.let { "Ra ${it.label}." } ?: "Ra số 9: tự chọn loại bên dưới.", Type.Strong, Ink.Bright, Modifier.fillMaxWidth(), TextAlign.Center)
             } else {
-                Key("Quay 1 số", { roll = s.rollChallenge(model.tick) }, Modifier.fillMaxWidth(), Finish.STEEL, Icon.STAR, compact = true, enabled = cards > 0 && !used)
+                Key("Quay 1 số", { roll = s.rollChallenge(model.tick) }, Modifier.fillMaxWidth(), Finish.OAK, Icon.STAR, compact = true, enabled = cards > 0 && !used)
             }
         }
         val locked = roll != null && roll?.type != null
         Plate(title = if (locked) "Loại đã quay" else "Hoặc tự chọn") {
             ChallengeType.entries.filter { !locked || it == roll?.type }.forEachIndexed { i, t ->
-                if (i > 0) Groove()
+                if (i > 0) InkLine()
                 TapRow({ pick = t }) {
                     Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Stud(if (pick == t) Mark.DONE else Mark.TODO)
+                        Tick(if (pick == t) Mark.DONE else Mark.TODO)
                         Spacer(Modifier.width(13.dp))
                         Column(Modifier.weight(1f)) {
                             Txt(t.label, Type.Strong, Ink.Bright)
                             Txt(t.about, Type.Small, Ink.Soft)
                         }
-                        CutText("${t.minutes}'", Type.Label, Ink.Soft, Modifier.padding(start = 12.dp))
+                        Label("${t.minutes}'", Type.Label, Ink.Soft, Modifier.padding(start = 12.dp))
                     }
                 }
             }
@@ -143,16 +112,16 @@ private fun ChallengeRunning(model: AppModel, c: Challenge) {
     val left = c.leftMs(model.tick)
     PageFrame(
         c.type.label, { model.back() }, note = "Ải ${c.gate}/${c.type.gates} · ${Challenge.pointsAt(c.gate)} XP mỗi thử thách",
-        trailing = { Digits(countdown(left), Type.Large, if (left < 120_000) Ink.Rust else Ink.Bright) },
+        trailing = { Digits(countdown(left), Type.Large, if (left < 120_000) Ink.Red else Ink.Bright) },
         bottom = {
-            ProgressRail((left / (c.budgetMinutes * 60_000f)).coerceIn(0f, 1f), alloy = if (left < 120_000) Alloy.RUST else Alloy.BRASS)
-            ConfirmKey("Dừng thử thách", "Dừng lúc này thì giữ ${c.xp} XP đã được. Không bị phạt.", { model.act { stopChallenge() } }, Modifier.fillMaxWidth(), Finish.STEEL, compact = true)
+            ProgressRail((left / (c.budgetMinutes * 60_000f)).coerceIn(0f, 1f), dye = if (left < 120_000) Dye.RED else Dye.GOLD)
+            ConfirmKey("Dừng thử thách", "Dừng lúc này thì giữ ${c.xp} XP đã được. Không bị phạt.", { model.act { stopChallenge() } }, Modifier.fillMaxWidth(), Finish.OAK, compact = true)
         },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            c.tasks.indices.forEach { Stud(if (it in c.solved) Mark.DONE else Mark.TODO) }
+            c.tasks.indices.forEach { Tick(if (it in c.solved) Mark.DONE else Mark.TODO) }
             Spacer(Modifier.weight(1f))
-            CutText("+${c.xp} XP", Type.Head, Ink.Brass)
+            Digits("+${c.xp} XP", Type.Number, Ink.Gold)
         }
         c.tasks.forEachIndexed { i, e -> ChallengeTask(model, c, i, e, active == i) { active = if (it) i else -1 } }
     }
@@ -179,14 +148,14 @@ private fun ChallengeTask(model: AppModel, c: Challenge, i: Int, e: Exercise, ac
                 AnswerFormat.TYPING -> TypingBox(e.prompt, e.target) { speed, accuracy -> send("$speed/$accuracy") }
                 AnswerFormat.REPS -> {
                     e.criteria.forEach { Txt(it, Type.Small, Ink.Soft) }
-                    Key("Đã làm đủ", { send(Exercise.DONE) }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, compact = true)
+                    Key("Đã làm đủ", { send(Exercise.DONE) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, compact = true)
                 }
                 AnswerFormat.PHOTO -> {
-                    CutText("Tự đối chiếu, phải đủ mọi ý", Type.Label, Ink.Soft)
+                    Label("Tự đối chiếu, phải đủ mọi ý", Type.Label, Ink.Soft)
                     e.criteria.forEachIndexed { k, text ->
                         TapRow({ if (k in ticked) ticked.remove(k) else ticked.add(k) }) {
                             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Stud(if (k in ticked) Mark.DONE else Mark.TODO)
+                                Tick(if (k in ticked) Mark.DONE else Mark.TODO)
                                 Spacer(Modifier.width(12.dp))
                                 Txt(text, Type.Body)
                             }
@@ -194,11 +163,11 @@ private fun ChallengeTask(model: AppModel, c: Challenge, i: Int, e: Exercise, ac
                     }
                     PhotoRow(model, slot, "Ảnh bài vẽ")
                     val ok = ticked.size == e.criteria.size && (!model.options.requirePhoto || model.photosOf(slot).isNotEmpty())
-                    Key("Nộp bài vẽ", { send(Exercise.DONE) }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, enabled = ok, compact = true)
+                    Key("Nộp bài vẽ", { send(Exercise.DONE) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = ok, compact = true)
                 }
                 else -> {
                     AnswerBox(e.copy(given = draft), active, onActive) { draft = it }
-                    Key("Nộp", { send(draft.orEmpty()) }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.CHECK, enabled = !draft.isNullOrBlank(), compact = true)
+                    Key("Nộp", { send(draft.orEmpty()) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = !draft.isNullOrBlank(), compact = true)
                 }
             }
         }
@@ -211,22 +180,22 @@ private fun ChallengeResult(model: AppModel, c: Challenge) {
     PageFrame(
         "Thử thách ${c.type.label}", { model.back() },
         bottom = {
-            Key("Đóng", { model.change { dismissChallenge() }; model.show(Tab.TODAY) }, Modifier.fillMaxWidth(), Finish.BRASS)
+            Key("Đóng", { model.change { dismissChallenge() }; model.show(Tab.HOME) }, Modifier.fillMaxWidth(), Finish.GOLD)
         },
     ) {
         Middle {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                MetalText("+${c.xp} XP", Type.Giant, alloy = if (won) Alloy.GOLD else Alloy.LETTER)
+                Digits("+${c.xp} XP", Type.Number.copy(fontSize = 46.sp, lineHeight = 52.sp), Ink.Bright, dye = if (won) Dye.GOLD else null)
                 Txt(if (won) "Qua trọn ${c.type.gates} ải" else "Dừng ở ải ${c.gate}/${c.type.gates}", Type.Lead, Ink.Soft)
             }
         }
         Plate(title = "Từng ải") {
             c.summary.split(" · ").forEachIndexed { i, line ->
-                if (i > 0) Groove()
+                if (i > 0) InkLine()
                 Txt(line.replaceFirstChar(Char::uppercase), Type.Body, Ink.Text, Modifier.padding(vertical = 7.dp))
             }
             if (c.stats.gainText.isNotEmpty()) {
-                Groove()
+                InkLine()
                 Txt(c.stats.gainText, Type.Strong, Ink.Ok, Modifier.padding(vertical = 7.dp))
             }
         }

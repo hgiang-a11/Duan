@@ -36,18 +36,18 @@ fun GameState.nightBlock(date: LocalDate, now: Moment): String? = when (val p = 
         if (date != now.date) "Ngày này không cần tổng kết."
         else if (now.minute < nightOpensAt(date)) "Tổng kết mở từ ${clockText(nightOpensAt(date))}." else null
     Phase.Closed -> "Hôm nay đã tổng kết."
-    is Phase.Waiting -> "Lượt mới chưa bắt đầu."
+    is Phase.Waiting -> "Chưa tới ngày bắt đầu."
     is Phase.Gap -> "Trả lời câu hỏi về ${p.days} ngày trống trước."
 }
 
-/** Xem trước kết quả mà chưa ghi gì, để cảnh báo reset trước khi người chơi xác nhận. */
+/** Xem trước kết quả mà chưa ghi gì, để cảnh báo lỗi nặng trước khi người chơi xác nhận. */
 fun GameState.previewNight(date: LocalDate, answers: NightAnswers, now: Moment): NightReport? {
     val game = Game(this, now)
     game.closeDay(date, answers)
     return game.s.lastReport?.takeIf { it.date == date.toString() }
 }
 
-/** Check cuối ngày: tổng kết, phạt, thưởng, reset (mục 12). */
+/** Check cuối ngày: tổng kết, phạt, thưởng (mục 12). */
 fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Reply {
     s.nightBlock(date, now)?.let { return Reply(Tone.INFO, "Chưa tổng kết được", it) }
     val late = phase.let { it is Phase.CatchUp && it.late }
@@ -68,9 +68,9 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
     val lines = s.missions(date, closing = true).filter { it.id != MissionId.CUOI_NGAY }
     val faults = findFaults(date, lines, late)
 
-    // Điều kiện reset 2, 3, 4 (điều kiện 1 xét sau khi trừ XP).
+    // Lỗi nặng: không xóa tiến trình nữa mà mở Vùng trừng phạt.
     val skippedMeals = questions.meals.filter { answers.meals[it]?.ate != true }
-    val reasons = buildList {
+    val heavy = buildList {
         s.debtLoad.capReached()?.let { add(it) }
         if (!sick && skippedMeals.isNotEmpty()) add("bỏ ${skippedMeals.joinToString(", ") { it.spoken }}")
         if (!sick && questions.study && answers.studied != true) add("cả ngày không học")
@@ -122,6 +122,8 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
         if (faults.size >= 4) add("${faults.size} lỗi trong 1 ngày")
         if (before.fakeChecks > 0) add("có check giả")
         if (faults.isNotEmpty() && faultStreak >= 3) add("$faultStreak ngày có lỗi liên tiếp")
+        if (s.recordOrPreview(date).wiped) add("XP bị trừ về 0")
+        addAll(heavy)
     }
     s = s.copy(
         penalties = s.penalties + fresh, nextPenaltyId = nextId,
@@ -132,8 +134,6 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
     if (sick) postponePenalties(date, onlyPhysical = false) else if (before.unwell) postponePenalties(date, onlyPhysical = true)
 
     val record = s.recordOrPreview(date)
-    val resetReason = (if (record.wiped) listOf("XP bị trừ về 0") + reasons else reasons).joinToString("; ").ifEmpty { null }
-    val finished = number >= Rules.CYCLE_DAYS && resetReason == null
     val required = lines.filter { it.required }
     val report = NightReport(
         date = date.toString(), dayNumber = number, cycle = s.cycle.number, closedAt = now.minute, late = late,
@@ -142,29 +142,24 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
         xpBefore = s.xp - record.xpGained + record.xpLost, xpAfter = s.xp, gained = record.gained, statsAfter = s.stats,
         drawMinute = if (count > 0) now.minuteOfHour else null, cards = cards, overCapCount = overCap,
         roll = roll, rollItem = prize, pardoned = pardoned?.card, zoneOpened = zoneReasons,
-        perfectStreak = perfectStreak, faultStreak = faultStreak, place = s.race.playerPlace(s.xp),
-        resetReason = resetReason, cycleDone = finished, underfed = !record.fed && record.kcalTarget > 0,
+        perfectStreak = perfectStreak, faultStreak = faultStreak, place = s.place, players = s.players,
+        underfed = !record.fed && record.kcalTarget > 0,
         lines = lines.map { ReportLine(it.id, it.mark, it.title, it.detail, it.required, carried = it.carried != null) } +
             ReportLine(MissionId.CUOI_NGAY, if (late) Mark.MISSED else Mark.DONE, "Check cuối ngày", if (late) "tổng kết bù" else ""),
         perfect = perfect, health = nightHealth(date),
         rightStreak = s.rightStreak, items = s.items, rewardsWaiting = s.rewardsWaiting,
         cardsDue = if (fresh.isEmpty()) null else due.toString(),
     )
-    val weekly = if (date.dayOfWeek.value == 7 || finished) weekReport(date, report) else null
+    val weekly = if (date.dayOfWeek.value == 7) weekReport(date, report) else null
     val full = report.copy(week = weekly)
     edit(date) { it.copy(report = full) }
     s = s.copy(lastReport = full, carried = s.carried.filter { it.due != date.toString() || it.done })
     log(summaryLine(full, fresh), date)
 
-    if (resetReason != null) {
-        applyReset(resetReason, date)
-        return Reply(Tone.BAD, "ĐIỀU KIỆN RESET ĐÃ KÍCH HOẠT", "Lý do: $resetReason (${date.dayMonth()})")
-    }
-    if (finished) finishCycle(date)
     return Reply(
-        if (faults.isEmpty()) Tone.REWARD else Tone.WARN, "TỔNG KẾT Ngày $number",
+        if (faults.isEmpty()) Tone.REWARD else Tone.WARN, "Tổng kết Ngày $number",
         if (faults.isEmpty()) "0 lỗi" else "${faults.size} lỗi: ${faults.joinToString(", ") { it.text }}",
-        "XP: ${s.xp.grouped()} (${(full.xpAfter - full.xpBefore).signed()}) · hạng ${full.place}/9",
+        "XP: ${s.xp.grouped()} (${(full.xpAfter - full.xpBefore).signed()}) · hạng ${full.place}/${full.players}",
     )
 }
 
@@ -217,74 +212,46 @@ private fun Game.summaryLine(r: NightReport, fresh: List<Penalty>): String {
     val open = waiting.filter { !it.debt }
     fun cards(list: List<Penalty>) = list.joinToString(", ") { "thẻ ${it.card}${if (it.times > 1) " ×${it.times}" else ""} (hạn 23:59 ${it.dueDate.dayMonth()})" }.ifEmpty { "không" }
     val faults = if (r.faults.isEmpty()) "0 lỗi" else "${r.faults.size} lỗi (${r.faults.joinToString(", ") { it.text }})"
-    return "TỔNG KẾT ngày ${r.dayNumber}/${Rules.CYCLE_DAYS} | ${r.done}/${r.total} việc, $faults" +
+    return "TỔNG KẾT ngày ${r.dayNumber} | ${r.done}/${r.total} việc, $faults" +
         " | calo ~${r.eaten.grouped()}/${r.kcalTarget.grouped()}" +
         " | ${(r.xpAfter - r.xpBefore).signed()} XP → ${r.xpAfter.grouped()}, Cấp độ ${levelForXp(r.xpAfter)}, Cấp bậc ${Rank.ofXp(r.xpAfter).letter}" +
         " | TL ${r.statsAfter.strength} · TT ${r.statsAfter.wisdom} · KL ${r.statsAfter.discipline} · chuỗi đúng ${s.rightStreak}" +
-        " | hoàn hảo ${r.perfectStreak} · lỗi liên tiếp ${r.faultStreak} | hạng ${r.place}/9" +
+        " | hoàn hảo ${r.perfectStreak} · lỗi liên tiếp ${r.faultStreak} | hạng ${r.place}/${r.players}" +
         " | phạt: ${cards(open)} | nợ: ${cards(debts)} | vật phẩm: ${s.itemsLogText()}"
 }
 
 // ---------------------------------------------------------------------------
-// Hết lượt, reset
+// Reset bằng nút trong Cài đặt
 // ---------------------------------------------------------------------------
 
-const val TITLE_AWAKENED = "Người thức tỉnh"
-
-/** Xong 21 ngày (mục 12.6): danh hiệu, sang lượt mới, giữ nguyên XP. */
-private fun Game.finishCycle(date: LocalDate) {
-    val next = Cycle(s.cycle.number + 1, date.plusDays(1).toString())
-    log("xong lượt ${s.cycle.number} | danh hiệu $TITLE_AWAKENED | lượt ${next.number}: Ngày 1 = ${next.startDate.dayMonth()}", date)
-    s = s.copy(
-        cycle = next,
-        titles = s.titles + TITLE_AWAKENED,
-        items = if (s.item(Item.HOAN) < 2) s.items + (Item.HOAN to 2) else s.items,
-        askPhaseTwo = !s.options.mediaSaturday,
-    )
-}
-
-/** Trả lời đề xuất giai đoạn 2: thêm Media 30 phút sáng Thứ 7. */
-fun Game.answerPhaseTwo(accept: Boolean): Reply {
-    s = s.copy(askPhaseTwo = false, options = s.options.copy(mediaSaturday = accept))
-    log("giai đoạn 2 | ${if (accept) "thêm Media 30 phút sáng Thứ 7" else "chưa thêm"}")
-    return Reply(Tone.OK, if (accept) "Đã thêm Media 30 phút sáng Thứ 7" else "Giữ lịch như cũ", "Đổi lại được trong Cài đặt.")
-}
-
 /**
- * Xóa sạch và chơi lại (mục 12.7). Giữ mức ăn, mức tập, cân nặng, món quen, lịch, cài đặt.
- * Người chơi ảo giữ điểm.
+ * Chơi lại từ Ngày 1, chỉ khi người chơi tự bấm. Xóa XP, chỉ số, vật phẩm, thẻ phạt, lịch sử ngày; mở mùa giải mới.
+ * Giữ mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè, cài đặt.
  */
-internal fun Game.applyReset(reason: String, date: LocalDate, start: LocalDate = maxOf(date.plusDays(1), today)) {
-    val old = s
-    val count = old.resets + 1
-    val kcal = old.kcalPlan.current
-    val line = "RESET lần $count | lý do: $reason | lượt mới: Ngày 1 = ${start.dayMonth()} | giữ: " +
-        (kcal?.let { "calo ${it.total.grouped()}, " } ?: "") + "cân, món quen"
-    s = GameState(
-        playerName = old.playerName,
-        cycle = Cycle(old.cycle.number + 1, start.toString()),
-        items = GameState.START_ITEMS,
-        typingBase = old.typingBase,
-        weights = old.weights,
-        kcalPlan = KcalPlan(current = kcal, pending = old.kcalPlan.pending),
-        training = old.training,
-        dishes = old.dishes,
-        race = old.race,
-        log = old.log.filter { it.text.startsWith("cân |") } + LogEntry(date.toString(), now.minute, line),
-        plan = old.plan,
-        options = old.options,
-        resets = count,
-        photoPrints = old.photoPrints,
-        lastReport = old.lastReport,
-        lastSeenMs = old.lastSeenMs,
-    )
-}
-
-/** Reset toàn bộ theo yêu cầu: thêm mùa giải mới, 8 người chơi ảo về điểm xuất phát. */
 fun Game.fullReset(start: LocalDate): Reply {
     if (start < today) return Reply(Tone.WARN, "Ngày bắt đầu phải từ hôm nay")
-    applyReset("người chơi yêu cầu", today, start)
-    s = s.copy(race = RaceState.newSeason(s.race.season + 1, start), lastReport = null)
+    val before = s
+    val kcal = before.kcalPlan.current
+    val line = "RESET lần ${before.resets + 1} | lý do: người chơi yêu cầu | Ngày 1 = ${start.dayMonth()} | giữ: " +
+        (kcal?.let { "calo ${it.total.grouped()}, " } ?: "") + "cân, món quen"
+    s = GameState(
+        playerName = before.playerName,
+        cycle = Cycle(before.cycle.number + 1, start.toString()),
+        typingBase = before.typingBase,
+        weights = before.weights,
+        kcalPlan = KcalPlan(current = kcal, pending = before.kcalPlan.pending),
+        training = before.training,
+        dishes = before.dishes,
+        race = RaceState.newSeason(before.race.season + 1, start),
+        log = before.log.filter { it.text.startsWith("cân |") } + LogEntry(today.toString(), now.minute, line),
+        plan = before.plan,
+        options = before.options,
+        resets = before.resets + 1,
+        photoPrints = before.photoPrints,
+        lastSeenMs = before.lastSeenMs,
+        playerId = before.playerId,
+        friends = before.friends,
+    )
     log("mùa giải ${s.race.season} | bắt đầu ${start.dayMonth()} | 8 người chơi ảo về điểm xuất phát")
-    return Reply(Tone.OK, "Đã reset toàn bộ", "Lượt ${s.cycle.number} bắt đầu ${start.weekdayText()} ${start.dayMonth()}. Mùa giải ${s.race.season} mở cùng ngày.")
+    return Reply(Tone.OK, "Đã chơi lại từ đầu", "Ngày 1 là ${start.weekdayText()} ${start.dayMonth()}. Mùa giải ${s.race.season} mở cùng ngày.")
 }

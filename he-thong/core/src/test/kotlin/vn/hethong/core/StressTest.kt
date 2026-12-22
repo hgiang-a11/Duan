@@ -7,24 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Bấm lung tung như người chơi thật hay làm: sai giờ, sai thứ tự, bỏ dở, nghỉ vài ngày, gõ lệnh linh tinh.
+ * Bấm lung tung như người chơi thật hay làm: sai giờ, sai thứ tự, bỏ dở, nghỉ vài ngày.
  * Không quan tâm kết quả đúng luật hay không (đã có bài kiểm tra riêng), chỉ cần app không bao giờ hỏng.
  */
 class StressTest {
-    private val typed = listOf(
-        "check", "check ăn", "check ăn trưa – 2 chén cơm, 1 trứng", "check ăn phụ 1 – 1 hộp sữa + 1 chuối", "an 200 g com, 2 trung", "check ăn sáng – ăn lúc 7:00, bánh mì",
-        "bắt đầu học Toán – đạo hàm", "bắt đầu học Vẽ", "bắt đầu phụ lập trình – vòng lặp", "xong", "xong học", "xong phụ", "check tiếng anh", "deadline Vẽ", "deadline",
-        "check vận động – đá bóng 30 phút", "vận động", "bắt đầu tập", "xong tập – hít đất 2×10, squat 2×15", "hoãn Tiếng Anh – ôn thi", "hoãn vận động", "ốm – sốt", "hết ốm", "chóng mặt",
-        "xong phạt 6", "xong phạt", "xong vùng phạt", "cân 50,5", "cân", "check cuối ngày", "tổng kết", "dùng thẻ thử thách Toán", "dùng thẻ thử thách ngẫu nhiên", "dùng thẻ gợi ý 1", "gợi ý tiếp",
-        "dùng thẻ chờ đợi phạt 6", "dùng thẻ miễn phạt 9", "chọn thưởng thẻ hoãn", "chọn thưởng thẻ miễn phạt", "bxh", "vì sao Ethan bị trừ điểm", "vật phẩm", "chỉ số", "trạng thái", "nhiệm vụ",
-        "22/12", "31/2", "abc xyz", "–", "", "   ", "check ăn – – –", "xong phạt 99", "cân 9999", "dùng thẻ", "hôm nay trời đẹp quá", "💤📖", "check ăn trưa\nxong học\nbxh", "luật",
-    )
-
     private fun act(g: Game, r: Random): String {
         val s = g.s
         fun photos() = if (r.nextInt(5) == 0) emptyList() else listOf(if (r.nextInt(6) == 0) "anh-cu" else "anh${r.nextInt()}")
         fun <T> any(list: List<T>): T = list[r.nextInt(list.size)]
-        return when (r.nextInt(34)) {
+        return when (r.nextInt(36)) {
             0, 1 -> { g.openDay(); "mở ngày" }
             in 2..5 -> { val m = any(Meal.entries); g.checkMeal(m, r.nextInt(0, 1400), "món", r.nextBoolean(), if (r.nextInt(3) == 0) r.nextInt(0, 1440) else null); "ăn $m" }
             6 -> { val m = any(Meal.entries); g.undoMeal(m); "xóa bữa $m" }
@@ -73,8 +64,10 @@ class StressTest {
                 g.closeDay(day, if (r.nextInt(3) == 0) NightAnswers() else NightAnswers(q.meals.associateWith { MealAnswer(r.nextInt(8) > 0, r.nextInt(0, 900), "món quên check", r.nextBoolean()) }, r.nextBoolean(), "ôn bài"))
                 "tổng kết $day"
             }
-            32 -> { g.answerGap(r.nextBoolean()); if (g.s.askPhaseTwo) g.answerPhaseTwo(r.nextBoolean()); "trả lời" }
-            else -> { val line = any(typed); g.command(line); "gõ \"$line\"" }
+            32 -> { g.answerGap(r.nextBoolean()); "trả lời" }
+            33 -> { g.wear(any(Gear.entries + null)); "trang bị" }
+            34 -> { g.addFriend(any(listOf("", "HT1-abc", FriendCode.of(s.card(g.today)), FriendCode.of(Friend(any(listOf("AAAAAAAA", "BBBBBBBB")), "Lan", r.nextInt(5000), sent = g.today.toString()))))); "kết bạn" }
+            else -> { if (r.nextInt(12) == 0) g.fullReset(g.today) else s.friends.firstOrNull()?.let { g.removeFriend(it.id) }; "xóa bạn, reset" }
         }
     }
 
@@ -125,11 +118,11 @@ class StressTest {
         s.phase(now); s.nextUps(now); s.missions(today); s.missions(today, closing = true)
         s.timeline(today); s.timeline(today.plusDays(1)); s.timeline(today.minusDays(1))
         s.reminders(now.epochMs, now.epochMs + 4 * 86_400_000L)
-        s.openingText(now); s.missionsText(now); s.statusText(today); s.itemsText(); s.statsBlock(); s.boardBlock(now); s.logText()
-        s.cycleDays(); s.nightQuestions(today); s.nightBlock(today, now); s.waitTargets(now); s.resetWarnings(); s.healthNote()
+        s.itemsText(); s.logText(); s.race.rows(now, s.xp, 0, s.playerName, s.friends)
+        (-40L..10L).forEach { s.face(today.plusDays(it), today) }; s.nightQuestions(today); s.nightBlock(today, now); s.waitTargets(now); s.debtWarnings(); s.healthNote()
         s.eatingAdvice(now); s.physicalChallengeBlock(now); s.rollChallenge(now)
         s.waitingPenalties.forEach { s.penaltyBlock(it, now) }
-        s.lastReport?.let { r -> s.nightText(r); if (r.resetReason != null) s.resetText(r) }
+        s.lastReport?.let { r -> s.nightText(r) }
     }
 
     private fun sound(s: GameState) {
@@ -138,7 +131,10 @@ class StressTest {
         assertTrue("số thẻ âm: ${s.items}", s.items.values.all { it >= 0 })
         assertTrue("chỉ số âm: ${s.stats}", s.stats.strength >= 0 && s.stats.wisdom >= 0 && s.stats.discipline >= 0)
         assertTrue("chuỗi âm", s.rightStreak >= 0 && s.perfectStreak >= 0 && s.faultStreak >= 0)
-        assertTrue("thẻ phạt sai số", s.penalties.all { it.card in 1..10 && it.times >= 1 })
+        assertTrue("thẻ phạt sai số", s.penalties.all { it.card in 1..10 && it.times in 1..4 })
+        val debt = s.debtLoad
+        assertTrue("nợ vượt trần: $debt", debt.sets <= PenaltyLoad.CAP_SETS && debt.screenHours <= PenaltyLoad.CAP_SCREEN_HOURS && debt.studyShare <= 1.0001)
+        assertTrue("mặc món chưa mở", s.worn == null || s.worn in s.gears)
         assertTrue("quá nhiều buổi cùng lúc", s.sessions.size <= 2)
         assertTrue("người chơi ảo âm điểm", s.race.racers.size == 8 && s.race.racers.all { it.xp >= 0 })
     }
@@ -197,7 +193,7 @@ class StressTest {
         assertTrue("không thẻ phạt nào làm xong", ends.any { s -> s.penalties.any { it.status == PenaltyStatus.DONE } })
         assertTrue("không ngày nào được tổng kết", ends.any { s -> s.days.values.any { it.closed } })
         println("cấp cao nhất ${ends.maxOf { it.topLevel }}, reset ${ends.sumOf { it.resets }} lần, tổng kết ${ends.sumOf { s -> s.days.values.count { it.closed } }} ngày, " +
-            "phạt xong ${ends.sumOf { s -> s.penalties.count { it.status == PenaltyStatus.DONE } }}, thử thách ${ends.count { it.challenge != null }}, danh hiệu ${ends.count { it.titles.isNotEmpty() }}")
+            "phạt xong ${ends.sumOf { s -> s.penalties.count { it.status == PenaltyStatus.DONE } }}, thử thách ${ends.count { it.challenge != null }}")
     }
 
     @Test

@@ -144,24 +144,23 @@ fun Game.closeZone(): Reply {
 }
 
 /**
- * Thẻ quá hạn trước ngày [upTo] thành nợ và nhân đôi cho mỗi ngày trễ (mục 12.3).
+ * Thẻ quá hạn trước ngày [upTo] thành nợ và nhân đôi cho mỗi ngày trễ (mục 12.3), nhưng không vượt trần mỗi ngày
+ * của loại đó, để nợ lúc nào cũng làm được trong một ngày.
  * Thẻ còn hiệu lực nhờ Thẻ chờ đợi thì chưa tính.
  */
 internal fun Game.rollPenalties(upTo: LocalDate) {
     val messages = mutableListOf<String>()
-    val rolled = s.penalties.map { old ->
+    s.penalties.forEach { old ->
         var p = old
         while (p.waiting && p.dueDate < upTo && now.epochMs >= p.deadlineMs()) {
-            p = p.copy(times = (p.times * 2).coerceAtMost(64), debt = true, due = p.dueDate.plusDays(1).toString(), extraMinutes = 0, exercises = emptyList())
+            p = p.copy(times = doubled(p, s.waitingPenalties.filter { it.id != p.id }), debt = true, due = p.dueDate.plusDays(1).toString(), extraMinutes = 0, exercises = emptyList())
         }
         if (p != old) {
             messages += "thẻ ${p.card} → ${p.kind.text(p.times)}"
-            s = s.copy(sessions = s.sessions.filter { it.penaltyId != p.id })
+            s = s.copy(penalties = s.penalties.map { if (it.id == p.id) p else it }, sessions = s.sessions.filter { it.penaltyId != p.id })
         }
-        p
     }
     if (messages.isEmpty()) return
-    s = s.copy(penalties = rolled)
     log("quá hạn phạt | thành nợ, nhân đôi: ${messages.joinToString("; ")}", date = upTo, minute = if (upTo == today) now.minute else 0)
     notices += Reply(Tone.BAD, "Phạt quá hạn thành nợ, nhân đôi", messages.map { it.replaceFirstChar { c -> c.uppercase() } })
 }
@@ -178,15 +177,19 @@ internal fun Game.postponePenalties(date: LocalDate, onlyPhysical: Boolean) {
 /** Số thứ i khi rút lúc phút M: (M + 7×i) chia 10 lấy dư, cộng 1 (mục 12.2). */
 fun rawCard(minute: Int, index: Int): Int = (minute + 7 * index) % 10 + 1
 
-/** Thêm thẻ này thì loại của nó có vượt trần ngày không (mục 12.3). Thẻ kỷ luật không có trần. */
-private fun PenaltyCard.overCapWith(others: PenaltyLoad): Boolean {
-    val sum = others + load
-    return when (group) {
-        PenaltyGroup.THE_LUC -> sum.sets > PenaltyLoad.CAP_SETS
-        PenaltyGroup.MAN_HINH -> sum.screenHours > PenaltyLoad.CAP_SCREEN_HOURS
-        PenaltyGroup.HOC -> sum.studyShare > 1.0001
-        PenaltyGroup.KY_LUAT -> false
-    }
+/** Tổng việc này có vượt trần mỗi ngày của loại thẻ không (mục 12.3). Thẻ kỷ luật không có trần. */
+private fun PenaltyGroup.over(sum: PenaltyLoad): Boolean = when (this) {
+    PenaltyGroup.THE_LUC -> sum.sets > PenaltyLoad.CAP_SETS
+    PenaltyGroup.MAN_HINH -> sum.screenHours > PenaltyLoad.CAP_SCREEN_HOURS
+    PenaltyGroup.HOC -> sum.studyShare > 1.0001
+    PenaltyGroup.KY_LUAT -> false
+}
+
+/** Bội số mới của thẻ quá hạn: gấp đôi, hoặc mức lớn nhất mà cùng các thẻ khác vẫn chưa vượt trần. */
+private fun doubled(p: Penalty, others: List<Penalty>): Int {
+    val rest = others.fold(PenaltyLoad()) { sum, o -> sum + o.load }
+    val top = if (p.kind.group == PenaltyGroup.KY_LUAT) minOf(p.times * 2, maxOf(p.times, 4)) else p.times * 2
+    return (top downTo p.times).firstOrNull { !p.kind.group.over(rest + p.kind.load * it) } ?: p.times
 }
 
 /** Rút [count] thẻ. Trùng hoặc bị cấm thì lấy số kế tiếp. Trả về cả số thẻ không rút được vì hết bộ. */
@@ -205,7 +208,7 @@ internal fun drawCards(minute: Int, count: Int, banPhysical: Boolean, already: P
         }
         taken += number
         val card = PenaltyCard.of(number)
-        val over = card.overCapWith(load)
+        val over = card.group.over(load + card.load)
         if (!over) load += card.load
         cards += DrawnCard(i, number, raw, over)
     }

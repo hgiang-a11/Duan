@@ -31,7 +31,7 @@ data class Mission(
 private const val PASSED = "đã qua giờ lúc mở hệ thống"
 private const val MOVED = "dời sang ngày mai"
 
-/** Mức ăn của một ngày: mức đang áp dụng, hoặc mức sẽ áp dụng khi sang tuần mới của lượt. */
+/** Mức ăn của một ngày: mức đang áp dụng, hoặc mức sẽ áp dụng khi sang tuần mới. */
 fun GameState.kcalFor(date: LocalDate): KcalLevel {
     val week = cycle.weekOf(date)
     val current = kcalPlan.current
@@ -43,8 +43,8 @@ fun GameState.kcalFor(date: LocalDate): KcalLevel {
 fun GameState.recordOrPreview(date: LocalDate): DayRecord =
     record(date) ?: DayRecord(date = date.toString(), kcal = kcalFor(date))
 
-/** Thứ này có môn phụ không (từ Ngày 8 của lượt). */
-fun GameState.hasSide(date: LocalDate): Boolean = plan.day(date).side != null && cycle.dayOf(date) >= Rules.SIDE_FROM_DAY
+/** Thứ này có môn phụ không (từ Ngày 8). */
+fun GameState.hasSide(date: LocalDate): Boolean = plan.day(date).side != null && cycle.playedOf(date) >= Rules.SIDE_FROM_DAY
 
 fun GameState.hasMedia(date: LocalDate): Boolean = options.mediaSaturday && date.dayOfWeek.value == 6
 
@@ -182,10 +182,8 @@ val StudyLog.resultText: String
         else -> "${subject.label} $minutes'"
     } + if (deadline) " (bài sắp đến hạn)" else ""
 
-/** "⚠ Cảnh báo reset: …" khi gần điều kiện 1 hoặc 2 (mục 12.7). Rỗng nếu an toàn. */
-fun GameState.resetWarnings(): List<String> = buildList {
-    val used = xp in 1..Rules.WARN_XP
-    if (used) add("XP chỉ còn $xp, bị trừ về 0 là reset")
+/** Nợ phạt sắp chạm trần, chạm trần là mở Vùng trừng phạt. Rỗng nếu an toàn. */
+fun GameState.debtWarnings(): List<String> = buildList {
     val debt = debtLoad
     if (debt.sets >= 2) add("nợ thể lực ${debt.sets}/${PenaltyLoad.CAP_SETS} hiệp")
     if (debt.screenHours >= 2) add("nợ màn hình ${debt.screenHours}/${PenaltyLoad.CAP_SCREEN_HOURS} giờ")
@@ -193,7 +191,7 @@ fun GameState.resetWarnings(): List<String> = buildList {
     if (debt.studyProblems >= 5) add("nợ học thêm ${debt.studyProblems}/${PenaltyLoad.CAP_STUDY_PROBLEMS} bài")
 }
 
-/** Nợ một loại đã chạm trần: điều kiện reset 2. */
+/** Nợ một loại đã chạm trần: lỗi nặng. */
 internal fun PenaltyLoad.capReached(): String? = when {
     sets >= PenaltyLoad.CAP_SETS -> "nợ thể lực $sets hiệp, chạm trần ${PenaltyLoad.CAP_SETS} hiệp"
     screenHours >= PenaltyLoad.CAP_SCREEN_HOURS -> "nợ màn hình $screenHours giờ, chạm trần ${PenaltyLoad.CAP_SCREEN_HOURS} giờ"

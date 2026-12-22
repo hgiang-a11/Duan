@@ -71,7 +71,7 @@ fun Game.finishWorkout(done: Map<String, List<Int>>, minutes: Int): Reply {
 /** "hoãn [việc] – [lý do]": dùng 1 Thẻ hoãn, dời việc sang ngày mai. */
 fun Game.defer(mission: MissionId, reason: String): Reply {
     refuse()?.let { return it }
-    if (!mission.deferrable) return Reply(Tone.WARN, "Không hoãn được ${mission.label.lowercase()}", "Thẻ hoãn dùng cho Học chính, Tiếng Anh, Vận động, Môn phụ.")
+    if (!mission.deferrable) return Reply(Tone.WARN, "Không hoãn được ${mission.spoken}", "Thẻ hoãn dùng cho Học chính, Tiếng Anh, Vận động, Môn phụ.")
     if (s.item(Item.HOAN) <= 0) return Reply(Tone.WARN, "Hết Thẻ hoãn", "Có thêm khi lên cấp hoặc quay được ở ngày hoàn hảo.")
     val record = rec
     val item = s.missions(today).firstOrNull { it.id == mission && it.carried == null }
@@ -133,3 +133,17 @@ fun Game.reportUnwell(): Reply {
 /** Số ngày ốm liên tiếp tính đến [date]. */
 fun GameState.sickDays(date: LocalDate): Int =
     generateSequence(date) { it.minusDays(1) }.takeWhile { record(it)?.sick != null }.count()
+
+/** Đoán loại vận động từ chữ. Trả về loại và số bài (với buổi tập). */
+fun guessMove(text: String): Pair<MoveKind, Int> {
+    val t = " ${text.unaccent().lowercase()} "
+    fun has(vararg keys: String) = keys.any { " $it" in t }
+    val drills = Workouts.DRILLS.count { it.name.unaccent().lowercase() in t }
+    return when {
+        has("the duc o truong", "gio the duc", "giao duc the chat", "gdtc") -> MoveKind.O_TRUONG to 0
+        drills > 0 -> MoveKind.BUOI_TAP to drills
+        has("khuan", "khieng", "vac", "be do", "chay", "nhay", "bong", "da cau", "cau long", "boi", "leo", "dap xe", "xe dap", "vo ", "the thao", "chuyen do") -> MoveKind.DOI_THUONG to 0
+        has("tap a", "tap b", "tap c", "tap ta", "gym", "buoi tap", "khang luc", "keo xa") -> MoveKind.BUOI_TAP to 1
+        else -> MoveKind.NHE to 0
+    }
+}

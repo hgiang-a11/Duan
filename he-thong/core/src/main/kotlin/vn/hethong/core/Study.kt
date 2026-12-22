@@ -66,7 +66,7 @@ fun Game.startStudy(ask: StudyRequest): Reply {
             if (ask.deadline) edit(today) { it.copy(deadline = ask.subject) }
         }
         SessionKind.MON_PHU -> {
-            if (!s.hasSide(today)) return Reply(Tone.INFO, "Hôm nay không có môn phụ", "Môn phụ có vào Thứ 4, 6, 7, từ Ngày ${Rules.SIDE_FROM_DAY} của lượt.")
+            if (!s.hasSide(today)) return Reply(Tone.INFO, "Hôm nay không có môn phụ", "Môn phụ có vào Thứ 4, 6, 7, từ Ngày ${Rules.SIDE_FROM_DAY}.")
             if (record.side != null) return Reply(Tone.INFO, "Môn phụ hôm nay đã xong")
             if (MissionId.MON_PHU in record.deferred) return Reply(Tone.INFO, "Môn phụ hôm nay đã dời sang ngày mai")
         }
@@ -364,7 +364,7 @@ internal fun Game.fakeCheck(why: String, next: String): Reply {
     return Reply(
         Tone.BAD, "CHECK GIẢ", "Lý do: $why.",
         "2 lỗi · −${-Rules.XP_FAKE} XP · mở Vùng trừng phạt khi tổng kết",
-        if (s.xp == 0) "XP đã về 0: điều kiện reset khi tổng kết." else null,
+        if (s.xp == 0) "XP đã về 0: mở Vùng trừng phạt khi tổng kết." else null,
         next,
     )
 }

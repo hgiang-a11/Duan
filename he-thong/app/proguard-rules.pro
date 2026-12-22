@@ -16,6 +16,14 @@
 # Tên các giá trị liệt kê được ghi vào file dữ liệu và dùng làm mã lời nhắc, không được đổi.
 -keepclassmembers enum vn.hethong.core.** { *; }
 
+# Thư viện Claude: các lớp chỉ có trên máy chủ hoặc chỉ dùng lúc biên dịch, trên điện thoại không gọi tới.
+-dontwarn com.google.auto.value.**
+-dontwarn java.beans.**
+-dontwarn java.lang.management.**
+-dontwarn javax.management.**
+-dontwarn javax.naming.**
+-dontwarn org.slf4j.impl.**
+
 # Giữ số dòng để đọc được báo lỗi.
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile

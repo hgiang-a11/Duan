@@ -20,7 +20,7 @@ class Play(var state: GameState) {
 }
 
 /** Lượt 2 của tài liệu gốc: Thứ 7, 28/11/2026 → Thứ 6, 18/12/2026. */
-fun cycleTwo(): GameState = GameState.fresh(LocalDate.parse("2026-11-28")).let { it.copy(cycle = it.cycle.copy(number = 2)) }
+fun cycleTwo(): GameState = GameState.fresh(LocalDate.parse("2026-11-28"))
 
 var photoCount = 0
 

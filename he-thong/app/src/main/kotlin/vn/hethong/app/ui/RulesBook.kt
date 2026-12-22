@@ -17,32 +17,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import vn.hethong.app.ui.metal.CutText
-import vn.hethong.app.ui.metal.Glyph
-import vn.hethong.app.ui.metal.Groove
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Plate
-import vn.hethong.app.ui.metal.TapRow
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.core.ChallengeType
-import vn.hethong.core.Item
-import vn.hethong.core.KcalLevel
-import vn.hethong.core.PenaltyCard
-import vn.hethong.core.PenaltyLoad
-import vn.hethong.core.Rank
-import vn.hethong.core.Rules
-import vn.hethong.core.clockText
-import vn.hethong.core.grouped
-import vn.hethong.core.xpForLevel
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 /** Sổ luật: tóm tắt luatvalich.txt và bangxephang.txt, số liệu lấy thẳng từ bộ luật nên luôn khớp. */
 @Composable
 fun RulesPage(model: AppModel) {
     PageFrame("Luật chơi", { model.back() }, note = "Chạm vào từng mục để mở") {
         Chapter("Mỗi ngày", Icon.TODAY, true) {
-            Line("Mỗi lượt ${Rules.CYCLE_DAYS} ngày. Thức dậy thì mở hệ thống để nhận nhiệm vụ.")
+            Line("Ngày đếm liên tục từ hôm bắt đầu và chạy mãi. Thức dậy thì mở ngày để nhận nhiệm vụ.")
             Line("Việc nào đã qua giờ lúc mở hệ thống thì tự bỏ qua, không tính lỗi. Vẫn làm thì vẫn có XP (điểm kinh nghiệm).")
             Line("Việc bắt buộc: 3 bữa chính, đủ calo, học chính, Tiếng Anh, vận động, môn phụ từ Ngày ${Rules.SIDE_FROM_DAY}, check cuối ngày. Thiếu 1 việc là 1 lỗi.")
             Line("Làm trong khoảng ${Rules.ON_TIME_MINUTES} phút quanh giờ dự kiến là đúng giờ, +${Rules.XP_ON_TIME} XP. Bữa ăn: trong khung, hoặc lệch tối đa ${Rules.MEAL_GRACE} phút.")
@@ -90,7 +73,7 @@ fun RulesPage(model: AppModel) {
             Line("Ngày có lỗi thì rút số thẻ bằng số lỗi, cộng số ngày có lỗi liên tiếp trước đó (tối đa 3). Ngày không lỗi thì không rút.")
             Line("Rút theo phút M lúc tổng kết: thẻ thứ i có số (M + 7 × i) chia 10 lấy dư, cộng 1, bắt đầu từ i = 0. Trùng thẻ hoặc thẻ bị cấm thì lấy số kế tiếp.")
             Table(listOf("Số", "Thẻ"), PenaltyCard.entries.map { listOf("${it.number}", it.text(1).replaceFirstChar(Char::uppercase)) }, first = 0.16f)
-            Line("Hạn 23:59 hôm sau. Quá hạn thành nợ và nhân đôi mỗi ngày.")
+            Line("Thẻ phạt nằm trong túi, bấm vào rồi bấm Dùng để làm. Hạn 23:59 hôm sau. Quá hạn thành nợ và nhân đôi mỗi ngày, nhưng không vượt trần một ngày.")
             Line("Trần mỗi ngày: ${PenaltyLoad.CAP_SETS} hiệp, ${PenaltyLoad.CAP_SCREEN_HOURS} giờ cắt màn hình, ${PenaltyLoad.CAP_STUDY_MINUTES} phút hoặc ${PenaltyLoad.CAP_STUDY_PROBLEMS} bài học thêm. Thẻ vượt trần đổi thành ${Rules.XP_OVER_CAP} XP.")
             Line("Thẻ thể lực chỉ làm sau bữa ăn 1–3 giờ và trước ${clockText(Rules.PHYSICAL_LATEST)}. Hôm thiếu năng lượng, ốm hay đau khớp thì không rút thẻ thể lực.")
             Line("Vùng trừng phạt mở khi một ngày có từ 4 lỗi, có check giả, hoặc 3 ngày lỗi liên tiếp. Xong mọi thẻ phạt và 30 phút học bù mới được giải trí.")
@@ -109,18 +92,24 @@ fun RulesPage(model: AppModel) {
             Line("Hết giờ thì dừng, phần đã làm vẫn tính. Không qua cũng không bị phạt.")
             Table(listOf("Loại", "Quỹ giờ"), ChallengeType.entries.map { listOf(it.label, "${it.minutes} phút") })
         }
-        Chapter("Khi nào bị reset", Icon.WARN) {
-            Line("Reset là xóa sạch và chơi lại từ Ngày 1. Xét lúc tổng kết, khi có một trong bốn điều:")
+        Chapter("Trang bị", Icon.SHIELD) {
+            Line("Mỗi lần lên hạng mở một món trang bị. Mặc vào ô trang bị trong túi thì chỉ số hiện ra được cộng thêm. Trang bị không đổi luật, không giảm phạt.")
+            Table(listOf("Trang bị", "Từ hạng", "Cộng"), Gear.entries.map { listOf(it.label, it.rank.letter, "${it.bonus.strength}/${it.bonus.wisdom}/${it.bonus.discipline}") })
+            Line("Ba số ở cột cuối là Thể lực, Trí tuệ, Kỷ luật.")
+        }
+        Chapter("Lỗi nặng và reset", Icon.WARN) {
+            Line("App không bao giờ tự reset. Lúc tổng kết mà có một trong bốn lỗi nặng thì mở Vùng trừng phạt:")
             Line("1. XP bị trừ về 0.")
             Line("2. Nợ phạt của một loại chạm trần.")
             Line("3. Có bữa chính không ăn.")
             Line("4. Cả ngày không học chính, mà không hoãn, không có bài sắp nộp, không ốm.")
-            Line("Mất: XP, cấp, chỉ số, vật phẩm, danh hiệu, thẻ phạt. Giữ: mức ăn, mức tập, cân nặng, món quen, bảng xếp hạng.")
+            Line("Muốn về Ngày 1 thì bấm Reset trong Cài đặt. Mất XP, cấp, chỉ số, vật phẩm, trang bị, thẻ phạt. Giữ mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè.")
         }
         Chapter("Bảng xếp hạng", Icon.BOARD) {
             Line("8 người chơi ảo sống ở nhiều múi giờ, mỗi người có lịch học và tính cách riêng.")
             Line("Mỗi ngày chia 8 ca, mỗi ca 3 giờ. Hệ thống đọc bảng số ngẫu nhiên để biết ca đó họ học thế nào, rồi cộng hoặc trừ điểm.")
             Line("Điểm được tính khi mở hệ thống đầu ngày, khi tổng kết và khi mở bảng xếp hạng.")
+            Line("Bạn bè thêm bằng mã kết bạn cũng đứng trong bảng, theo điểm trong mã họ gửi gần nhất.")
         }
         Chapter("An toàn", Icon.SHIELD) {
             Line("Không bao giờ phạt bằng nhịn ăn, thức khuya, dậy sớm hơn, gây đau hay tiền bạc.")
@@ -136,9 +125,9 @@ private fun Chapter(title: String, icon: Icon, start: Boolean = false, content: 
     Plate {
         TapRow({ open = !open }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Glyph(icon, if (open) Ink.Brass else Ink.Soft, 24.dp)
+                Glyph(icon, if (open) Ink.Gold else Ink.Soft, 24.dp)
                 Spacer(Modifier.width(13.dp))
-                CutText(title, Type.Head, if (open) Ink.Brass else Ink.Bright, Modifier.weight(1f), maxLines = 2)
+                Label(title, Type.Head, if (open) Ink.Gold else Ink.Bright, Modifier.weight(1f), maxLines = 2)
                 Glyph(if (open) Icon.MINUS else Icon.PLUS, Ink.Faint, 18.dp)
             }
         }
@@ -163,7 +152,7 @@ private fun Table(head: List<String>, rows: List<List<String>>, first: Float = 0
                     Txt(cell, if (i == 0) Type.SmallStrong else if (k == 0) Type.Body else Type.Strong, if (i == 0) Ink.Soft else Ink.Text, Modifier.weight(share))
                 }
             }
-            if (i < rows.size) Groove()
+            if (i < rows.size) InkLine()
         }
     }
 }

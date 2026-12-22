@@ -18,47 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import vn.hethong.app.ui.metal.Choices
-import vn.hethong.app.ui.metal.CutText
-import vn.hethong.app.ui.metal.Field
-import vn.hethong.app.ui.metal.Finish
-import vn.hethong.app.ui.metal.Icon
-import vn.hethong.app.ui.metal.Ink
-import vn.hethong.app.ui.metal.Key
-import vn.hethong.app.ui.metal.Plate
-import vn.hethong.app.ui.metal.Pocket
-import vn.hethong.app.ui.metal.Stepper
-import vn.hethong.app.ui.metal.Stud
-import vn.hethong.app.ui.metal.SwitchLine
-import vn.hethong.app.ui.metal.Tag
-import vn.hethong.app.ui.metal.Txt
-import vn.hethong.app.ui.metal.Type
-import vn.hethong.core.AnswerFormat
-import vn.hethong.core.CodeChapter
-import vn.hethong.core.Exercise
-import vn.hethong.core.Mark
-import vn.hethong.core.MathChapter
-import vn.hethong.core.MathMarkup
-import vn.hethong.core.MissionId
-import vn.hethong.core.Rules
-import vn.hethong.core.SessionKind
-import vn.hethong.core.StudyLog
-import vn.hethong.core.StudyRequest
-import vn.hethong.core.Subject
-import vn.hethong.core.answer
-import vn.hethong.core.answerQuick
-import vn.hethong.core.cancelSession
-import vn.hethong.core.carriedTo
-import vn.hethong.core.checkEnglish
-import vn.hethong.core.clockText
-import vn.hethong.core.dayMonth
-import vn.hethong.core.finishStudy
-import vn.hethong.core.mainSubject
-import vn.hethong.core.needsPhoto
-import vn.hethong.core.recordOrPreview
-import vn.hethong.core.startStudy
-import vn.hethong.core.studySession
-import vn.hethong.core.title
+import vn.hethong.app.ui.craft.*
+import vn.hethong.core.*
 
 /** Môn học chính có thể đổi sang khi có bài sắp đến hạn. */
 private val DEADLINE_SUBJECTS = listOf(Subject.TRIET, Subject.TOAN, Subject.VE, Subject.LAP_TRINH, Subject.DO_HOA, Subject.TIENG_ANH, Subject.KHAC)
@@ -101,7 +62,7 @@ fun StartStudySheet(model: AppModel, ask: Sheet.StartStudy) {
     SheetFrame(model, title, "Đủ ${Rules.MIN_STUDY_MINUTES} phút mới nhận \"xong\". Giờ tính từ lúc bấm bắt đầu.") {
         when {
             ask.kind == SessionKind.HOC -> {
-                CutText(if (deadline) "Bài ${subject.label} sắp đến hạn" else "Hôm nay: ${planned.label}", Type.Head, Ink.Bright)
+                Label(if (deadline) "Bài ${subject.label} sắp đến hạn" else "Hôm nay: ${planned.label}", Type.Head, Ink.Bright)
                 SwitchLine("Có bài hoặc dự án sắp đến hạn", deadline, note = "Đổi sang môn khác, không giao bài, nộp ảnh tiến độ.") {
                     deadline = it
                     if (!it) subject = planned
@@ -110,7 +71,7 @@ fun StartStudySheet(model: AppModel, ask: Sheet.StartStudy) {
             }
             side && owed?.subject == null -> Choices(listOf(Subject.LAP_TRINH, Subject.DO_HOA), subject, { it.label }, { subject = it })
             ask.kind == SessionKind.VUNG_PHAT -> Choices(DEADLINE_SUBJECTS, subject, { it.label }, { subject = it })
-            else -> CutText(subject.label, Type.Head, Ink.Bright)
+            else -> Label(subject.label, Type.Head, Ink.Bright)
         }
         if (graded) {
             Choices(listOf(false, true), own, { if (it) "Bài của lớp" else "Hệ thống giao bài" }, { own = it })
@@ -121,7 +82,7 @@ fun StartStudySheet(model: AppModel, ask: Sheet.StartStudy) {
                     Stepper(ownCount, { ownCount = it }, 1..20, describe = "1 bài")
                 }
             } else {
-                CutText("Chương", Type.Label, Ink.Soft)
+                Label("Chương", Type.Label, Ink.Soft)
                 if (subject == Subject.TOAN) Choices(MathChapter.entries, math, { it.label }, { math = it })
                 else Choices(CodeChapter.entries, code, { it.label }, { code = it })
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,7 +108,7 @@ fun StartStudySheet(model: AppModel, ask: Sheet.StartStudy) {
                     model.open(Page.Study)
                 }
             },
-            Modifier.fillMaxWidth(), Finish.BRASS, Icon.BOOK,
+            Modifier.fillMaxWidth(), Finish.GOLD, Icon.BOOK,
         )
     }
 }
@@ -189,9 +150,9 @@ fun StudyPage(model: AppModel) {
                         if (session.exercises.isNotEmpty() || model.quickQuestions().isNotEmpty()) model.open(Page.LessonResult)
                     }
                 },
-                Modifier.fillMaxWidth(), Finish.BRASS, if (ready) Icon.CHECK else Icon.LOCK, enabled = ready && !missingPhoto,
+                Modifier.fillMaxWidth(), Finish.GOLD, if (ready) Icon.CHECK else Icon.LOCK, enabled = ready && !missingPhoto,
             )
-            if (ready && missingPhoto) Txt("Còn thiếu 1 ảnh của buổi này.", Type.Small, Ink.Brass)
+            if (ready && missingPhoto) Txt("Còn thiếu 1 ảnh của buổi này.", Type.Small, Ink.Gold)
         },
     ) {
         Plate { SessionClock(session, model.tick) }
@@ -220,14 +181,14 @@ fun StudyPage(model: AppModel) {
         if (photo) Plate { PhotoRow(model, STUDY_PHOTO, if (session.deadline) "Ảnh tiến độ bài làm" else if (session.ownProblems) "Ảnh bài giải" else "Ảnh ghi chép hoặc bài vẽ của buổi này") }
         ConfirmKey(
             "Hủy buổi học", "Hủy thì mất số phút đã học. Chưa tính lỗi, còn học lại được trước khi tổng kết.",
-            { model.act { cancelSession(session) }; model.close(Page.Study) }, Modifier.fillMaxWidth(), Finish.RUST, compact = true,
+            { model.act { cancelSession(session) }; model.close(Page.Study) }, Modifier.fillMaxWidth(), Finish.RED, compact = true,
         )
     }
 }
 
 @Composable
 private fun LevelTag(e: Exercise) {
-    if (e.format != AnswerFormat.PHOTO) Tag(if (e.level <= 1) "dễ" else if (e.level == 2) "vừa" else "khó", if (e.level <= 1) Ink.Soft else if (e.level == 2) Ink.Text else Ink.Brass)
+    if (e.format != AnswerFormat.PHOTO) Tag(if (e.level <= 1) "dễ" else if (e.level == 2) "vừa" else "khó", if (e.level <= 1) Ink.Soft else if (e.level == 2) Ink.Text else Ink.Gold)
 }
 
 /** Câu hỏi nhanh chưa trả lời của hôm nay. */
@@ -246,7 +207,7 @@ fun LessonResultPage(model: AppModel) {
     val right = lesson?.exercises?.count { it.isRight() } ?: 0
     PageFrame(
         lesson?.let { "Đúng $right/${it.exercises.size} bài" } ?: "Câu hỏi nhanh", { model.back() }, note = lesson?.subject?.label,
-        bottom = { Key("Về màn chính", { model.show(Tab.TODAY) }, Modifier.fillMaxWidth()) },
+        bottom = { Key("Về nhiệm vụ", { model.show(Tab.QUESTS) }, Modifier.fillMaxWidth()) },
     ) {
         quick.forEach { (mission, log) ->
             val ask = log.quickAsk!!
@@ -257,7 +218,7 @@ fun LessonResultPage(model: AppModel) {
                         ask.choices.forEach { c -> Key(c, { model.act { answerQuick(mission, c) } }, Modifier.fillMaxWidth(), compact = true) }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Stud(if (log.quick == true) Mark.DONE else Mark.MISSED)
+                            Tick(if (log.quick == true) Mark.DONE else Mark.MISSED)
                             Spacer(Modifier.width(12.dp))
                             Txt("${ask.given}", Type.Strong, Ink.Text)
                         }
@@ -268,11 +229,11 @@ fun LessonResultPage(model: AppModel) {
         }
         if (lesson != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CutText("Chuỗi đúng ${s.rightStreak}", Type.Head, Ink.Brass, Modifier.weight(1f))
+                Label("Chuỗi đúng ${s.rightStreak}", Type.Head, Ink.Gold, Modifier.weight(1f))
                 Txt("đúng liên tiếp càng dài, Trí tuệ càng tăng", Type.Small, Ink.Soft)
             }
             lesson.exercises.forEachIndexed { i, e ->
-                Plate(title = "Bài ${i + 1}", trailing = { Stud(if (e.isRight()) Mark.DONE else Mark.MISSED) }) {
+                Plate(title = "Bài ${i + 1}", trailing = { Tick(if (e.isRight()) Mark.DONE else Mark.MISSED) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Question(e)
                         if (e.format != AnswerFormat.PHOTO) {
@@ -310,6 +271,6 @@ fun EnglishSheet(model: AppModel) {
                 model.clearPhotos(ENGLISH_PHOTO)
                 model.sheet = null
             }
-        }, Modifier.fillMaxWidth(), Finish.BRASS, Icon.ENGLISH, enabled = !need)
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.ENGLISH, enabled = !need)
     }
 }
