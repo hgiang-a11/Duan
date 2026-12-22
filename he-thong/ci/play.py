@@ -2,6 +2,7 @@
 
 Dùng: play.py <mức API> <thư mục ảnh> <file APK>. Mã thoát 0 khi mọi bước đều chạy đúng.
 """
+import re
 import sys
 import time
 import traceback
@@ -439,9 +440,14 @@ def ngay_hom_sau():
 def bam_lung_tung():
     """Công cụ monkey của Android bấm bừa vào app: không được sập, không được đơ."""
     phone.open_app()
-    said = phone.sh(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 90 -s 21 {1500 if phone.api < 33 else 700}", timeout=420)
-    if any(word in said for word in ("CRASH", "NOT RESPONDING", "aborted")) or "Events injected" not in said:
+    many = 1500 if phone.api < 33 else 700
+    # App khác sập thì vẫn bấm tiếp; app mình sập hay đơ thì ngoài chỗ này, nhật ký máy cũng cho biết.
+    said = phone.sh(
+        f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-flip 0 --ignore-crashes --ignore-timeouts --throttle 90 -s 21 {many}", timeout=420)
+    if re.search(rf"(CRASH|NOT RESPONDING): {re.escape(PKG)}", said):
         phone.fail("bấm bừa làm app hỏng: " + said[-600:].replace("\n", " / "))
+    if f"Events injected: {many}" not in said:
+        phone.fail("chưa bấm đủ số lần: " + said[-400:].replace("\n", " / "))
     phone.open_app()
     phone.shot("sau-khi-bam-lung-tung", 2)
 
@@ -480,6 +486,9 @@ def main():
             # Máy ảo tắt thì những gì báo hỏng ngay trước đó không đáng tin: bỏ đi, bật lại máy và chơi lại bước này.
             del phone.problems[before:]
             phone.revive()
+        if fn is lan_dau and phone.problems:
+            phone.note("không qua được phần thiết lập, chơi tiếp cũng vô ích")
+            break
     print(f"xong, {len(phone.problems)} lỗi, máy ảo tự tắt {phone.deaths} lần")
     return 1 if phone.problems else 0
 

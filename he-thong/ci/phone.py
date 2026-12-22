@@ -148,6 +148,7 @@ class Phone:
             node = self.find(text, seconds, exact, last)
         if node is None:
             raise Missing(f"không thấy \"{text}\"; đang có: {' | '.join(self.texts())[:900]}")
+        node = self.uncovered(text, node, exact, last)
         self.touch(*self.center(node))
         self.note(f"chạm {text}")
         time.sleep(0.8)
@@ -184,6 +185,23 @@ class Phone:
                 before = now
                 self.swipe(up)
         return None
+
+    def uncovered(self, text, node, exact, last):
+        """Bảng tin của app đang che chỗ cần chạm thì chờ nó tự đi, như người dùng vẫn làm."""
+        for turn in range(14):
+            nodes = self.dump()
+            now = self.match(nodes, text, exact, last)
+            if now is None:
+                return node
+            node = now
+            x, y = self.center(node)
+            boxes = [self.box(n) for n in nodes[nodes.index(node) + 1:] if n.get("clickable") == "true"]
+            if not any(left <= x <= right and top <= y <= bottom for left, top, right, bottom in boxes):
+                break
+            if turn == 0:
+                self.note(f"có thứ đang che \"{text}\", chờ nó đi")
+            time.sleep(1)
+        return node
 
     def away_from_edge(self, text, node, exact, last):
         """Thanh phím dưới che phần cuối trang: kéo chữ vào giữa màn rồi mới chạm."""
@@ -353,9 +371,14 @@ class Phone:
         with open(f"{self.out}/logcat.txt", "a") as f:
             f.write(f"\n===== {step} =====\n{text}")
         self.adb("logcat", "-b", "all", "-c")
-        for block in re.findall(r"FATAL EXCEPTION.*?(?=\n(?!.*AndroidRuntime))", text, re.S):
-            if PKG in block:
-                self.fail(f"app sập ở bước {step}: " + block[:1500].replace("\n", " / "))
+        crash = [line.split("AndroidRuntime:", 1)[1].strip() for line in text.splitlines() if "AndroidRuntime:" in line]
+        for i, line in enumerate(crash):
+            # App khác sập (bàn phím mẫu của Android 8 chẳng hạn) thì không phải lỗi của mình.
+            if line.startswith("FATAL EXCEPTION") and any(f"Process: {PKG}," in near for near in crash[i + 1:i + 3]):
+                self.fail(f"app sập ở bước {step}: " + " / ".join(crash[i:i + 16])[:1500])
+        # Sập ở phần đồ họa của máy thì không có dòng AndroidRuntime, chỉ có am_crash.
+        if not any("app sập" in said for said in self.problems) and re.search(rf"am_crash.*{re.escape(PKG)}", text):
+            self.fail(f"app sập ở bước {step}: " + " / ".join(line[:300] for line in text.splitlines() if "am_crash" in line or "Fatal signal" in line)[:1200])
         if re.search(rf"ANR in {re.escape(PKG)}|am_anr.*{re.escape(PKG)}", text):
             self.fail(f"app bị đơ ở bước {step}")
         words = ("Fatal signal", "am_crash", "am_anr", "am_kill", "am_proc_died", "am_proc_start", "Force finishing", "has died", ">>> ")

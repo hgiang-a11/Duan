@@ -90,7 +90,7 @@ jobs:
         run: cat he-thong/app/build/reports/lint-results-release.txt || true
 
   emulator:
-    name: Chơi thử trên Android ${{ matrix.api }} (${{ matrix.gpu }})
+    name: Chơi thử trên Android ${{ matrix.api }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -98,16 +98,13 @@ jobs:
       fail-fast: false
       matrix:
         # 26 là đời thấp nhất app chạy được, 33 là đời đầu có mặt thép chi tiết, 35 là đời app nhắm tới.
-        # Bộ vẽ giả lập swiftshader_indirect đã ngừng bảo trì, gặp mặt thép trên Android 13, 14 thì tự sập: đang so hai bộ thay nó.
+        # Từ Android 11 dùng bộ vẽ giả lập lavapipe: swiftshader_indirect đã ngừng bảo trì, gặp mặt thép chi tiết thì tự sập.
         include:
           - { api: 26, gpu: swiftshader_indirect }
           - { api: 30, gpu: lavapipe }
           - { api: 33, gpu: lavapipe }
-          - { api: 33, gpu: swangle }
           - { api: 34, gpu: lavapipe }
-          - { api: 34, gpu: swangle }
           - { api: 35, gpu: lavapipe }
-          - { api: 35, gpu: swangle }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -134,7 +131,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: may-ao-${{ matrix.api }}-${{ matrix.gpu }}
+          name: may-ao-${{ matrix.api }}
           path: artifacts/may-ao
           if-no-files-found: warn
           retention-days: 14

@@ -122,8 +122,9 @@ fun SystemApp(model: AppModel, shop: Workshop, light: Light) = BoxWithConstraint
                 }
                 SheetHost(model) { SheetOf(model, it) }
             }
-            model.levelUp?.let { LevelUpShow(model, it) }
-            NewsHost(model, lifted = model.state != null && model.pages.isEmpty() && model.sheet == null)
+            // Đang mở màn lên cấp thì tin đợi, đóng lại rồi mới hiện.
+            val risen = model.levelUp
+            if (risen != null) LevelUpShow(model, risen) else NewsHost(model)
         }
     }
 }
@@ -430,11 +431,16 @@ private fun Knob(modifier: Modifier, onClick: () -> Unit) {
 // Bảng tin Hệ thống
 // ---------------------------------------------------------------------------
 
+/**
+ * Tin mới nổi ngay trên hàng phím đáy. Lúc thiết lập hoặc đang mở tờ trượt, phím chính nằm sát đáy màn
+ * nên tin hạ từ trên xuống, không che phím.
+ */
 @Composable
-private fun BoxScope.NewsHost(model: AppModel, lifted: Boolean) {
+private fun BoxScope.NewsHost(model: AppModel) {
     val item = model.news.firstOrNull() ?: return
     val safe = safeArea()
     key(item.id) {
+        val above = remember { model.state == null || model.sheet != null }
         val show = remember { Animatable(0f) }
         var leaving by remember { mutableStateOf(false) }
         LaunchedEffect(leaving) {
@@ -448,9 +454,9 @@ private fun BoxScope.NewsHost(model: AppModel, lifted: Boolean) {
             }
         }
         Box(
-            Modifier.align(Alignment.BottomCenter).widthIn(max = WIDE).fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = safe.calculateBottomPadding() + if (lifted) 88.dp else 12.dp)
-                .graphicsLayer { translationY = (1f - show.value) * 60.dp.toPx(); alpha = (show.value * 1.5f).coerceIn(0f, 1f) }
+            Modifier.align(if (above) Alignment.TopCenter else Alignment.BottomCenter).aboveKeyboard().widthIn(max = WIDE).fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = safe.calculateTopPadding() + 10.dp, bottom = safe.calculateBottomPadding() + 88.dp)
+                .graphicsLayer { translationY = (1f - show.value) * (if (above) -60 else 60).dp.toPx(); alpha = (show.value * 1.5f).coerceIn(0f, 1f) }
                 .steel(Cut.Plate.copy(radius = 16.dp, depth = 9.dp, bevel = 2.6.dp, gloss = 0.75f))
                 .clickable(remember { MutableInteractionSource() }, null) { leaving = true }
                 .pointerInput(Unit) { detectDragGestures(onDragStart = { leaving = true }) { _, _ -> } }
