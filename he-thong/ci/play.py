@@ -10,7 +10,7 @@ from phone import PKG, Dead, Missing, Phone
 
 DAY = "2026-12-22"
 NEXT = "2026-12-23"
-phone = Phone(int(sys.argv[1]), sys.argv[2])
+phone = Phone(int(sys.argv[1]), sys.argv[2], sys.argv[3])
 STEPS = []
 
 
@@ -465,10 +465,7 @@ def play(fn):
 
 def main():
     phone.prepare()
-    said = phone.adb("install", "-r", sys.argv[3], timeout=180).decode("utf-8", "replace")
-    if "Success" not in said:
-        phone.fail(f"không cài được APK: {said[-400:]}")
-        return 1
+    phone.install()
     phone.adb("logcat", "-b", "all", "-c")
     for fn in STEPS:
         phone.keep()

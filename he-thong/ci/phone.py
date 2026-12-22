@@ -23,9 +23,10 @@ class Dead(Exception):
 
 
 class Phone:
-    def __init__(self, api, out):
+    def __init__(self, api, out, apk):
         self.api = api
         self.out = out
+        self.apk = apk
         self.count = 0
         self.deaths = 0
         self.clock = None
@@ -263,7 +264,17 @@ class Phone:
         with open(f"{self.out}/bat-lai-{self.deaths}.txt", "wb") as log:
             subprocess.Popen([f"{home}/emulator/emulator", *EMULATOR.split()], stdout=log, stderr=log, start_new_session=True)
         self.prepare()
+        self.install()
         self.give_back()
+
+    def install(self):
+        """Cài app nếu chưa có. Máy ảo tắt đột ngột ngay sau khi cài thì lúc bật lại có khi mất app."""
+        if "package:" in self.sh(f"pm path {PKG}"):
+            return
+        said = self.adb("install", "-r", self.apk, timeout=180).decode("utf-8", "replace")
+        if "Success" not in said:
+            raise SystemExit(f"không cài được APK: {said[-400:]}")
+        self.sh("sync", timeout=60)
 
     def keep(self):
         """Chép dữ liệu của app ra trước mỗi bước, để máy ảo có tắt giữa chừng thì chơi lại đúng từ đầu bước đó."""
