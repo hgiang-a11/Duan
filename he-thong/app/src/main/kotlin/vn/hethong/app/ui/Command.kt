@@ -68,7 +68,8 @@ fun CommandSheet(model: AppModel) {
             Spacer(Modifier.width(10.dp))
             IconKey(Icon.CLOSE, "Đóng", { model.sheet = null }, size = 42.dp)
         }
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 180.dp).verticalScroll(if (help) rememberScrollState() else scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val list = if (help) rememberScrollState() else scroll
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 180.dp).edgeShade(list).verticalScroll(list), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (help) CommandList { typed = it; help = false }
             else if (model.talk.isEmpty()) {
                 Txt("Gõ lệnh như nhắn tin, ví dụ:", Type.Body, Ink.Soft)

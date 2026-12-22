@@ -77,6 +77,7 @@ fun SetupScreen(model: AppModel) {
 @Composable
 private fun Hello(model: AppModel, start: (GameState) -> Unit, go: (Step) -> Unit) {
     val safe = safeArea()
+    val scroll = rememberScrollState()
     val light = LocalLight.current
     LaunchedEffect(Unit) {
         if (model.device.calm) return@LaunchedEffect
@@ -86,7 +87,7 @@ private fun Hello(model: AppModel, start: (GameState) -> Unit, go: (Step) -> Uni
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.widthIn(max = 460.dp).fillMaxWidth().edgeShade(scroll, top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding()).verticalScroll(scroll)
                 .padding(start = 24.dp, end = 24.dp, top = safe.calculateTopPadding() + 24.dp, bottom = safe.calculateBottomPadding() + 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

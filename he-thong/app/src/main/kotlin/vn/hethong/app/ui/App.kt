@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -42,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,6 +60,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -180,13 +184,36 @@ private fun SheetOf(model: AppModel, sheet: Sheet) = when (sheet) {
 // Khung màn hình
 // ---------------------------------------------------------------------------
 
+/**
+ * Phần đang cuộn qua mép thì chìm dần vào bóng tối: không bị cắt ngang, không chen vào đồng hồ và phím của máy.
+ * [top], [bottom] là bề cao vùng của máy ở hai mép; [bottom] = null thì đáy không cần. Chưa cuộn thì không có gì.
+ */
+internal fun Modifier.edgeShade(scroll: ScrollState, top: Dp = 0.dp, bottom: Dp? = null, side: Dp = 0.dp): Modifier = drawWithContent {
+    drawContent()
+    val soft = 24.dp.toPx()
+    fun shade(share: Float, bar: Dp, atTop: Boolean) {
+        if (share <= 0f) return
+        val solid = bar.toPx()
+        val tall = solid + 11.dp.toPx()
+        val stops = arrayOf(0f to Color.Black.copy(alpha = 0.88f * share), solid / tall to Color.Black.copy(alpha = 0.62f * share), 1f to Color.Transparent)
+        val from = if (atTop) 0f else size.height
+        drawRect(
+            Brush.verticalGradient(*stops, startY = from, endY = if (atTop) tall else size.height - tall),
+            Offset(side.toPx(), if (atTop) 0f else size.height - tall), Size(size.width - 2 * side.toPx(), tall),
+        )
+    }
+    shade((scroll.value / soft).coerceIn(0f, 1f), top, true)
+    if (bottom != null) shade(((scroll.maxValue - scroll.value) / soft).coerceIn(0f, 1f), bottom, false)
+}
+
 /** Khung cho 4 thẻ chính: cuộn được, chừa chỗ cho thanh phím dưới. */
 @Composable
 fun TabFrame(content: @Composable ColumnScope.() -> Unit) {
     val safe = safeArea()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize().edgeShade(scroll, top = safe.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = WIDE).fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState())
+            Modifier.widthIn(max = WIDE).fillMaxWidth().fillMaxHeight().verticalScroll(scroll)
                 .padding(start = 16.dp, end = 16.dp, top = safe.calculateTopPadding() + 12.dp, bottom = safe.calculateBottomPadding() + 104.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp), content = content,
         )
@@ -200,6 +227,7 @@ fun PageFrame(
     bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     val safe = safeArea()
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize().aboveKeyboard(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = WIDE).fillMaxSize()) {
             Row(
@@ -214,7 +242,7 @@ fun PageFrame(
                 trailing?.invoke()
             }
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                Modifier.weight(1f).fillMaxWidth().edgeShade(scroll, bottom = if (bottom == null) safe.calculateBottomPadding() else null).verticalScroll(scroll)
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (bottom == null) safe.calculateBottomPadding() + 28.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp), content = content,
             )
@@ -233,8 +261,10 @@ fun PageFrame(
 @Composable
 fun SheetFrame(model: AppModel, title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val safe = safeArea()
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = safe.calculateBottomPadding() + 20.dp),
+        Modifier.fillMaxWidth().edgeShade(scroll, bottom = safe.calculateBottomPadding(), side = 3.dp).verticalScroll(scroll)
+            .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = safe.calculateBottomPadding() + 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

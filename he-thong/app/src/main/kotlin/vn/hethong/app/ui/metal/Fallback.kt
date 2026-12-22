@@ -78,7 +78,11 @@ internal object Fallback {
         return screenColor(c(alloy.r), c(alloy.g), c(alloy.b))
     }
 
-    private const val STOPS = 14
+    /**
+     * Số đoạn của dải màu ngang. Tới 8 đoạn thì chip đồ họa nội suy ngay lúc tô; nhiều hơn thì Android 9 đến 12
+     * phải dựng riêng một ảnh dải màu cho từng tấm, ở từng khung hình khi cuộn. Lệch so với công thức gốc chưa tới 2/255.
+     */
+    private const val STOPS = 8
 
     fun ink(light: Light, alloy: Alloy, origin: Offset, screen: Float, size: Size, ambient: Float): Brush {
         val y = origin.y + size.height / 2

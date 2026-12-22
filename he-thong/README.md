@@ -13,7 +13,7 @@ nghiêng điện thoại thì vệt sáng chạy trên mặt thép.
 
 1. Mở app, chọn **Bắt đầu lượt mới**, hoặc **Chơi tiếp từ dự án chat** rồi dán dòng TỔNG KẾT mới nhất để mang XP, chỉ số, vật phẩm sang.
 2. Mỗi sáng bấm **Mở ngày**. Màn Hôm nay luôn chỉ ra việc cần làm lúc này.
-3. Buổi học và Tiếng Anh cần 1 ảnh: chụp ngay trong app hoặc chọn ảnh chụp hôm nay.
+3. Toán và lập trình: nhập đáp số ngay trong app. Các môn khác và Tiếng Anh cần 1 ảnh: chụp ngay trong app hoặc chọn ảnh chụp hôm nay.
 4. Tối bấm **Check cuối ngày** để chốt điểm, quay thẻ hoặc rút thẻ phạt.
 5. Núm tròn ở giữa là ô Lệnh: gõ như trong chat, có dấu hay không dấu đều được (`check ăn trưa cơm tấm`, `xong học`, `bxh`).
 
@@ -32,6 +32,8 @@ Số liệu của luật nằm ở `core/.../Catalog.kt`, lịch theo thứ ở 
 
 ## Những chỗ luật chưa ghi rõ, app hiểu như sau
 
+- App chạy không cần mạng nên không đọc được nội dung ảnh. Bữa ăn tính theo món đã chọn, món gõ chữ hoặc số kcal nhập thẳng.
+  Toán và lập trình chấm bằng đáp số nhập trong app, không đòi ảnh bài giải. Bài của lớp thì tự chấm từng bài rồi nộp ảnh.
 - Đúng giờ (+5 XP): bữa ăn trong khung hoặc lệch tối đa 30 phút; học, môn phụ, vận động, check cuối ngày lệch tối đa 60 phút.
 - Mở ngày muộn: việc đã qua giờ được bỏ qua, không tính lỗi.
 - Bấm xong học khi chưa đủ 30 phút: lần đầu nhắc, lần hai mới tính là check giả. Ảnh trùng cũng vậy.
@@ -47,7 +49,7 @@ Số liệu của luật nằm ở `core/.../Catalog.kt`, lịch theo thứ ở 
 ./gradlew :app:assembleRelease                # APK ở app/build/outputs/apk/release
 ```
 
-GitHub Actions (`.github/workflows/he-thong.yml`) làm hai việc trên rồi chơi thử trên máy ảo Android 8 và 14.
+GitHub Actions (`.github/workflows/he-thong.yml`) làm hai việc trên rồi chơi thử trên máy ảo của nhiều đời Android.
 
 **Khóa ký.** Android chỉ cho cài đè khi bản mới cùng khóa với bản đang cài. Đặt `HETHONG_KEYSTORE`, `HETHONG_KEYSTORE_PASSWORD`,
 `HETHONG_KEY_ALIAS`, `HETHONG_KEY_PASSWORD` thì APK ký bằng khóa đó (trên GitHub: đặt trong Secrets, riêng file khóa là

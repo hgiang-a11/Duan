@@ -258,7 +258,7 @@ fun LevelUpShow(model: AppModel, level: Int) {
         }
     }
     Box(
-        Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.88f * grow.value.coerceIn(0f, 1f))) }
+        Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.95f * grow.value.coerceIn(0f, 1f))) }
             .clickable(remember { MutableInteractionSource() }, null) { model.levelUp = null },
         contentAlignment = Alignment.Center,
     ) {
