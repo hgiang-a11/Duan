@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: he-thong-${{ github.ref }}
+  group: he-thong-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -136,27 +136,37 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  publish:
-    name: Cất kết quả chạy thử
-    needs: [build, emulator]
-    if: always() && needs.build.result == 'success'
+  # Hai việc dưới chỉ để kiểm tra: đưa file đóng gói và ảnh chụp lên bản phát hành he-thong-ci. APK ở đó ký bằng khóa tạm.
+  keep_apk:
+    name: Cất file đóng gói
+    needs: build
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: he-thong-apk
           path: tai
-      - name: Đưa lên bản phát hành he-thong-ci (chỉ để kiểm tra, không phải bản để cài)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          TAG=he-thong-ci
-          mkdir -p len
-          cp tai/he-thong-apk/he-thong.apk len/he-thong-chay-thu.apk
-          echo "$GITHUB_SHA $GITHUB_RUN_ID may-ao=${{ needs.emulator.result }}" > len/lan-chay.txt
-          mkdir -p anh && for d in tai/may-ao-*; do [ -d "$d" ] && cp -r "$d"/. anh/; done
-          (cd anh && zip -qr ../len/may-ao.zip .)
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
-            --title "HỆ THỐNG - kết quả chạy thử tự động" \
-            --notes "Ảnh chụp và nhật ký của lần chạy thử gần nhất trên máy ảo. File APK ở đây ký bằng khóa tạm, không phải bản để cài."
-          gh release upload "$TAG" len/* --clobber
+      - run: |
+          cp tai/he-thong.apk "he-thong-${GITHUB_SHA::7}.apk"
+          gh release upload he-thong-ci "he-thong-${GITHUB_SHA::7}.apk" --clobber
+
+  keep_shots:
+    name: Cất ảnh chạy thử
+    needs: emulator
+    if: always() && needs.emulator.result != 'skipped'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: may-ao-*
+          merge-multiple: true
+          path: anh
+      - run: |
+          (cd anh && zip -qr "../may-ao-${GITHUB_SHA::7}.zip" .)
+          gh release upload he-thong-ci "may-ao-${GITHUB_SHA::7}.zip" --clobber
