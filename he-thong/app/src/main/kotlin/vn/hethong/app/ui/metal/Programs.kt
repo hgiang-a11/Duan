@@ -77,9 +77,10 @@ half4 main(float2 xy) {
     float scratch = (s1 * 0.50 + s2 * 0.42 + s3 * 0.42) * uStreak;
 
     // Mép vát: mặt nghiêng đều, bo nhẹ ở hai mép để ánh sáng chuyển mềm.
+    // Phần giữa tấm không có mép vát nên bỏ qua, đỡ việc cho chip đồ họa.
     float2 dir = float2(0.0);
     float slope = 0.0;
-    if (uLift != 0.0) {
+    if (uLift != 0.0 && d > -uBevel) {
         float e = 0.75;
         dir = float2(roundBox(p + float2(e, 0.0), halfSize, uRadius) - roundBox(p - float2(e, 0.0), halfSize, uRadius),
                      roundBox(p + float2(0.0, e), halfSize, uRadius) - roundBox(p - float2(0.0, e), halfSize, uRadius));
@@ -99,7 +100,7 @@ half4 main(float2 xy) {
     face *= 1.0 + scratch * 1.0;
     float3 c = uTint * (uAmbient + 0.05 * scratch) + (uTint * 0.80 + 0.028) * face * uGloss;
 
-    if (uLift != 0.0) {
+    if (slope != 0.0) {
         // Mép vát đánh bóng: phản chiếu đèn và nền phòng tối.
         float3 n = normalize(float3(dir * slope * 1.05, 1.0));
         float3 eye = float3(0.0, 0.0, 1.0);
@@ -110,15 +111,14 @@ half4 main(float2 xy) {
         float3 edge = uTint * (0.012 + 0.95 * room * room) + 0.030 * room * room * room + (uTint * 0.9 + 0.17) * glint * 1.9;
         edge *= 1.0 + scratch * 0.3;
         c = mix(c, edge, abs(slope));
-
-        if (uLift < 0.0) {
-            // Hốc phay: thành hốc che đèn nên đáy có bóng đổ phía gần đèn.
-            float2 off = away * uDepth;
-            float cover = roundBox(p - off, halfSize - uBevel * 0.6, max(uRadius - uBevel * 0.6, 0.0));
-            float shade = smoothstep(-uDepth * 1.6, uDepth * 0.7, cover);
-            c *= mix(1.0, 0.13, shade * (1.0 - abs(slope) * 0.75));
-            c *= 0.62;
-        }
+    }
+    if (uLift < 0.0) {
+        // Hốc phay: thành hốc che đèn nên đáy có bóng đổ phía gần đèn.
+        float2 off = away * uDepth;
+        float cover = roundBox(p - off, halfSize - uBevel * 0.6, max(uRadius - uBevel * 0.6, 0.0));
+        float shade = smoothstep(-uDepth * 1.6, uDepth * 0.7, cover);
+        c *= mix(1.0, 0.13, shade * (1.0 - abs(slope) * 0.75));
+        c *= 0.62;
     }
     float cover = uLift == 0.0 ? 1.0 : clamp(0.6 - d, 0.0, 1.0);
     c += (float(uNoise.eval(xy * 1.7 + 13.0).r) - 0.5) * 0.0035;
