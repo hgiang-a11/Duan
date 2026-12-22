@@ -178,7 +178,7 @@ fun WorkoutPage(model: AppModel) {
         if (rec.sick != null || rec.unwell) Notice(Icon.SICK, "Hôm nay nghỉ tập", "Đã báo ốm hoặc không khỏe. Khỏe lại rồi tập tiếp.", Ink.Rust)
         s.eatingAdvice(model.now)?.let { Notice(Icon.MEAL, "Trước khi tập", it) }
         if (done == 0) Choices(WorkoutPlan.entries, plan, { it.title }, { run.reset(it) })
-        Plate(title = "Khởi động 3 phút") {
+        Plate(title = "Khởi động 5 phút") {
             Workouts.WARM_UP.forEachIndexed { i, text ->
                 TapRow({ if (i in run.warm) run.warm.remove(i) else run.warm.add(i); if (run.startedMs == 0L) run.startedMs = model.tick.epochMs }) {
                     Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {

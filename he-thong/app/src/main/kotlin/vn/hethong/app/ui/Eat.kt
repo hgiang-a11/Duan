@@ -77,7 +77,7 @@ fun readBites(text: String, saved: List<SavedDish>): Pair<List<Bite>, List<Strin
 
 /** Chọn món: gõ câu, chạm món gợi ý, chỉnh số lượng. */
 @Composable
-fun FoodPicker(model: AppModel, bites: SnapshotStateList<Bite>, unknown: SnapshotStateList<String>) {
+fun FoodPicker(model: AppModel, bites: SnapshotStateList<Bite>, unknown: SnapshotStateList<String>, snack: Boolean = false) {
     val saved = model.game.dishes
     var typed by remember { mutableStateOf("") }
 
@@ -99,9 +99,9 @@ fun FoodPicker(model: AppModel, bites: SnapshotStateList<Bite>, unknown: Snapsho
             IconKey(Icon.PLUS, "Thêm món vừa gõ", { take() }, size = 50.dp, enabled = typed.isNotBlank())
         }
         val word = typed.substringAfterLast(',').substringAfterLast('+').replace(Regex("[\\d.,/]+"), " ").trim()
-        val ideas: List<Bite> = remember(word, saved) {
+        val ideas: List<Bite> = remember(word, saved, snack) {
             val mine = saved.filter { word.isEmpty() || it.name.contains(word, ignoreCase = true) }.map { Bite(it.name, "", it.kcal, it.protein) }
-            val table = if (word.isEmpty()) STARTERS.mapNotNull { n -> Foods.ALL.firstOrNull { it.name == n } } else Foods.search(word)
+            val table = if (word.isEmpty()) (if (snack) SNACKS else STARTERS).mapNotNull { n -> Foods.ALL.firstOrNull { it.name == n } } else Foods.search(word)
             (mine.take(6) + table.filter { f -> mine.none { it.name == f.name } }.map { Bite(it.name, it.unit, it.kcal, it.protein) }).take(8)
         }
         if (ideas.isNotEmpty()) {
@@ -148,6 +148,9 @@ fun FoodPicker(model: AppModel, bites: SnapshotStateList<Bite>, unknown: Snapsho
 
 /** Món gợi ý khi chưa gõ gì. */
 private val STARTERS = listOf("Cơm trắng", "Trứng gà", "Phở bò", "Bánh mì thịt", "Xôi", "Sữa tươi", "Chuối")
+
+/** Bữa phụ và bữa bù: món nhỏ, rẻ, nhiều năng lượng của mục 7.2. */
+private val SNACKS = listOf("Sữa tươi", "Chuối", "Bánh mì không", "Bơ đậu phộng", "Đậu phộng", "Khoai lang", "Sữa đậu nành", "Xôi")
 
 @Composable
 private fun UnknownDish(name: String, onAdd: (Int, Boolean, Boolean) -> Unit, onDrop: () -> Unit) {
@@ -216,7 +219,7 @@ fun EatSheet(model: AppModel, ask: Sheet.Eat) {
         if (hide) {
             Choices(listOf(100, 70, 40), share, { if (it == 100) "Ăn đủ suất" else if (it == 70) "Gần đủ" else "Ăn được ít" }, { share = it })
         } else {
-            FoodPicker(model, bites, unknown)
+            FoodPicker(model, bites, unknown, snack = !meal.main)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Txt("Hoặc nhập thẳng số kcal", Type.Body, Ink.Soft, Modifier.weight(1f))
                 Field(direct, { direct = it.filter(Char::isDigit).take(4) }, Modifier.width(132.dp), "0", Type.Head, number = true, unit = "kcal", describe = "Số kcal nhập thẳng")
@@ -279,7 +282,7 @@ fun ExtraSheet(model: AppModel) {
     val kcal = bites.sumOf { it.kcal }
     SheetFrame(model, "Bữa bù trước khi ngủ", "Không phải phạt, không đổi kết quả tổng kết.") {
         Txt("Gợi ý: ${Foods.SNACK_IDEAS.joinToString(", ")}.", Type.Body, Ink.Soft)
-        FoodPicker(model, bites, unknown)
+        FoodPicker(model, bites, unknown, snack = true)
         Key("Ghi bữa bù", {
             model.act { checkExtra(kcal, bites.joinToString(" + ") { it.text }) }
             model.sheet = null

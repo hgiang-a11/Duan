@@ -25,6 +25,9 @@ interface Device {
     val fullMetal: Boolean
     val hasTilt: Boolean
 
+    /** Hãng máy hay tự tắt app chạy nền, làm mất lời nhắc nếu người chơi không cho phép. */
+    val stopsApps: Boolean
+
     fun buzz(kind: Buzz)
     /** Ảnh chụp xong được gửi về [AppModel.photoArrived] với đúng [slot]. */
     fun camera(slot: String)

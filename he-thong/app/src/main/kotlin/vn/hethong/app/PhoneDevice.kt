@@ -81,6 +81,8 @@ class PhoneDevice(private val app: HeThongApp) : Device {
 
     override val hasTilt: Boolean by lazy { Tilt.sensorOf(app.getSystemService(Context.SENSOR_SERVICE) as SensorManager) != null }
 
+    override val stopsApps: Boolean = Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "huawei", "honor", "oneplus", "tecno", "infinix")
+
     override fun buzz(kind: Buzz) {
         val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         host?.window?.decorView?.performHapticFeedback(

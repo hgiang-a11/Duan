@@ -100,6 +100,7 @@ fun SettingsPage(model: AppModel) {
                     SwitchLine("Giờ học", o.remindStudy) { on -> model.options { it.copy(remindStudy = on) } }
                     SwitchLine("Vận động", o.remindMove) { on -> model.options { it.copy(remindMove = on) } }
                     SwitchLine("Tổng kết và thẻ phạt", o.remindNight) { on -> model.options { it.copy(remindNight = on) } }
+                    if (model.device.stopsApps) Txt("Hãng máy này hay chặn app nhắc giờ. Vào cài đặt máy, cho HỆ THỐNG tự khởi chạy và tắt tiết kiệm pin cho app.", Type.Small, Ink.Soft)
                 }
             }
         }

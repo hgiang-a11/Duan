@@ -203,7 +203,7 @@ fun PageFrame(
             ) {
                 if (onBack != null) IconKey(Icon.BACK, "Quay lại", onBack)
                 Column(Modifier.weight(1f)) {
-                    MetalText(title, Type.Title, maxLines = 2)
+                    MetalText(title, Type.Title, maxLines = 2, ambient = 0.52f)
                     if (note != null) Txt(note, Type.Small, Ink.Soft)
                 }
                 trailing?.invoke()
@@ -234,7 +234,7 @@ fun SheetFrame(model: AppModel, title: String, note: String? = null, content: @C
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                MetalText(title, Type.Title, maxLines = 2)
+                MetalText(title, Type.Title, maxLines = 2, ambient = 0.52f)
                 if (note != null) Txt(note, Type.Small, Ink.Soft)
             }
             Spacer(Modifier.width(10.dp))
