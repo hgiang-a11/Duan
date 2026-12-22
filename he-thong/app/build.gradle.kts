@@ -23,7 +23,8 @@ android {
         targetSdk = 35
         versionCode = 300
         versionName = "3.0.0"
-        testInstrumentationRunner = "android.app.Instrumentation"
+        // App chỉ có tiếng Việt, bỏ bản dịch của thư viện cho nhẹ.
+        resourceConfigurations += "vi"
     }
 
     signingConfigs {
@@ -63,10 +64,6 @@ android {
             isReturnDefaultValues = true
             isIncludeAndroidResources = true
         }
-    }
-    androidResources {
-        // App chỉ có tiếng Việt, bỏ bản dịch của thư viện cho nhẹ.
-        localeFilters += "vi"
     }
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "DebugProbesKt.bin", "kotlin-tooling-metadata.json", "/kotlin/**")
