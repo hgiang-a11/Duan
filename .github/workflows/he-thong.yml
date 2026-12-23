@@ -28,10 +28,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          # Cất sẵn thư viện đã tải cho các lần sau, kể cả khi không phải nhánh chính.
+          cache-read-only: false
 
       - name: Kiểm tra luật chơi và phần cất dữ liệu
         working-directory: he-thong
-        run: gradle :core:test :app:testDebugUnitTest --console=plain --stacktrace
+        run: bash ci/gradle.sh :core:test :app:testDebugUnitTest
 
       - name: Đóng gói APK
         working-directory: he-thong
@@ -46,7 +48,7 @@ jobs:
             echo "$HETHONG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/khoa.keystore"
             export HETHONG_KEYSTORE="$RUNNER_TEMP/khoa.keystore"
           fi
-          gradle :app:assembleRelease --console=plain --stacktrace
+          bash ci/gradle.sh :app:assembleRelease
 
       - name: Gom kết quả
         if: always()
@@ -85,7 +87,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - working-directory: he-thong
-        run: gradle :app:lintRelease --console=plain
+        run: bash ci/gradle.sh :app:lintRelease
       - if: always()
         run: cat he-thong/app/build/reports/lint-results-release.txt || true
 

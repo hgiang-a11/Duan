@@ -179,15 +179,19 @@ private fun ItemCell(thing: Thing, describe: String, modifier: Modifier, count: 
 
 /** Khung chung khi bấm vào một món: hình và tên ngang hàng nhau ở trên cùng, bên dưới là công dụng rồi nút dùng. */
 @Composable
-private fun ThingSheet(title: String, note: String, thing: Thing, about: String, content: @Composable ColumnScope.() -> Unit) {
-    val side = if (LocalTight.current) 70.dp else 88.dp
-    SheetFrame(title, note, lead = { Box(Modifier.size(side).cellFace(), contentAlignment = Alignment.Center) { ThingView(thing, side * 0.82f) } }) {
-        Column {
-            Label("Công dụng", Type.Label, Ink.Gold)
-            Txt(about, Type.Body, Ink.Text)
-        }
-        content()
+private fun ThingSheet(title: String, note: String, thing: Thing, about: String, content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, note, lead = { ThingLead(thing) }) {
+    Column {
+        Label("Công dụng", Type.Label, Ink.Gold)
+        Txt(about, Type.Body, Ink.Text)
     }
+    content()
+}
+
+/** Hình món đồ trong ô vuông, đứng ngang hàng với tên ở đầu khung. */
+@Composable
+fun ThingLead(thing: Thing) {
+    val side = if (LocalTight.current) 70.dp else 88.dp
+    Box(Modifier.size(side).cellFace(), contentAlignment = Alignment.Center) { ThingView(thing, side * 0.82f) }
 }
 
 @Composable
@@ -290,7 +294,7 @@ private fun EffectLine(e: Effect) = Row(Modifier.semantics(mergeDescendants = tr
 @Composable
 fun RewardSheet(model: AppModel) {
     val s = model.game
-    SheetFrame("Rương thưởng", if (s.rewardsWaiting > 0) "Còn ${s.rewardsWaiting} lượt chọn" else "Đã chọn hết") {
+    SheetFrame("Rương thưởng", if (s.rewardsWaiting > 0) "Còn ${s.rewardsWaiting} lượt chọn" else "Đã chọn hết", lead = { ThingLead(Thing.CHEST) }) {
         Item.REWARDS.forEachIndexed { i, item ->
             if (i > 0) InkLine()
             Row(verticalAlignment = Alignment.CenterVertically) {

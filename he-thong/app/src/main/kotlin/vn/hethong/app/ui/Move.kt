@@ -242,7 +242,8 @@ fun DeferSheet(model: AppModel, ask: Sheet.Defer) {
     var pick by remember { mutableStateOf(ask.mission ?: list.firstOrNull()?.id) }
     var reason by remember { mutableStateOf("") }
     val cards = s.item(Item.HOAN)
-    SheetFrame("Thẻ hoãn", "Dời 1 việc sang mai, không tính lỗi hôm nay. Mai phải làm, không hoãn tiếp được.") {
+    SheetFrame("Thẻ hoãn", if (cards > 0) "Đang có $cards" else "Đã dùng hết", lead = { ThingLead(Item.HOAN.thing) }) {
+        Txt("Dời 1 việc sang mai, không tính lỗi hôm nay. Mai phải làm, không hoãn tiếp được.", Type.Body, Ink.Text)
         if (list.isEmpty()) {
             Empty("Không còn việc nào hoãn được. Bữa ăn và check cuối ngày không hoãn được.")
             return@SheetFrame
