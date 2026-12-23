@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -338,7 +339,10 @@ private fun <T : Any> FrameHost(item: T?, onClose: () -> Unit, onBack: (() -> Un
     val dim = remember { Animatable(0f) }
     val pop = remember { Animatable(0f) }
     val tall = remember { IntArray(1) }
+    val focus = LocalFocusManager.current
     LaunchedEffect(item) {
+        // Đang gõ ở màn dưới mà mở khung thì bàn phím phải cất đi, không thì nó ép khung còn một nửa.
+        focus.clearFocus()
         if (item != null) {
             pop.snapTo(0f)
             shown = item

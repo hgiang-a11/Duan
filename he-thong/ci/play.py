@@ -34,6 +34,8 @@ def must(text, why, seconds=10):
 def home():
     """Về màn chính từ bất cứ đâu."""
     phone.open_app()
+    # Bàn phím che thanh dưới nhưng máy đọc vẫn thấy thanh đó, bấm vào là bấm nhầm phím chữ.
+    phone.hide_keyboard()
     for _ in range(6):
         nodes = phone.dump()
         # Đang mở khung thì máy đọc không thấy thanh dưới, nên thấy nút này là không còn khung nào.
@@ -531,6 +533,8 @@ def bam_lung_tung():
 def choi_lai():
     """Nút reset hỏi lại một lần rồi đưa về Ngày 1."""
     settings()
+    # Tiêu đề và phím cùng chữ "Reset": thấy tờ giấy kế dưới thì phím đã lộ ra, lấy cái nằm dưới.
+    phone.scroll_to("Về app", exact=True)
     phone.tap("Reset", exact=True, last=True)
     phone.shot("hoi-truoc-khi-reset")
     phone.tap("Đồng ý", exact=True, last=True)
