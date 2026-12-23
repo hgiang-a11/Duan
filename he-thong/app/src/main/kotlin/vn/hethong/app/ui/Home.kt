@@ -11,9 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +34,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.hethong.app.platform.picture
@@ -52,7 +49,7 @@ fun HomeScreen(model: AppModel) {
     val phase = model.phase
     TabFrame("${today.weekdayText()} ${today.dayMonth()}", clockText(now.minute)) {
         DayButton(model, phase)
-        LevelLine(s)
+        LevelLine(s.xp)
         if (s.clockTurnedBack(now)) {
             Notice(Icon.CLOCK, "Giờ điện thoại đang lùi", "Giờ máy sớm hơn lần mở trước. Chỉnh lại giờ tự động trong cài đặt điện thoại để Hệ thống tính đúng.")
         }
@@ -154,18 +151,20 @@ private fun DayButton(model: AppModel, phase: Phase) {
 
 /** Một dòng cấp số, cấp chữ và thanh kinh nghiệm. */
 @Composable
-fun LevelLine(s: GameState, modifier: Modifier = Modifier) {
-    val from = xpForLevel(s.level)
-    val to = xpForLevel(s.level + 1)
+fun LevelLine(xp: Int, modifier: Modifier = Modifier) {
+    val level = levelForXp(xp)
+    val rank = Rank.ofLevel(level)
+    val from = xpForLevel(level)
+    val to = xpForLevel(level + 1)
     CapFont(1.12f) { Row(modifier.fillMaxWidth(), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
-        LetterSeal(s.rank.letter, s.rank.dye, if (LocalWide.current < 350f) 44.dp else 54.dp, Modifier.semantics { contentDescription = "Cấp bậc ${s.rank.letter}" })
+        LetterSeal(rank.letter, rank.dye, if (LocalWide.current < 350f) 44.dp else 54.dp, Modifier.semantics { contentDescription = "Cấp bậc ${rank.letter}" })
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Heading("Cấp ${s.level}", if (LocalWide.current < 350f) Type.Head else Type.Title, Modifier.weight(1f))
-                Digits("${s.xp.grouped()} / ${to.grouped()} XP", Type.Label, Ink.Soft)
+                Heading("Cấp $level", if (LocalWide.current < 350f) Type.Head else Type.Title, Modifier.weight(1f))
+                Digits("${xp.grouped()} / ${to.grouped()} XP", Type.Label, Ink.Soft)
             }
             Spacer(Modifier.height(4.dp))
-            ProgressRail(((s.xp - from).toFloat() / (to - from)).coerceIn(0f, 1f), dye = Dye.GREEN, height = 17.dp, marks = 10)
+            ProgressRail(((xp - from).toFloat() / (to - from)).coerceIn(0f, 1f), dye = Dye.GREEN, height = 17.dp, marks = 10)
         }
     } }
 }
@@ -254,7 +253,7 @@ fun SessionClock(session: Session, tick: Moment) {
     Row(verticalAlignment = Alignment.Bottom) {
         Digits(clock(ms / 1000), Type.Huge, color = Ink.Bright)
         Spacer(Modifier.width(12.dp))
-        Label(if (ready) "đủ ${session.minMinutes} phút" else "xong từ ${clockText(session.readyAt(tick).minute)}", Type.Label, if (ready) Ink.Ok else Ink.Soft, Modifier.padding(bottom = 9.dp))
+        Label(if (ready) "đủ ${session.minMinutes} phút" else "xong từ ${clockText(session.readyAt(tick).minute)}", Type.Label, if (ready) Ink.Ok else Ink.Soft, Modifier.weight(1f).padding(bottom = 9.dp), maxLines = 2)
     }
     Spacer(Modifier.height(6.dp))
     ProgressRail((ms.toFloat() / need).coerceIn(0f, 1f), dye = if (ready) Dye.GREEN else Dye.GOLD)

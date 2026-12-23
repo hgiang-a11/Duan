@@ -7,7 +7,6 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,9 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -60,8 +57,8 @@ import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
 @Composable
-fun CalendarScreen(model: AppModel) {
-    TabFrame("Lịch", "Ngày ${model.game.dayNumber(model.today).coerceAtLeast(1)}, chơi từ ${model.game.cycle.startDate.fullDate()}") {
+fun CalendarPage(model: AppModel) {
+    PageFrame("Lịch", { model.back() }, note = "Ngày ${model.game.dayNumber(model.today).coerceAtLeast(1)}, chơi từ ${model.game.cycle.startDate.fullDate()}") {
         MonthPlate(model)
         TimetablePlate(model)
         WeightPlate(model)
@@ -96,7 +93,7 @@ private fun MonthPlate(model: AppModel) {
     Plate {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconKey(Icon.BACK, "Tháng trước", { month = month.minusMonths(1) }, size = 42.dp, enabled = month > first)
-            CapFont(1.1f) { Heading("Tháng ${month.monthValue}/${month.year}", if (LocalWide.current < 350f) Type.Head else Type.Title, Modifier.weight(1f), align = TextAlign.Center) }
+            CapFont(1.1f) { Heading((if (LocalWide.current < 330f) "" else "Tháng ") + "${month.monthValue}/${month.year}", if (LocalWide.current < 350f) Type.Head else Type.Title, Modifier.weight(1f), align = TextAlign.Center) }
             IconKey(Icon.NEXT, "Tháng sau", { month = month.plusMonths(1) }, size = 42.dp, enabled = month < last)
         }
         Spacer(Modifier.height(12.dp))

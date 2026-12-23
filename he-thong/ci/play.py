@@ -36,7 +36,8 @@ def home():
     phone.open_app()
     for _ in range(6):
         nodes = phone.dump()
-        if phone.match(nodes, "Màn chính", exact=True) is not None and phone.match(nodes, "Đóng tấm đang mở", exact=True) is None:
+        # Đang mở khung thì máy đọc không thấy thanh dưới, nên thấy nút này là không còn khung nào.
+        if phone.match(nodes, "Màn chính", exact=True) is not None:
             phone.tap("Màn chính", exact=True, scroll=False, sure=False)
             phone.quiet()
             return
@@ -77,10 +78,11 @@ def eat(mission, button, kcal, clock):
     booked(mission)
 
 
-def friend_code(ident, name, xp, today, streak, day):
-    """Mã kết bạn, viết lại theo đúng cách của app (FriendCode.of)."""
-    body = f"{ident}|{xp}|{today}|{streak}|{(datetime.date.fromisoformat(day) - datetime.date(1970, 1, 1)).days}|{name}".encode()
-    return "HT1-" + base64.urlsafe_b64encode(body + (zlib.crc32(body) & 0xFFFFFF).to_bytes(3, "big")).decode().rstrip("=")
+def friend_code(ident, name, xp, today, streak, day, face, age, job):
+    """Dòng cuối trong tin nhắn gửi ID, viết lại theo đúng cách của app (FriendCode.of)."""
+    days = (datetime.date.fromisoformat(day) - datetime.date(1970, 1, 1)).days
+    body = f"{ident}|{xp}|{today}|{streak}|{days}|{face}|{age}|{name}\n{job}".encode()
+    return "HT2-" + base64.urlsafe_b64encode(body + (zlib.crc32(body) & 0xFFFFFF).to_bytes(3, "big")).decode().rstrip("=")
 
 
 # ---------------------------------------------------------------------------
@@ -373,21 +375,28 @@ def tong_ket():
 @step
 def cac_man():
     home()
-    for name in ("Lịch", "Xếp hạng", "Túi"):
+    for name in ("Kết bạn", "Xếp hạng", "Túi"):
         phone.tap(name, exact=True, last=True, scroll=False)
         phone.shot(name, 2)
         phone.swipe()
         phone.shot(f"{name}-cuon", 0.6)
     home()
     phone.tap("Hồ sơ", exact=True, scroll=False)
-    must("Mã kết bạn của bạn", "bấm nút hồ sơ mà trang không mở")
+    must("Chép ID", "bấm nút hồ sơ mà khung không mở")
     phone.shot("ho-so")
-    if phone.scroll_to("Đăng nhập", exact=True) is None:
-        phone.fail("hồ sơ không có khung đăng nhập")
-    phone.shot("dang-nhap")
+    phone.tap("Sửa hồ sơ", exact=True)
+    phone.tap("Ninja", exact=True)
+    for name, words in (("Tuổi", "20"), ("Nghề nghiệp", "Tho moc")):
+        phone.tap(name, exact=True, last=True)
+        phone.type(words)
+        phone.hide_keyboard()
+    phone.shot("sua-ho-so")
+    phone.tap("Xong", exact=True, scroll=False)
+    must("20 tuổi · Tho moc", "sửa hồ sơ xong mà hồ sơ không đổi")
+    phone.shot("ho-so-moi")
     settings()
     phone.shot("cai-dat")
-    for name, inside in (("Lịch theo thứ", "Đổi thời khóa biểu"), ("Luật chơi", "Chạm vào từng mục"), ("Nhật ký", "mới nhất trước")):
+    for name, inside in (("Lịch", "chơi từ"), ("Lịch theo thứ", "Đổi thời khóa biểu"), ("Luật chơi", "Chạm vào từng mục"), ("Nhật ký", "mới nhất trước")):
         phone.tap(name, exact=True)
         must(inside, f"chạm {name} mà trang không mở")
         phone.shot(f"cd-{name}")
@@ -403,17 +412,29 @@ def cac_man():
 
 @step
 def ket_ban():
-    """Dán mã của bạn thì họ phải vào bảng xếp hạng."""
-    tab("Xếp hạng")
-    phone.tap("Kết bạn", exact=True)
-    phone.tap("Mã kết bạn", exact=True)
-    phone.type(friend_code("AB23CD45", "Minh", 5400, 120, 4, DAY))
+    """Tìm tên rồi kết bạn; dán tin nhắn của bạn thì họ phải vào bảng xếp hạng, chạm vào thì hiện hồ sơ của họ."""
+    tab("Kết bạn")
+    phone.tap("Tìm tên hoặc ID", exact=True)
+    phone.type("kevin")
     phone.hide_keyboard()
-    phone.shot("ket-ban")
-    phone.tap("Kết bạn", exact=True, last=True)
+    phone.shot("tim-ten")
+    phone.tap("Kết bạn với Kevin Tran", exact=True)
+    phone.tap("Xóa chữ đang tìm", exact=True, scroll=False)
+    must("Kevin Tran, cấp", "kết bạn xong mà không có trong danh sách bạn bè")
+    phone.tap("Tìm tên hoặc ID", exact=True)
+    phone.type(friend_code("AB23CD45", "Minh", 5400, 120, 4, DAY, "HIEP_SI", 19, "Sinh vien"))
+    phone.hide_keyboard()
+    phone.shot("dan-tin-nhan")
+    phone.tap("Kết bạn với Minh", exact=True)
+    must("Minh, cấp", "dán tin nhắn rồi kết bạn mà không có trong danh sách bạn bè")
+    phone.shot("ban-be")
+    tab("Xếp hạng")
     if phone.scroll_to("Minh, 5400 XP") is None:
         phone.fail("kết bạn xong mà bạn không vào bảng xếp hạng")
-    phone.shot("ban-trong-bang")
+    phone.shot("ban-trong-bang", 2)
+    phone.tap("Minh, 5400 XP")
+    must("19 tuổi · Sinh vien", "chạm vào bạn trên bảng mà không hiện hồ sơ")
+    phone.shot("ho-so-ban")
 
 
 @step
@@ -467,6 +488,9 @@ def xoay_va_chu_to():
     phone.sh("settings put system accelerometer_rotation 0")
     phone.sh("settings put system user_rotation 1")
     phone.shot("xoay-ngang", 3)
+    phone.tap("Hồ sơ", exact=True, scroll=False)
+    phone.shot("xoay-ngang-ho-so", 1)
+    phone.back()
     if not phone.alive():
         phone.fail("xoay máy thì app tắt")
     phone.sh("settings put system user_rotation 0")

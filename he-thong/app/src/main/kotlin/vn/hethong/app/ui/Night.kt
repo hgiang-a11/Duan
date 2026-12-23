@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -148,12 +147,13 @@ private fun rolling(from: Int, to: Int, run: Boolean, wait: Long): Int {
 fun ReportPage(model: AppModel, r: NightReport, fresh: Boolean) {
     val date = LocalDate.parse(r.date)
     val run = fresh && !model.device.calm
+    val done = { if (fresh) model.show(Tab.HOME) else model.back() }
     PageFrame(
-        "Ngày ${r.dayNumber}", { model.show(if (fresh) Tab.HOME else model.tab) }, note = "${date.weekdayText()} ${date.dayMonth()} · chốt ${clockText(r.closedAt)}",
+        "Ngày ${r.dayNumber}", done, note = "${date.weekdayText()} ${date.dayMonth()} · chốt ${clockText(r.closedAt)}",
         bottom = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Key("Chia sẻ", { model.device.share("Tổng kết Ngày ${r.dayNumber}", model.game.nightText(r)) }, Modifier.weight(1f), icon = Icon.SHARE, compact = true)
-                Key("Xong", { model.show(if (fresh) Tab.HOME else model.tab) }, Modifier.weight(1f), Finish.GOLD, compact = true)
+                Key("Xong", done, Modifier.weight(1f), Finish.GOLD, compact = true)
             }
         },
     ) {

@@ -1,51 +1,34 @@
 package vn.hethong.app.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
@@ -62,104 +45,73 @@ fun BoardScreen(model: AppModel) {
     val rows = model.raceRows()
     val me = rows.first { it.me }
     val above = rows.lastOrNull { it.xp > me.xp }
-    TabFrame("Xếp hạng", "Mùa ${model.game.race.season}, từ ${LocalDate.parse(model.game.race.seasonStart).dayMonth()}") {
-        Plate {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LetterSeal("${me.place}", placeDye(me.place), 78.dp)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Heading("Hạng ${me.place}/${rows.size}", Type.Title)
-                    Txt(
-                        if (above == null) "Đang dẫn đầu." else "Còn ${(above.xp - me.xp).grouped()} XP nữa là đuổi kịp ${above.name}.",
-                        Type.Body, Ink.Soft,
-                    )
-                }
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            rows.forEach { row ->
-                RaceLine(row, model.today) {
-                    row.rival?.let { model.sheet = Sheet.RivalInfo(it.id) }
-                    row.friend?.let { model.sheet = Sheet.FriendInfo(it.id) }
-                }
-            }
-        }
-        Key("Kết bạn", { model.sheet = Sheet.AddFriend }, Modifier.fillMaxWidth(), Finish.OAK, Icon.PLUS)
-        Txt("Chạm vào một người để xem chi tiết.", Type.Small, Ink.Soft)
-    }
-}
-
-private fun placeDye(place: Int): Dye = when (place) {
-    1 -> Dye.COIN
-    2 -> Dye.SILVER
-    3 -> Dye.BRONZE
-    else -> Dye.HIDE
-}
-
-@Composable
-private fun RaceLine(row: RaceRow, today: LocalDate, onClick: () -> Unit) = CompositionLocalProvider(LocalInk provides PaperInks) {
-    val face = if (row.me) Modifier.keyFace(Picture.KEY_GOLD, { 0f }) else Modifier.parchment()
-    val soft = if (row.me) Color(0xFF4A2F0C) else Ink.Soft
-    TapRow({ if (!row.me) onClick() }, face, describe = "Hạng ${row.place}, ${row.name}, ${row.xp} XP, cấp ${row.level}, hôm nay ${row.today}") {
-        Row(Modifier.padding(start = 13.dp, end = 15.dp, top = 10.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            LetterSeal("${row.place}", placeDye(row.place), 42.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Txt(row.name, Type.Strong, Ink.Bright, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Txt("Cấp ${row.level} · ${row.rank.letter}", Type.Small, soft)
-                    if (row.working != null) Glyph(if (row.working == true) Icon.BOOKOPEN else Icon.SLEEP, if (row.working == true) Ink.Ok else Ink.Faint, 16.dp)
-                    row.friend?.let { Txt(it.freshness(today), Type.Small, Ink.Blue, maxLines = 1) }
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Digits(row.xp.grouped(), Type.Number, Ink.Bright)
-                Digits(row.today.signed(), Type.Tiny, if (row.today > 0) (if (row.me) Color(0xFF173F0E) else Ink.Ok) else if (row.today < 0) (if (row.me) Color(0xFF7A1208) else Ink.Red) else soft)
-            }
-        }
-    }
-}
-
-/** "bạn · điểm hôm nay" hoặc "bạn · điểm ngày 20/12". */
-fun Friend.freshness(today: LocalDate): String = LocalDate.parse(sent).let { if (it == today) "bạn, điểm hôm nay" else "bạn, điểm ngày ${it.dayMonth()}" }
-
-@Composable
-fun RivalSheet(model: AppModel, id: Int) {
     val race = model.game.race
-    val rival = rival(id)
-    val racer = race.racer(id)
-    val shifts = race.shiftsOf(id)
-    val works = rival.works(model.today, model.now.finishedShifts + 1)
-    SheetFrame(model, rival.name, "${rival.city}, ${rival.country} · bên đó ${rival.localClock(model.now)}") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tag("${racer.xp.grouped()} XP", Ink.Bright)
-            Tag("Cấp ${levelForXp(racer.xp)} · ${Rank.ofXp(racer.xp).letter}", Rank.ofXp(racer.xp).dye.ink)
-            Tag(if (works) "đang cày" else "đang nghỉ", if (works) Ink.Ok else Ink.Soft)
-        }
-        Txt(rival.about, Type.Lead, Ink.Bright)
-        Txt(rival.life, Type.Body)
-        Pocket(Modifier.fillMaxWidth()) {
-            Label(rival.traitName, Type.Label, Ink.Gold)
-            Spacer(Modifier.height(3.dp))
-            Txt(rival.traitText, Type.Body)
-        }
-        Label("Các ca gần đây", Type.Head, Ink.Bright)
-        if (shifts.isEmpty()) Empty("Mùa giải mới bắt đầu, chưa có ca nào.")
-        shifts.take(12).forEachIndexed { i, s ->
-            if (i > 0) InkLine()
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.width(78.dp)) {
-                    Label(s.result.points.signed(), Type.Head, if (s.result.points > 0) Ink.Ok else if (s.result.points < 0) Ink.Red else Ink.Soft)
-                    Txt(shiftRange(s.shift), Type.Small, Ink.Soft)
-                    if (s.date != model.today) Txt(s.date.dayMonth(), Type.Small, Ink.Soft)
+    TabFrame("Bảng xếp hạng") {
+        HangingBoard("Mùa ${race.season} · từ ${LocalDate.parse(race.seasonStart).dayMonth()}") {
+            rows.forEachIndexed { i, row ->
+                NamePlate(row, i, model.device.calm, model.today) {
+                    model.open(Page.Profile(row.rival?.code ?: row.friend?.id))
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt("${s.result.move.label} · ${s.localHours} giờ ${rival.city}", Type.Small, Ink.Soft)
-                    Txt(s.story, Type.Body)
-                }
+            }
+            CompositionLocalProvider(LocalInk provides PaperInks) {
+                Txt(
+                    "Bạn đang hạng ${me.place}/${rows.size}. " + if (above == null) "Đang dẫn đầu." else "Còn ${(above.xp - me.xp).grouped()} XP nữa là đuổi kịp ${above.name}.",
+                    Type.Body, Ink.Text, Modifier.padding(top = 5.dp).fillMaxWidth().parchment().padding(horizontal = 16.dp, vertical = 13.dp),
+                )
             }
         }
     }
 }
+
+/**
+ * Biển tên của một người: hạng càng cao thì biển càng cao và càng quý. Mở bảng ra thì tên được khắc dần lên biển,
+ * rồi một vệt sáng lướt qua biển vàng, bạc, đồng.
+ */
+@Composable
+private fun NamePlate(row: RaceRow, order: Int, calm: Boolean, today: LocalDate, onClick: () -> Unit) = CompositionLocalProvider(LocalInk provides Metal.of(row.place).inks) {
+    val metal = Metal.of(row.place)
+    // Màn hẹp hoặc chữ phóng to: tên nhỏ lại một chút, điểm xuống hàng dưới nhường chỗ cho tên.
+    val tight = LocalTight.current
+    val (tall, letters) = when (row.place) {
+        1 -> 92.dp to if (tight) 25 else 32
+        2 -> 80.dp to if (tight) 24 else 28
+        3 -> 70.dp to if (tight) 23 else 26
+        else -> 58.dp to if (tight) 20 else 22
+    }
+    val name = Type.Title.copy(fontSize = letters.sp, lineHeight = (letters + 4).sp)
+    val run = remember { Animatable(if (calm) 1f else 0f) }
+    LaunchedEffect(Unit) { run.animateTo(1f, tween(1100, 100 + order * 70, LinearEasing)) }
+    val carve = { run.value / 0.62f }
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val press = animateFloatAsState(if (down) 1f else 0f, tween(if (down) 40 else 170))
+    val tap = LocalTap.current
+    val points = @Composable {
+        Digits(row.xp.grouped(), Type.Number.copy(fontSize = if (row.place <= 3) 22.sp else 19.sp), Ink.Bright)
+        Digits(row.today.signed(), Type.Tiny, if (row.today > 0) Ink.Ok else if (row.today < 0) Ink.Red else Ink.Soft)
+    }
+    Row(
+        // Mỗi biển một lớp vẽ riêng: lúc khắc tên chỉ vẽ lại biển đó, máy yếu cũng không giật.
+        Modifier.fillMaxWidth().heightIn(min = tall).graphicsLayer {}.then(if (row.me) Modifier.halo() else Modifier).nameplate(metal, { press.value }) { (run.value - 0.6f) / 0.4f }
+            .clickable(source, null, role = Role.Button) { tap(); onClick() }
+            .semantics { contentDescription = "Hạng ${row.place}, ${row.name}, ${row.xp} XP, cấp ${row.level}, hôm nay ${row.today}" }
+            .padding(start = 17.dp, end = 18.dp, top = 7.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(if (row.place > 9) 34.dp else 29.dp)) { CapFont(1.2f) { Carved("${row.place}", name.copy(fontSize = name.fontSize * 1.2f, lineHeight = name.lineHeight * 1.2f), metal, done = carve) } }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (row.me) SealMark(Dye.RED, Icon.USER, 24.dp)
+                CapFont(1.35f) { Carved(row.name, name, metal, done = carve) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Txt("Cấp ${row.level} · ${row.rank.letter}" + row.friend?.oldness(today).orEmpty(), Type.SmallStrong, Ink.Soft, Modifier.weight(1f), maxLines = if (tight) 2 else 1)
+                if (tight) CapFont(1.2f) { points() }
+            }
+        }
+        if (!tight) CapFont(1.35f) { Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) { points() } }
+    }
+}
+
+/** " · điểm ngày 20/12" khi điểm của bạn không phải điểm hôm nay. */
+private fun Friend.oldness(today: LocalDate): String = LocalDate.parse(sent).let { if (it == today) "" else " · điểm ngày ${it.dayMonth()}" }

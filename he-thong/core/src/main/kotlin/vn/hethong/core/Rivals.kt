@@ -29,6 +29,8 @@ class LifeEvent(val name: String, val short: String, val days: List<Move>)
  */
 class Rival(
     val id: Int,
+    /** ID để tìm trong mục Kết bạn, cùng kiểu với ID của người thật. */
+    val code: String,
     val name: String,
     val city: String,
     val country: String,
@@ -122,7 +124,7 @@ private val SUNDAY_MONDAY = setOf(DayOfWeek.SUNDAY, DayOfWeek.MONDAY)
 
 val RIVALS: List<Rival> = listOf(
     Rival(
-        id = Rival.ETHAN, name = "Ethan Walker", city = "Toronto", country = "Canada", offset = -12,
+        id = Rival.ETHAN, code = "E7K2W9TR", name = "Ethan Walker", city = "Toronto", country = "Canada", offset = -12,
         about = "20 tuổi, sinh viên kỹ thuật cơ khí năm 2",
         life = "Dậy 5:30 chạy bộ, học ở thư viện 8h–21h, ngủ 22:30. Kỷ luật như cỗ máy, hơi tự tin quá mức.",
         traitName = "Cỗ máy", traitText = "Sau một ca không tăng, ca kế tiếp tự động Ổn định.",
@@ -136,7 +138,7 @@ val RIVALS: List<Rival> = listOf(
         tables = { _, _, _ -> ETHAN_TABLE },
     ),
     Rival(
-        id = Rival.MIA, name = "Mia Chen", city = "Singapore", country = "Singapore", offset = 1,
+        id = Rival.MIA, code = "M4C8H2XN", name = "Mia Chen", city = "Singapore", country = "Singapore", offset = 1,
         about = "19 tuổi, sinh viên y năm 1",
         life = "Dậy 6:00, sáng lên giảng đường, chiều tối học nhóm, ngủ 23:00, Chủ nhật đi chơi với gia đình. Cầu toàn: hoặc làm thật xuất sắc, hoặc tự trách rồi buông.",
         traitName = "Cầu toàn", traitText = "Sau một ca không tăng, ca kế tiếp quay bảng Tự ép: hoặc Bùng nổ, hoặc Mất động lực.",
@@ -150,7 +152,7 @@ val RIVALS: List<Rival> = listOf(
         tables = { dow, _, _ -> if (dow == DayOfWeek.SUNDAY) MIA_SUNDAY else MIA_WEEKDAY },
     ),
     Rival(
-        id = Rival.LUCAS, name = "Lucas Brandt", city = "Munich", country = "Đức", offset = -6,
+        id = Rival.LUCAS, code = "L9B3D6VP", name = "Lucas Brandt", city = "Munich", country = "Đức", offset = -6,
         about = "22 tuổi, học nghề lập trình",
         life = "Cú đêm: chiều học ở công ty, tối code đến 2h sáng, dậy 10h. Tối Thứ 6, Thứ 7 hoặc đi tiệc, hoặc code xuyên đêm.",
         traitName = "Cú đêm", traitText = "Sau một ca Bùng nổ, ca kế tiếp tự động Uể oải vì ngủ bù.",
@@ -164,7 +166,7 @@ val RIVALS: List<Rival> = listOf(
         tables = { dow, shift, _ -> if (dow in SATURDAY_SUNDAY && shift <= 3) LUCAS_WEEKEND else LUCAS_NORMAL },
     ),
     Rival(
-        id = Rival.KEVIN, name = "Kevin Tran", city = "San Jose", country = "Mỹ", offset = -15,
+        id = Rival.KEVIN, code = "K5T8R2JQ", name = "Kevin Tran", city = "San Jose", country = "Mỹ", offset = -15,
         about = "18 tuổi, gốc Việt, sinh viên năm nhất khoa học máy tính",
         life = "Sáng và trưa học trên trường, chiều tối làm thêm ở tiệm trà sữa, khuya về học tiếp. Khởi đầu chậm nhưng tiến bộ từng tuần, coi Bạn là đối thủ ngang tài.",
         traitName = "Đối thủ song hành", traitText = "Bạn càng bỏ xa, Kevin càng cày.",
@@ -178,7 +180,7 @@ val RIVALS: List<Rival> = listOf(
         tables = { _, _, _ -> KEVIN_TABLE },
     ),
     Rival(
-        id = Rival.SOFIA, name = "Sofia Rossi", city = "Florence", country = "Ý", offset = -6,
+        id = Rival.SOFIA, code = "S3R7G4YA", name = "Sofia Rossi", city = "Florence", country = "Ý", offset = -6,
         about = "21 tuổi, sinh viên mỹ thuật",
         life = "Sáng vẽ ở xưởng, chiều làm thêm ở quán cà phê, tối học. Học theo cảm hứng: có hứng thì cày rất mạnh.",
         traitName = "Cảm hứng", traitText = "Sau một ca Bùng nổ, 3 ca tiếp theo quay bảng Cảm hứng.",
@@ -192,7 +194,7 @@ val RIVALS: List<Rival> = listOf(
         tables = { _, _, _ -> SOFIA_NORMAL },
     ),
     Rival(
-        id = Rival.NOAH, name = "Noah Kim", city = "Seattle", country = "Mỹ", offset = -15,
+        id = Rival.NOAH, code = "N8K2M5UD", name = "Noah Kim", city = "Seattle", country = "Mỹ", offset = -15,
         about = "23 tuổi, đi làm giờ hành chính, học buổi tối",
         life = "Làm 9h–17h, học 19h–22h, cuối tuần học cả ngày. Chậm mà chắc.",
         traitName = "Con rùa", traitText = "Không bao giờ tự nhiên bị trừ điểm, chỉ bị trừ khi gặp biến cố.",
@@ -206,7 +208,7 @@ val RIVALS: List<Rival> = listOf(
         tables = { dow, _, _ -> if (dow in SUNDAY_MONDAY) NOAH_WEEKEND else NOAH_WORK },
     ),
     Rival(
-        id = Rival.HANNAH, name = "Hannah Brooks", city = "Manchester", country = "Anh", offset = -7,
+        id = Rival.HANNAH, code = "H6B9X3ZE", name = "Hannah Brooks", city = "Manchester", country = "Anh", offset = -7,
         about = "19 tuổi, sinh viên tâm lý học",
         life = "Sáng và trưa học, chiều đi bơi, tối đọc sách. Xuất phát quá mạnh nên dễ kiệt sức, sau đó học cách đi chậm mà đều.",
         traitName = "Độ mỏi", traitText = "Càng hăng càng mỏi. Mỏi chạm 15 thì kiệt sức 16 ca, rồi mới tìm được nhịp cân bằng.",
@@ -226,7 +228,7 @@ val RIVALS: List<Rival> = listOf(
         },
     ),
     Rival(
-        id = Rival.DANIEL, name = "Daniel Reyes", city = "Manila", country = "Philippines", offset = 1,
+        id = Rival.DANIEL, code = "D2R4Y7WG", name = "Daniel Reyes", city = "Manila", country = "Philippines", offset = 1,
         about = "20 tuổi, sinh viên kinh tế",
         life = "Sáng học, chiều phụ quán ăn của gia đình, tối học tiếp, Chủ nhật đi lễ và quán đông khách. Hay vắng vì việc nhà rồi quay lại cày bù rất mạnh.",
         traitName = "Người trở lại", traitText = "Càng nhiều ca liền không tăng, ca Cày bù càng mạnh.",

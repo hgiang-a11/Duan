@@ -8,7 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -49,16 +49,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -102,7 +107,7 @@ private val LocalProfile = staticCompositionLocalOf<(() -> Unit)?> { null }
 @Composable
 fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val tight = maxWidth / LocalDensity.current.fontScale < 350.dp
-    val profile = remember(model) { { model.open(Page.Profile) } }
+    val profile = remember(model) { { model.open(Page.Profile()) } }
     CompositionLocalProvider(LocalTap provides { model.buzz(Buzz.TICK) }, LocalTight provides tight, LocalWide provides maxWidth.value, LocalProfile provides if (model.state != null) profile else null) {
         Box(Modifier.fillMaxSize().planks())
         Box(Modifier.fillMaxSize()) {
@@ -110,20 +115,18 @@ fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
                 SetupScreen(model)
             } else {
                 BackPress(model.canGoBack) { model.back() }
-                val page = model.pages.lastOrNull()
-                if (page == null) {
+                Below(model.framed) {
                     when (model.tab) {
                         Tab.BOARD -> BoardScreen(model)
                         Tab.QUESTS -> QuestScreen(model)
                         Tab.HOME -> HomeScreen(model)
-                        Tab.CALENDAR -> CalendarScreen(model)
+                        Tab.FRIENDS -> FriendsScreen(model)
                         Tab.BAG -> BagScreen(model)
                     }
                     NavBar(model, Modifier.align(Alignment.BottomCenter))
-                } else {
-                    key(page) { Rise { PageOf(model, page) } }
                 }
-                SheetHost(model) { SheetOf(model, it) }
+                Below(model.sheet != null) { PageHost(model) }
+                FrameHost(model.sheet, { model.sheet = null }) { SheetOf(model, it) }
             }
             // Đang mở màn lên cấp thì tin đợi, đóng lại rồi mới hiện.
             val risen = model.levelUp
@@ -132,12 +135,10 @@ fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
     }
 }
 
+/** Lớp nằm dưới một khung đang mở: máy đọc màn hình bỏ qua, chỉ đọc nội dung khung. */
 @Composable
-private fun Rise(content: @Composable () -> Unit) {
-    val up = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { up.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = (up.value * 1.6f).coerceIn(0f, 1f); translationY = (1f - up.value) * 26.dp.toPx() }) { content() }
-}
+private fun Below(covered: Boolean, content: @Composable BoxScope.() -> Unit) =
+    Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier), content = content)
 
 @Composable
 private fun PageOf(model: AppModel, page: Page) = when (page) {
@@ -148,7 +149,9 @@ private fun PageOf(model: AppModel, page: Page) = when (page) {
     Page.Night -> NightPage(model)
     is Page.Report -> ReportPage(model, page.report, page.fresh)
     Page.ChallengePlay -> ChallengePage(model)
-    Page.Profile -> ProfilePage(model)
+    is Page.Profile -> ProfilePage(model, page)
+    Page.EditProfile -> EditProfilePage(model)
+    Page.Calendar -> CalendarPage(model)
     Page.Settings -> SettingsPage(model)
     Page.WeekPlan -> WeekPlanPage(model)
     Page.RulesBook -> RulesPage(model)
@@ -166,12 +169,9 @@ private fun SheetOf(model: AppModel, sheet: Sheet) = when (sheet) {
     Sheet.Weigh -> WeighSheet(model)
     is Sheet.Defer -> DeferSheet(model, sheet)
     Sheet.Sick -> SickSheet(model)
-    is Sheet.RivalInfo -> RivalSheet(model, sheet.id)
     is Sheet.UseItem -> UseItemSheet(model, sheet.item)
     is Sheet.UsePenalty -> UsePenaltySheet(model, sheet.id)
     is Sheet.WearGear -> GearSheet(model, sheet.gear)
-    is Sheet.FriendInfo -> FriendSheet(model, sheet.id)
-    Sheet.AddFriend -> AddFriendSheet(model)
     Sheet.Reward -> RewardSheet(model)
     is Sheet.DayInfo -> DaySheet(model, sheet.date)
 }
@@ -210,7 +210,7 @@ fun TabFrame(title: String, note: String? = null, content: @Composable ColumnSco
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize().edgeShade(scroll, top = safe.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = WIDE).fillMaxWidth().fillMaxHeight().verticalScroll(scroll)
+            Modifier.aboveKeyboard().widthIn(max = WIDE).fillMaxWidth().fillMaxHeight().verticalScroll(scroll)
                 .padding(start = 16.dp, end = 16.dp, top = safe.calculateTopPadding() + 12.dp, bottom = safe.calculateBottomPadding() + 108.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -233,12 +233,13 @@ private fun TopRow(title: String, note: String?, style: androidx.compose.ui.text
     }
 }
 
-/** Khung cho màn mở đè: phím quay lại, tiêu đề, phần cuộn và hàng phím cố định ở đáy. Góc phải là nút hồ sơ, trừ khi có [trailing]. */
+/** Một trang: tiêu đề, phần cuộn và hàng phím cố định ở đáy. Nằm trong khung giữa màn; lúc thiết lập lần đầu thì chiếm cả màn hình. */
 @Composable
 fun PageFrame(
     title: String, onBack: (() -> Unit)?, note: String? = null, trailing: (@Composable () -> Unit)? = null,
     bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalFrame.current != null) return FrameBody(title, note, trailing, bottom, content)
     val safe = safeArea()
     val scroll = rememberScrollState()
     // Nền và hàng phím đáy trải hết bề ngang màn, chỉ nội dung là có hạn: xoay ngang hay máy tính bảng đều liền mặt.
@@ -266,94 +267,148 @@ fun PageFrame(
     }
 }
 
-/** Nội dung của một tấm trượt: tiêu đề, ghi chú, phím đóng. */
+// ---------------------------------------------------------------------------
+// Khung giữa màn hình
+// ---------------------------------------------------------------------------
+
+/** Cách đóng khung đang chứa nội dung. [onBack] có khi phía dưới còn một trang khác. */
+private class FrameSpot(val onClose: () -> Unit, val onBack: (() -> Unit)?)
+
+private val LocalFrame = staticCompositionLocalOf<FrameSpot?> { null }
+
+/** Nội dung của một mục con: tiêu đề, ghi chú, phím đóng, phần cuộn. */
 @Composable
-fun SheetFrame(model: AppModel, title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    val safe = safeArea()
+fun SheetFrame(model: AppModel, title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) = FrameBody(title, note, null, null, content)
+
+/** Hàng tiêu đề và hàng phím [bottom] đứng yên, phần giữa cuộn khi dài quá khung. */
+@Composable
+private fun FrameBody(title: String, note: String?, trailing: (@Composable () -> Unit)?, bottom: (@Composable ColumnScope.() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+    val spot = LocalFrame.current ?: return
     val scroll = rememberScrollState()
-    Column(
-        Modifier.fillMaxWidth().edgeShade(scroll, bottom = safe.calculateBottomPadding(), side = 3.dp).verticalScroll(scroll)
-            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = safe.calculateBottomPadding() + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.padding(9.dp)) {
+        Row(Modifier.padding(start = 10.dp, end = 8.dp, top = 9.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            spot.onBack?.let { IconKey(Icon.BACK, "Quay lại", it, size = 44.dp) }
             Column(Modifier.weight(1f)) {
                 Heading(title, Type.Title, maxLines = 2)
                 if (note != null) Txt(note, Type.Small, Ink.Soft)
             }
-            Spacer(Modifier.width(10.dp))
-            IconKey(Icon.CLOSE, "Đóng", { model.sheet = null }, size = 44.dp)
+            trailing?.invoke()
+            IconKey(Icon.CLOSE, "Đóng", spot.onClose, size = 44.dp)
         }
-        content()
+        Column(
+            Modifier.weight(1f, fill = false).edgeShade(scroll, bottom = 0.dp).verticalScroll(scroll).padding(start = 9.dp, end = 9.dp, top = 5.dp, bottom = 15.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
+        )
+        if (bottom != null) {
+            Column(Modifier.fillMaxWidth().seam().padding(start = 9.dp, end = 9.dp, top = 13.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), content = bottom)
+        }
     }
 }
 
+/** Các trang mở chồng nhau dùng chung một khung. Quay lại trang trước thì vẫn đúng chỗ đang cuộn. */
 @Composable
-private fun SheetHost(model: AppModel, content: @Composable (Sheet) -> Unit) {
-    var shown by remember { mutableStateOf<Sheet?>(null) }
-    val lift = remember { Animatable(0f) }
-    val drag = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(model.sheet) {
-        val next = model.sheet
-        if (next != null) {
-            drag.snapTo(0f)
-            shown = next
-            lift.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 360f))
-        } else {
-            lift.animateTo(0f, tween(190))
+private fun PageHost(model: AppModel) {
+    val holder = rememberSaveableStateHolder()
+    val kept = remember { HashSet<Int>() }
+    val open = model.pages.map { it.hashCode() }
+    LaunchedEffect(open) {
+        (kept - open.toSet()).forEach(holder::removeState)
+        kept.clear()
+        kept += open
+    }
+    FrameHost(model.pages.lastOrNull(), model::closePages, if (model.pages.size > 1) model::back else null) { page ->
+        holder.SaveableStateProvider(page.hashCode()) { PageOf(model, page) }
+    }
+}
+
+/** Đang làm hoặc đang nhập dở: lỡ chạm ra ngoài khung thì không đóng, phải bấm X hoặc nút quay lại của máy. */
+private fun busy(item: Any): Boolean = when (item) {
+    Page.Study, Page.Workout, is Page.PenaltyWork, Page.Night, Page.ChallengePlay, is Sheet.Eat, Sheet.Extra -> true
+    is Page.Report -> item.fresh
+    else -> false
+}
+
+/**
+ * Khung da nổi giữa màn hình, phía sau tối lại. Khung phóng nhẹ rồi đứng yên tại chỗ, không trượt từ mép nào lên.
+ * Đổi nội dung bên trong thì chỉ khung nảy lại, nền tối giữ nguyên. [item] = null là đang đóng.
+ */
+@Composable
+private fun <T : Any> FrameHost(item: T?, onClose: () -> Unit, onBack: (() -> Unit)? = null, content: @Composable (T) -> Unit) {
+    var shown by remember { mutableStateOf(item) }
+    val dim = remember { Animatable(0f) }
+    val pop = remember { Animatable(0f) }
+    val tall = remember { IntArray(1) }
+    LaunchedEffect(item) {
+        if (item != null) {
+            pop.snapTo(0f)
+            shown = item
+            launch { dim.animateTo(1f, tween(170)) }
+            pop.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 560f))
+        } else if (shown != null) {
+            launch { pop.animateTo(0f, tween(120)) }
+            dim.animateTo(0f, tween(140))
             shown = null
         }
     }
-    val sheet = shown ?: return
-    // Tấm đang trượt xuống thì không nhận chạm nữa: màn bên dưới dùng được ngay, bấm đúp cũng không check hai lần.
-    val open = model.sheet != null
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val top = safeArea().calculateTopPadding()
-        val tall = maxHeight - top - 26.dp
+    val inside = shown ?: return
+    // Khung đang đóng thì không nhận chạm nữa: màn bên dưới dùng được ngay, bấm đúp cũng không check hai lần.
+    val open = item != null
+    val scope = rememberCoroutineScope()
+    Box(
+        Modifier.fillMaxSize().drawBehind { drawRect(Color(0xFF0E0703).copy(alpha = 0.74f * dim.value)) }.then(
+            when {
+                !open -> Modifier
+                // Khung nảy nhẹ một cái để biết là không đóng bằng cách này.
+                busy(inside) -> Modifier.pointerInput(Unit) { detectTapGestures { scope.launch { pop.snapTo(0.7f); pop.animateTo(1f, spring(0.5f, 700f)) } } }
+                else -> Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClose).semantics { contentDescription = "Đóng khung đang mở" }
+            },
+        ),
+    )
+    val safe = safeArea()
+    Box(
+        Modifier.fillMaxSize().aboveKeyboard().padding(top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding()).graphicsLayer {
+            val grow = 0.9f + 0.1f * pop.value
+            scaleX = grow
+            scaleY = grow
+            alpha = (pop.value * 1.7f).coerceIn(0f, 1f)
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
-            Modifier.fillMaxSize().drawBehind { drawRect(Color(0xFF0E0703).copy(alpha = 0.7f * lift.value.coerceIn(0f, 1f))) }.then(
-                if (open) Modifier.clickable(remember { MutableInteractionSource() }, null) { model.sheet = null }.semantics { contentDescription = "Đóng tấm đang mở" } else Modifier,
-            ),
-        )
-        Box(
-            Modifier.align(Alignment.BottomCenter).widthIn(max = WIDE).fillMaxWidth().heightIn(max = tall)
-                .graphicsLayer { translationY = (1f - lift.value).coerceAtLeast(0f) * size.height + drag.value }
-                .clickable(remember { MutableInteractionSource() }, null) {}
-                .then(if (open) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } }),
+            Modifier.frameSize(tall, hold = !open).leather().pointerInput(open) {
+                if (open) detectTapGestures {}
+                else awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+            },
         ) {
-            // Tấm da dài quá đáy màn để không thấy đường khâu cuối.
-            Box(Modifier.matchParentSize().padding(horizontal = 4.dp).graphicsLayer { clip = false }) { Under() }
-            Column(Modifier.aboveKeyboard()) {
-                // Quai kéo: kéo xuống để đóng.
-                Box(
-                    Modifier.fillMaxWidth().height(30.dp).pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = { scope.launch { if (drag.value > 90.dp.toPx()) model.sheet = null else drag.animateTo(0f, spring()) } },
-                            onDragCancel = { scope.launch { drag.animateTo(0f, spring()) } },
-                        ) { _, dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }
-                    },
-                    contentAlignment = Alignment.BottomCenter,
-                ) { Strap() }
-                key(sheet) { content(sheet) }
+            CompositionLocalProvider(LocalFrame provides FrameSpot(onClose, onBack), LocalWide provides minOf(LocalWide.current, FRAME.value + 16f) - 20f) {
+                key(inside) { content(inside) }
             }
         }
     }
 }
 
-/** Mặt da cao hơn khung chứa 60 dp về phía dưới. */
-@Composable
-private fun Under() = androidx.compose.ui.layout.Layout({ Box(Modifier.leather()) }) { items, limits ->
-    val more = 60.dp.roundToPx()
-    val face = items[0].measure(androidx.compose.ui.unit.Constraints.fixed(limits.maxWidth, limits.maxHeight + more))
-    layout(limits.maxWidth, limits.maxHeight) { face.place(0, 0) }
+private val FRAME = 560.dp
+
+/**
+ * Rộng gần hết màn điện thoại, cao vừa đủ nội dung. Màn cao thì chừa hai đầu cho thấy đây là khung nổi, màn thấp hoặc
+ * đang mở bàn phím thì dùng gần hết. [hold] = giữ nguyên bề cao cũ trong lúc khung đang đóng.
+ */
+private fun Modifier.frameSize(tall: IntArray, hold: Boolean): Modifier = layout { item, limits ->
+    val wide = minOf(limits.maxWidth - 16.dp.roundToPx(), FRAME.roundToPx()).coerceAtLeast(0)
+    val edge = if (limits.maxHeight < 660.dp.roundToPx()) 6.dp else 26.dp
+    val room = (limits.maxHeight - 2 * edge.roundToPx()).coerceAtLeast(0)
+    val face = item.measure(if (hold) Constraints.fixed(wide, tall[0].coerceAtMost(room)) else Constraints(wide, wide, 0, room))
+    if (!hold) tall[0] = face.height
+    layout(face.width, face.height) { face.place(0, 0) }
 }
 
-@Composable
-private fun Strap() = Canvas(Modifier.size(54.dp, 9.dp)) {
-    val round = CornerRadius(size.height / 2)
-    drawRoundRect(Color.Black.copy(alpha = 0.55f), Offset(0f, 1.5.dp.toPx()), size, round)
-    drawRoundRect(Brush.verticalGradient(0f to Color(0xFFD9A468), 1f to Color(0xFF7A4A24)), size = size, cornerRadius = round)
+/** Đường chỉ khâu ngang, ngăn phần cuộn với hàng phím. */
+private fun Modifier.seam(): Modifier = drawBehind {
+    val dash = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx()))
+    val y = 1.5.dp.toPx()
+    val from = 6.dp.toPx()
+    drawLine(Color(0xFF0C0502).copy(alpha = 0.75f), Offset(from, y + 1.dp.toPx()), Offset(size.width - from, y + 1.dp.toPx()), 2.4.dp.toPx(), StrokeCap.Round, dash)
+    drawLine(Color(0xFFDDBB82), Offset(from, y), Offset(size.width - from, y), 1.8.dp.toPx(), StrokeCap.Round, dash)
 }
 
 // ---------------------------------------------------------------------------
@@ -373,7 +428,7 @@ private fun NavBar(model: AppModel, modifier: Modifier) {
             NavItem(model, Tab.BOARD, Icon.BOARD, "Xếp hạng", item)
             NavItem(model, Tab.QUESTS, Icon.QUEST, "Nhiệm vụ", item)
             Spacer(Modifier.width(86.dp))
-            NavItem(model, Tab.CALENDAR, Icon.CALENDAR, "Lịch", item)
+            NavItem(model, Tab.FRIENDS, Icon.FRIENDS, "Kết bạn", item)
             NavItem(model, Tab.BAG, Icon.BAG, "Túi", item, dot = alerts)
         }
         HomeSeal(model.tab == Tab.HOME, Modifier.align(Alignment.TopCenter)) { model.show(Tab.HOME) }
@@ -431,7 +486,7 @@ private fun HomeSeal(on: Boolean, modifier: Modifier, onClick: () -> Unit) {
 // ---------------------------------------------------------------------------
 
 /**
- * Tin mới nổi ngay trên hàng phím đáy. Lúc thiết lập hoặc đang mở tấm trượt, phím chính nằm sát đáy màn
+ * Tin mới nổi ngay trên thanh dưới. Lúc thiết lập hoặc đang mở khung, phím chính nằm ở đáy
  * nên tin hạ từ trên xuống, không che phím.
  */
 @Composable
@@ -439,7 +494,7 @@ private fun BoxScope.NewsHost(model: AppModel) {
     val item = model.news.firstOrNull() ?: return
     val safe = safeArea()
     key(item.id) {
-        val above = remember { model.state == null || model.sheet != null }
+        val above = remember { model.state == null || model.framed }
         val show = remember { Animatable(0f) }
         var leaving by remember { mutableStateOf(false) }
         LaunchedEffect(leaving) {

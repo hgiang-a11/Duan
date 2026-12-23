@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
 import vn.hethong.core.AccountDesk
+import vn.hethong.core.Friend
 import vn.hethong.core.Game
 import vn.hethong.core.GameState
 import vn.hethong.core.Gear
@@ -29,9 +30,9 @@ import vn.hethong.core.settle
 import vn.hethong.core.studySession
 
 /** Các mục trên thanh dưới, đúng thứ tự từ trái sang phải. Màn chính nằm giữa. */
-enum class Tab { BOARD, QUESTS, HOME, CALENDAR, BAG }
+enum class Tab { BOARD, QUESTS, HOME, FRIENDS, BAG }
 
-/** Màn hình mở đè lên các thẻ chính. */
+/** Trang mở trong khung giữa màn hình, chồng lên nhau được: quay lại thì về trang trước. */
 sealed interface Page {
     data object Study : Page
     data object LessonResult : Page
@@ -41,7 +42,10 @@ sealed interface Page {
     /** [fresh] = vừa chốt xong: chạy đủ hiệu ứng dập dấu, quay số, lật thẻ. */
     data class Report(val report: NightReport, val fresh: Boolean = false) : Page
     data object ChallengePlay : Page
-    data object Profile : Page
+    /** Hồ sơ một người, [id] = null là chính mình. [card] có khi người đó chưa nằm trên máy, mới thấy trong tin nhắn. */
+    data class Profile(val id: String? = null, val card: Friend? = null) : Page
+    data object EditProfile : Page
+    data object Calendar : Page
     data object Settings : Page
     data object WeekPlan : Page
     data object RulesBook : Page
@@ -49,7 +53,7 @@ sealed interface Page {
     data object DataPage : Page
 }
 
-/** Tấm da trượt lên từ dưới. */
+/** Mục con mở trong khung giữa màn hình, nằm trên mọi trang. */
 sealed interface Sheet {
     data class Eat(val meal: Meal, val text: String = "", val at: Int? = null) : Sheet
     /** Ăn bù trước khi ngủ, sau khi đã tổng kết. */
@@ -60,13 +64,10 @@ sealed interface Sheet {
     data object Weigh : Sheet
     data class Defer(val mission: MissionId? = null) : Sheet
     data object Sick : Sheet
-    data class RivalInfo(val id: Int) : Sheet
     data class UseItem(val item: Item) : Sheet
     /** Một thẻ phạt trong túi. */
     data class UsePenalty(val id: Int) : Sheet
     data class WearGear(val gear: Gear) : Sheet
-    data class FriendInfo(val id: String) : Sheet
-    data object AddFriend : Sheet
     data object Reward : Sheet
     data class DayInfo(val date: LocalDate) : Sheet
 }
@@ -242,6 +243,15 @@ class AppModel(
         pages.remove(page)
     }
 
+    /** Đóng khung đang mở cùng mọi trang nằm dưới nó. */
+    fun closePages() {
+        sheet = null
+        pages.clear()
+    }
+
+    /** Đang có khung nào mở không. */
+    val framed: Boolean get() = sheet != null || pages.isNotEmpty()
+
     /** Mở đúng màn cho một việc. */
     fun go(to: Go) {
         when (to) {
@@ -258,7 +268,6 @@ class AppModel(
                 else { show(Tab.BAG); sheet = Sheet.UsePenalty(to.id) }
             Go.Night -> open(Page.Night)
             Go.ChallengePlay -> open(Page.ChallengePlay)
-            is Go.RivalInfo -> { show(Tab.BOARD); sheet = Sheet.RivalInfo(to.id) }
             Go.Bag -> show(Tab.BAG)
             Go.RulesBook -> open(Page.RulesBook)
             Go.Settings -> open(Page.Settings)

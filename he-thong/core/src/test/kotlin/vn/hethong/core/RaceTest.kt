@@ -33,18 +33,18 @@ class RaceTest {
         val result = example().advance(now, playerXp = 400).state
         assertEquals(listOf(1075, 600, 735, 350, 640, 650, 610, 450), result.racers.map { it.xp })
         val rows = result.rows(now, playerXp = 400, playerToday = 0)
-        val table = rows.map { "${it.place} | ${it.name} | ${it.xp.grouped()} | ${it.level} · ${it.rank.letter} | ${it.today.signed()}${when (it.working) { true -> " 📖"; false -> " 💤"; null -> "" }}" }
+        val table = rows.map { "${it.place} | ${it.name} | ${it.xp.grouped()} | ${it.level} · ${it.rank.letter} | ${it.today.signed()}" }
         assertEquals(
             listOf(
-                "1 | Ethan Walker | 1.075 | 5 · D | +75 📖",
-                "2 | Lucas Brandt | 735 | 4 · E | +35 📖",
-                "3 | Noah Kim | 650 | 4 · E | +0 💤",
-                "4 | Sofia Rossi | 640 | 4 · E | +140 💤",
-                "5 | Hannah Brooks | 610 | 4 · E | +60 💤",
-                "6 | Mia Chen | 600 | 4 · E | +0 💤",
-                "7 | Daniel Reyes | 450 | 3 · E | +0 📖",
+                "1 | Ethan Walker | 1.075 | 5 · D | +75",
+                "2 | Lucas Brandt | 735 | 4 · E | +35",
+                "3 | Noah Kim | 650 | 4 · E | +0",
+                "4 | Sofia Rossi | 640 | 4 · E | +140",
+                "5 | Hannah Brooks | 610 | 4 · E | +60",
+                "6 | Mia Chen | 600 | 4 · E | +0",
+                "7 | Daniel Reyes | 450 | 3 · E | +0",
                 "8 | Bạn | 400 | 3 · E | +0",
-                "9 | Kevin Tran | 350 | 3 · E | +50 💤",
+                "9 | Kevin Tran | 350 | 3 · E | +50",
             ),
             table,
         )

@@ -25,6 +25,12 @@ private val Picture.id: Int
         Picture.KEY_DARK -> R.drawable.phim_toi
         Picture.SEALS -> R.drawable.dau
         Picture.THINGS -> R.drawable.vat_pham
+        Picture.PLATE_GOLD -> R.drawable.bien_vang
+        Picture.PLATE_SILVER -> R.drawable.bien_bac
+        Picture.PLATE_BRONZE -> R.drawable.bien_dong
+        Picture.PLATE_OAK -> R.drawable.bien_go
+        Picture.BOARD_EDGE -> R.drawable.khung_bang
+        Picture.FACES -> R.drawable.chan_dung
     }
 
 /** Ảnh chất liệu, mỗi ảnh chỉ giải nén một lần rồi dùng chung cho mọi màn. */

@@ -371,7 +371,8 @@ private fun HoldKey(icon: Icon, describe: String, enabled: Boolean, onStep: () -
 fun Field(
     value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", style: TextStyle = Type.Lead, number: Boolean = false,
     decimal: Boolean = false, singleLine: Boolean = true, minHeight: Dp = 50.dp, unit: String? = null, onDone: (() -> Unit)? = null, code: Boolean = false,
-    align: TextAlign = TextAlign.Start, describe: String = hint, enabled: Boolean = true, secret: Boolean = false,
+    align: TextAlign = TextAlign.Start, describe: String = hint, enabled: Boolean = true, secret: Boolean = false, icon: Icon? = null,
+    tail: (@Composable () -> Unit)? = null,
 ) {
     BasicTextField(
         value, onChange, modifier.semantics { if (describe.isNotEmpty()) contentDescription = describe },
@@ -384,6 +385,8 @@ fun Field(
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
     ) { inner ->
         Row(Modifier.heightIn(min = minHeight).slip(alpha = if (enabled) 1f else 0.5f).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top) {
+            if (icon != null) Glyph(icon, PaperInks.soft, 23.dp, Modifier.padding(end = 1.dp))
+            if (icon != null) Spacer(Modifier.width(9.dp))
             Box(Modifier.weight(1f), contentAlignment = if (align == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
                 if (value.isEmpty()) Txt(hint, style.copy(fontWeight = Type.Body.fontWeight), PaperInks.faint, align = align, maxLines = if (singleLine) 1 else 6)
                 inner()
@@ -391,6 +394,10 @@ fun Field(
             if (unit != null) {
                 Spacer(Modifier.width(8.dp))
                 Txt(unit, Type.Label, PaperInks.soft)
+            }
+            if (tail != null) {
+                Spacer(Modifier.width(8.dp))
+                tail()
             }
         }
     }

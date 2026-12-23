@@ -41,6 +41,18 @@ class UpgradeTest {
     }
 
     @Test
+    fun `ban be cua ban 4 chua co anh, tuoi, nghe thi van con`() {
+        val file = javaClass.getResource("/ban-3-dang-hoc.json")!!.readText().trimEnd().removeSuffix("}")
+        val s = StateCodec.decode("""$file,"friends":[{"id":"AB23CD45","name":"Minh","xp":5400,"today":120,"streak":4,"sent":"2026-12-10"}]}""")
+        val minh = s.mateList.single()
+        assertEquals(listOf("Minh", 5400, null, ""), listOf(minh.name, minh.xp, minh.age, minh.job))
+        assertTrue(minh.face in Face.CHOICES)
+        // Hồ sơ của chính mình cũng bắt đầu từ chỗ chưa ghi gì.
+        assertEquals(listOf(Face.LU_KHACH, null, ""), listOf(s.self.face, s.self.age, s.self.job))
+        assertEquals(s, StateCodec.decode(StateCodec.encode(s)))
+    }
+
+    @Test
     fun `da xong luot 21 ngay thi choi tiep khong het han`() {
         val s = old("xong-luot")
         assertEquals(3390, s.xp)

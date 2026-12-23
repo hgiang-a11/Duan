@@ -1,218 +1,149 @@
 package vn.hethong.app.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
-/** Hồ sơ: tên, cấp bậc, mã kết bạn, bạn bè, tài khoản. Cài đặt nằm ở đây. */
+/** "19 tuổi · Sinh viên y năm 1", hoặc phần nào có thì ghi phần đó. */
+val Person.about: String get() = listOfNotNull(age?.let { "$it tuổi" }, job.ifBlank { null }).joinToString(" · ")
+
+/** Hồ sơ của một người, một kiểu cho người chơi ảo, bạn bè và chính mình: ảnh, tên, tuổi, nghề, cấp và thanh kinh nghiệm. */
 @Composable
-fun ProfilePage(model: AppModel) {
+fun ProfilePage(model: AppModel, page: Page.Profile) {
     val s = model.game
-    PageFrame("Hồ sơ", { model.back() }, trailing = { IconKey(Icon.GEAR, "Cài đặt", { model.open(Page.Settings) }) }) {
+    // Vừa xóa bạn thì người đó không còn trên máy: giữ hình cũ trong lúc khung đang đóng.
+    val last = remember { arrayOfNulls<Person>(1) }
+    val who = (if (page.id == null) s.self else s.person(page.id) ?: page.card?.person(false))?.also { last[0] = it } ?: last[0] ?: return
+    PageFrame("Hồ sơ", { model.back() }, trailing = if (who.me) ({ IconKey(Icon.GEAR, "Cài đặt", { model.open(Page.Settings) }, size = 44.dp) }) else null) {
         Plate {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LetterSeal(s.rank.letter, s.rank.dye, 84.dp)
-                Column(Modifier.weight(1f)) {
-                    Heading(s.playerName, Type.Title, maxLines = 2)
-                    Txt("Cấp ${s.level} · ${s.xp.grouped()} XP", Type.Body, Ink.Text)
-                    Txt("Hạng ${s.place}/${s.players} · Ngày ${s.dayNumber(model.today).coerceAtLeast(1)}", Type.Body, Ink.Soft)
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Txt("Tên hiện trong bảng xếp hạng", Type.Small, Ink.Soft)
-            Spacer(Modifier.height(4.dp))
-            NameField(model)
-        }
-        MyCode(model)
-        Plate(title = "Bạn bè", trailing = { Tag("${s.friends.size}") }) {
-            FriendAdder(model)
-            s.friends.sortedByDescending { it.xp }.forEach { f ->
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Portrait(who.face, 144.dp, metal = Metal.of(s.placeOf(who.xp)))
                 Spacer(Modifier.height(10.dp))
-                InkLine()
-                TapRow({ model.sheet = Sheet.FriendInfo(f.id) }) {
-                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LetterSeal(Rank.ofXp(f.xp).letter, Rank.ofXp(f.xp).dye, 38.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Txt(f.name, Type.Strong, Ink.Bright, maxLines = 1)
-                            Txt("Cấp ${levelForXp(f.xp)} · điểm ngày ${LocalDate.parse(f.sent).dayMonth()}", Type.Small, Ink.Soft)
+                Heading(who.name, Type.Large, maxLines = 2, align = TextAlign.Center)
+                Txt(who.about.ifEmpty { "Chưa ghi tuổi và nghề nghiệp" }, Type.Lead, Ink.Soft, align = TextAlign.Center)
+            }
+            Spacer(Modifier.height(16.dp))
+            LevelLine(who.xp)
+            who.sent?.takeIf { it != model.today.toString() }?.let {
+                Spacer(Modifier.height(6.dp))
+                Txt("Điểm gửi ngày ${LocalDate.parse(it).dayMonth()}", Type.Small, Ink.Soft)
+            }
+            Spacer(Modifier.height(12.dp))
+            InkLine()
+            Row(Modifier.padding(top = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Txt("ID", Type.Lead, Ink.Soft)
+                CapFont(1.3f) { Txt(who.id, Type.Number, Ink.Bright, Modifier.weight(1f), maxLines = 1) }
+                IconKey(Icon.COPY, "Chép ID", { model.device.copy(who.id) }, size = 42.dp)
+            }
+        }
+        if (who.me) KeyRow {
+            Key("Sửa hồ sơ", { model.open(Page.EditProfile) }, icon = Icon.PEN, compact = true)
+            Key("Gửi ID", { model.sendId() }, finish = Finish.GOLD, icon = Icon.SHARE, compact = true)
+        } else if (who.friend) {
+            val real = s.friends.any { it.id == who.id }
+            ConfirmKey(
+                "Xóa bạn", if (real) "Bỏ ${who.name} khỏi bạn bè và bảng xếp hạng?" else "Bỏ ${who.name} khỏi danh sách bạn bè?",
+                { model.act { unfriend(who.id) }; if (real) model.back() }, Modifier.fillMaxWidth(), Finish.RED, Icon.TRASH,
+            )
+        } else {
+            Key("Kết bạn", { model.befriend(Found(who, page.card)) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.PLUS)
+        }
+    }
+}
+
+/** Gửi tin nhắn có ID và điểm lúc này. Người nhận dán cả tin vào ô tìm để kết bạn. */
+fun AppModel.sendId() = device.share(
+    "ID HỆ THỐNG",
+    "Kết bạn với ${game.playerName} trong app HỆ THỐNG. ID: ${game.playerId}\nChép cả tin nhắn này, dán vào ô tìm ở mục Kết bạn:\n${FriendCode.of(game.card(today))}",
+)
+
+/** Kết bạn với người vừa tìm thấy, hoặc cập nhật điểm nếu đã là bạn. */
+fun AppModel.befriend(who: Found): Reply = act { who.card?.let { addFriend(it) } ?: befriend(who.person.id) }
+
+/** Sửa hồ sơ của mình. Ghi tới đâu lưu tới đó. */
+@Composable
+fun EditProfilePage(model: AppModel) {
+    val s = model.game
+    val first = remember { s.playerName }
+    var name by remember { mutableStateOf(first) }
+    var age by remember { mutableStateOf(s.playerAge?.toString().orEmpty()) }
+    var job by remember { mutableStateOf(s.playerJob) }
+    PageFrame("Sửa hồ sơ", { model.back() }, bottom = { Key("Xong", { model.back() }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK) }) {
+        Plate(title = "Ảnh đại diện") {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val across = (maxWidth / 74.dp).toInt().coerceIn(3, 6)
+                val size = (maxWidth - 8.dp * (across - 1)) / across
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Face.CHOICES.chunked(across).forEach { line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            line.forEach { face ->
+                                val on = face == s.playerFace
+                                Box(
+                                    Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) { model.buzz(Buzz.TICK); model.edit { it.copy(playerFace = face) } }
+                                        .semantics { contentDescription = face.label; selected = on },
+                                    contentAlignment = Alignment.BottomEnd,
+                                ) {
+                                    Portrait(face, size, metal = if (on) Metal.GOLD else Metal.OAK)
+                                    if (on) SealMark(Dye.GREEN, Icon.CHECK, 26.dp)
+                                }
+                            }
                         }
-                        Digits(f.xp.grouped(), Type.Number, Ink.Bright)
                     }
                 }
             }
         }
-        AccountPlate(model)
-    }
-}
-
-@Composable
-private fun NameField(model: AppModel) {
-    var name by remember { mutableStateOf(model.game.playerName) }
-    Field(name, { next ->
-        name = next.take(FriendCode.MAX_NAME)
-        if (name.isNotBlank()) model.edit { it.copy(playerName = name.trim()) }
-    }, Modifier.fillMaxWidth(), "Tên của bạn")
-}
-
-/** Mã của mình: chứa tên và điểm lúc này, gửi qua tin nhắn. */
-@Composable
-private fun MyCode(model: AppModel) {
-    val code = FriendCode.of(model.game.card(model.today))
-    Plate(title = "Mã kết bạn của bạn") {
-        Txt("Gửi mã này cho bạn bè. Mã chứa tên và điểm lúc này, muốn họ thấy điểm mới thì gửi lại mã mới.", Type.Body)
-        Spacer(Modifier.height(10.dp))
-        Pocket(Modifier.fillMaxWidth()) { Txt(code, Type.Code, Ink.Bright) }
-        Spacer(Modifier.height(12.dp))
-        KeyRow {
-            Key("Sao chép", { model.device.copy(code) }, compact = true)
-            Key("Gửi", { model.device.share("Mã kết bạn HỆ THỐNG", "Mã kết bạn HỆ THỐNG của ${model.game.playerName}:\n$code") }, finish = Finish.GOLD, icon = Icon.SHARE, compact = true)
-        }
-    }
-}
-
-/** Ô dán mã của bạn. */
-@Composable
-private fun FriendAdder(model: AppModel, onDone: () -> Unit = {}) {
-    var code by remember { mutableStateOf("") }
-    fun add(text: String) {
-        if (model.act { addFriend(text) }.tone == Tone.OK) { code = ""; onDone() } else code = text.trim().take(400)
-    }
-    Txt("Dán mã bạn mình gửi. Kết bạn xong thì họ vào bảng xếp hạng.", Type.Body)
-    Spacer(Modifier.height(10.dp))
-    Field(code, { code = it.take(400) }, Modifier.fillMaxWidth(), "HT1-…", code = true, onDone = { if (code.isNotBlank()) add(code) }, describe = "Mã kết bạn")
-    Spacer(Modifier.height(10.dp))
-    KeyRow {
-        Key("Dán mã", { model.device.paste()?.takeIf { it.isNotBlank() }?.let(::add) ?: model.tell(Reply(Tone.INFO, "Chưa có gì để dán", "Sao chép tin nhắn có mã trước.")) }, compact = true)
-        Key("Kết bạn", { add(code) }, finish = Finish.GOLD, icon = Icon.PLUS, enabled = code.isNotBlank(), compact = true)
-    }
-}
-
-@Composable
-fun AddFriendSheet(model: AppModel) = SheetFrame(model, "Kết bạn") {
-    Plate { FriendAdder(model) { model.sheet = null } }
-    MyCode(model)
-}
-
-@Composable
-fun FriendSheet(model: AppModel, id: String) {
-    val f = model.game.friends.firstOrNull { it.id == id }
-    if (f == null) {
-        LaunchedEffect(Unit) { model.sheet = null }
-        return
-    }
-    val rank = Rank.ofXp(f.xp)
-    SheetFrame(model, f.name, "Điểm ngày ${LocalDate.parse(f.sent).dayMonth()}") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LetterSeal(rank.letter, rank.dye, 76.dp)
-            Column(Modifier.weight(1f)) {
-                Heading("Cấp ${levelForXp(f.xp)}", Type.Title)
-                Txt("${f.xp.grouped()} XP, riêng ngày đó ${f.today.signed()}", Type.Body)
-                Txt("${f.streak} ngày hoàn hảo liên tiếp", Type.Body, Ink.Soft)
-            }
-        }
-        Txt("Muốn cập nhật điểm, nhờ ${f.name} gửi lại mã mới rồi dán vào.", Type.Body, Ink.Soft)
-        ConfirmKey("Xóa bạn", "Bỏ ${f.name} khỏi bạn bè và bảng xếp hạng?", { model.act { removeFriend(id) }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.RED, Icon.TRASH)
-    }
-}
-
-/** Khung đăng nhập. Quầy đang khóa thì mọi ô và phím đều tắt, mở khóa là dùng được ngay. */
-@Composable
-private fun AccountPlate(model: AppModel) {
-    val desk = model.desk
-    val scope = rememberCoroutineScope()
-    var login by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var account by remember { mutableStateOf(desk.account) }
-    var waiting by remember { mutableStateOf(false) }
-
-    fun enter(fresh: Boolean) {
-        waiting = true
-        scope.launch {
-            val got = withContext(Dispatchers.IO) { if (fresh) desk.signUp(login, password, model.game.playerName) else desk.signIn(login, password) }
-            waiting = false
-            when (got) {
-                is Served.Yes -> { account = got.value; password = ""; model.tell(Reply(Tone.OK, "Đã đăng nhập", got.value.login)) }
-                is Served.No -> model.tell(Reply(Tone.WARN, "Chưa đăng nhập được", got.why))
-            }
-        }
-    }
-    Plate(title = "Tài khoản", trailing = { if (!desk.open) Glyph(Icon.LOCK, Ink.Soft, 26.dp) }) {
-        val who = account
-        if (who != null) {
-            Txt("Đang đăng nhập: ${who.login}", Type.Body)
-            Spacer(Modifier.height(12.dp))
-            KeyRow {
-                Key("Đồng bộ điểm", {
-                    waiting = true
-                    scope.launch {
-                        val got = withContext(Dispatchers.IO) { desk.sync(model.game, model.game.card(model.today)) }
-                        waiting = false
-                        when (got) {
-                            is Served.Yes -> { model.edit { got.value }; model.tell(Reply(Tone.OK, "Đã đồng bộ điểm")) }
-                            is Served.No -> model.tell(Reply(Tone.WARN, "Chưa đồng bộ được", got.why))
-                        }
+        Plate {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Label("Tên")
+                Field(name, { next ->
+                    name = next.oneLine(FriendCode.MAX_NAME)
+                    // Xóa trắng thì trả lại tên lúc mở trang, không để sót mấy chữ đang xóa dở.
+                    model.edit { it.copy(playerName = name.trim().ifEmpty { first }) }
+                }, Modifier.fillMaxWidth(), "Tên của bạn", describe = "Tên")
+                Spacer(Modifier.height(5.dp))
+                Label("Tuổi")
+                Field(age, { next ->
+                    val digits = next.filter(Char::isDigit).trimStart('0').take(3)
+                    if (digits.isEmpty() || digits.toInt() in AGES) {
+                        age = digits
+                        model.edit { it.copy(playerAge = digits.toIntOrNull()) }
                     }
-                }, enabled = !waiting, compact = true)
-                Key("Đăng xuất", { scope.launch { withContext(Dispatchers.IO) { desk.signOut() }; account = null } }, enabled = !waiting, compact = true)
+                }, Modifier.width(120.dp), "Bỏ trống", number = true, describe = "Tuổi")
+                Spacer(Modifier.height(5.dp))
+                Label("Nghề nghiệp")
+                Field(job, { next ->
+                    job = next.oneLine(MAX_JOB)
+                    model.edit { it.copy(playerJob = job.trim()) }
+                }, Modifier.fillMaxWidth(), "Ví dụ: Thợ rèn", describe = "Nghề nghiệp")
             }
-            return@Plate
-        }
-        if (!desk.open) {
-            Txt(AccountDesk.LOCKED.why, Type.Body, Ink.Red)
-            Spacer(Modifier.height(10.dp))
-        }
-        Field(login, { login = it.take(120) }, Modifier.fillMaxWidth(), "Email", enabled = desk.open)
-        Spacer(Modifier.height(9.dp))
-        Field(password, { password = it.take(120) }, Modifier.fillMaxWidth(), "Mật khẩu", enabled = desk.open, secret = true)
-        Spacer(Modifier.height(12.dp))
-        KeyRow {
-            Key("Đăng nhập", { enter(false) }, finish = Finish.GOLD, icon = if (desk.open) null else Icon.LOCK, enabled = desk.open && !waiting, compact = true)
-            Key("Tạo tài khoản", { enter(true) }, icon = if (desk.open) null else Icon.LOCK, enabled = desk.open && !waiting, compact = true)
         }
     }
 }
+
+/** Dán đoạn nhiều dòng vào ô một dòng thì nối lại bằng dấu cách. */
+fun String.oneLine(max: Int): String = replace(Regex("\\s*[\\r\\n]+\\s*"), " ").take(max)

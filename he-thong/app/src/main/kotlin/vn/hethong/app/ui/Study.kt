@@ -228,9 +228,9 @@ fun LessonResultPage(model: AppModel) {
             }
         }
         if (lesson != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Label("Chuỗi đúng ${s.rightStreak}", Type.Head, Ink.Gold, Modifier.weight(1f))
-                Txt("đúng liên tiếp càng dài, Trí tuệ càng tăng", Type.Small, Ink.Soft)
+            Column {
+                Label("Chuỗi đúng ${s.rightStreak}", Type.Head, Ink.Gold)
+                Txt("Đúng liên tiếp càng dài, Trí tuệ càng tăng.", Type.Small, Ink.Soft)
             }
             lesson.exercises.forEachIndexed { i, e ->
                 Plate(title = "Bài ${i + 1}", trailing = { Tick(if (e.isRight()) Mark.DONE else Mark.MISSED) }) {

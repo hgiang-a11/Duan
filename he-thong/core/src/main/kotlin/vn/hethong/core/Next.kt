@@ -15,7 +15,6 @@ sealed interface Go {
     data class PenaltyInfo(val id: Int) : Go
     data object Night : Go
     data object ChallengePlay : Go
-    data class RivalInfo(val id: Int) : Go
     data object Bag : Go
     data object RulesBook : Go
     data object Settings : Go

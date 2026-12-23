@@ -103,13 +103,13 @@ fun RulesPage(model: AppModel) {
             Line("2. Nợ phạt của một loại chạm trần.")
             Line("3. Có bữa chính không ăn.")
             Line("4. Cả ngày không học chính, mà không hoãn, không có bài sắp nộp, không ốm.")
-            Line("Muốn về Ngày 1 thì bấm Reset trong Cài đặt. Mất XP, cấp, chỉ số, vật phẩm, trang bị, thẻ phạt. Giữ mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè.")
+            Line("Muốn về Ngày 1 thì bấm Reset trong Cài đặt. Mất XP, cấp, chỉ số, vật phẩm, trang bị, thẻ phạt. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè.")
         }
         Chapter("Bảng xếp hạng", Icon.BOARD) {
             Line("8 người chơi ảo sống ở nhiều múi giờ, mỗi người có lịch học và tính cách riêng.")
             Line("Mỗi ngày chia 8 ca, mỗi ca 3 giờ. Hệ thống đọc bảng số ngẫu nhiên để biết ca đó họ học thế nào, rồi cộng hoặc trừ điểm.")
             Line("Điểm được tính khi mở hệ thống đầu ngày, khi tổng kết và khi mở bảng xếp hạng.")
-            Line("Bạn bè thêm bằng mã kết bạn cũng đứng trong bảng, theo điểm trong mã họ gửi gần nhất.")
+            Line("Bạn bè ở máy khác cũng đứng trong bảng, theo điểm trong tin nhắn gửi ID gần nhất của họ.")
         }
         Chapter("An toàn", Icon.SHIELD) {
             Line("Không bao giờ phạt bằng nhịn ăn, thức khuya, dậy sớm hơn, gây đau hay tiền bạc.")

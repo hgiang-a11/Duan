@@ -26,7 +26,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +38,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
@@ -110,7 +105,7 @@ fun BagScreen(model: AppModel) {
                 IconKey(Icon.GEAR, "Cài đặt", { model.open(Page.Settings) }, size = 44.dp)
             }
             Spacer(Modifier.height(16.dp))
-            LevelLine(s)
+            LevelLine(s.xp)
             Spacer(Modifier.height(18.dp))
             Cells(s.held()) { model.sheet = it }
         }

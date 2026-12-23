@@ -437,9 +437,14 @@ data class GameState(
     val gapAnswered: String? = null,
     /** Lần gần nhất Hệ thống xem giờ, để phát hiện điện thoại bị lùi giờ. */
     val lastSeenMs: Long = 0,
-    /** Mã riêng của người chơi, nằm trong mã kết bạn. */
+    /** ID của người chơi: 8 chữ và số, sinh một lần rồi giữ mãi. */
     val playerId: String = "",
+    val playerFace: Face = Face.LU_KHACH,
+    val playerAge: Int? = null,
+    val playerJob: String = "",
     val friends: List<Friend> = emptyList(),
+    /** Người chơi ảo đã kết bạn. */
+    val mates: List<Int> = emptyList(),
     /** Kết quả các ngày đã cũ, để lịch còn hiện được mãi mà file không phình ra. */
     val old: Map<String, OldDay> = emptyMap(),
     /** Mọi ngày đến hết ngày này đã chuyển sang [old]. */

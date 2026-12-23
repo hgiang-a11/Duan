@@ -226,7 +226,7 @@ private fun Game.summaryLine(r: NightReport, fresh: List<Penalty>): String {
 
 /**
  * Chơi lại từ Ngày 1, chỉ khi người chơi tự bấm. Xóa XP, chỉ số, vật phẩm, thẻ phạt, lịch sử ngày; mở mùa giải mới.
- * Giữ mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè, cài đặt.
+ * Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè, cài đặt.
  */
 fun Game.fullReset(start: LocalDate): Reply {
     if (start < today) return Reply(Tone.WARN, "Ngày bắt đầu phải từ hôm nay")
@@ -250,7 +250,11 @@ fun Game.fullReset(start: LocalDate): Reply {
         photoPrints = before.photoPrints,
         lastSeenMs = before.lastSeenMs,
         playerId = before.playerId,
+        playerFace = before.playerFace,
+        playerAge = before.playerAge,
+        playerJob = before.playerJob,
         friends = before.friends,
+        mates = before.mates,
     )
     log("mùa giải ${s.race.season} | bắt đầu ${start.dayMonth()} | 8 người chơi ảo về điểm xuất phát")
     return Reply(Tone.OK, "Đã chơi lại từ đầu", "Ngày 1 là ${start.weekdayText()} ${start.dayMonth()}. Mùa giải ${s.race.season} mở cùng ngày.")

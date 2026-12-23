@@ -196,7 +196,7 @@ class Phone:
         return min(rows, key=lambda n: self.box(n)[3] - self.box(n)[1]).get("checked") == "true"
 
     def swipe(self, up=True, share=0.40):
-        """Kéo trang. Lên thì bắt đầu trên bảng tin, xuống thì bắt đầu dưới mép trên của tờ trượt."""
+        """Kéo trang. Cả hai chiều đều bắt đầu gần giữa màn, là chỗ khung đang mở nào cũng nằm trên đó."""
         w, h = self.size()
         a, b = (0.57, 0.57 - share) if up else (0.42, 0.42 + share)
         self.sh(f"input swipe {w // 2} {int(h * a)} {w // 2} {int(h * b)} 420")
@@ -232,9 +232,9 @@ class Phone:
                 before = spot
                 continue
             x, y = self.center(node)
-            # Đang mở tấm trượt thì thanh dưới không che được phím, mà kéo ở vùng tối phía trên lại đóng mất tấm.
-            sheet = self.match(nodes, "Đóng tấm đang mở", exact=True) is not None
-            if scroll and not sheet and y > low and spot != pulled:
+            # Đang mở khung thì thanh dưới không che được phím, khỏi cần kéo.
+            framed = self.match(nodes, "Đóng", exact=True) is not None
+            if scroll and not framed and y > low and spot != pulled:
                 pulled, before = spot, None
                 self.swipe(True, 0.25)
                 continue

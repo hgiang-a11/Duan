@@ -167,3 +167,14 @@ fun LetterSeal(text: String, dye: Dye, size: Dp, modifier: Modifier = Modifier) 
         drawText(t, dye.mark, at)
     }
 }
+
+/** Dấu sáp nhỏ mang một hình, dùng để đánh dấu. */
+@Composable
+fun SealMark(dye: Dye, icon: Icon, size: Dp, modifier: Modifier = Modifier) {
+    val seals = picture(Picture.SEALS)
+    Canvas(modifier.size(size)) {
+        val r = this.size.minDimension / 2 - 1.dp.toPx()
+        seal(seals, dye, center, r)
+        glyph(icon, dye.mark, Offset(center.x - r * 0.55f, center.y - r * 0.55f), r * 1.1f)
+    }
+}

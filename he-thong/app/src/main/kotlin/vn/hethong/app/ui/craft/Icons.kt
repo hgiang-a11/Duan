@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Hình khắc trên phím, vẽ trên lưới 24 × 24. */
-enum class Icon { TODAY, HOME, QUEST, USER, KEY, CALENDAR, BOARD, BAG, GEAR, BACK, CLOSE, PLUS, MINUS, CHECK, CROSS, PAUSE, SKIP, SEARCH, CAMERA, CLOCK, LOCK, MEAL, BOOK, BARBELL, MOON, SCALE, CARD, GIFT, WARN, BOOKOPEN, SLEEP, NEXT, PEN, SHARE, STAR, BOLT, SHIELD, HINT, TRASH, SICK, ENGLISH, HELP }
+enum class Icon { TODAY, HOME, QUEST, USER, FRIENDS, COPY, KEY, CALENDAR, BOARD, BAG, GEAR, BACK, CLOSE, PLUS, MINUS, CHECK, CROSS, PAUSE, SKIP, SEARCH, CAMERA, CLOCK, LOCK, MEAL, BOOK, BARBELL, MOON, SCALE, CARD, GIFT, WARN, BOOKOPEN, SLEEP, NEXT, PEN, SHARE, STAR, BOLT, SHIELD, HINT, TRASH, SICK, ENGLISH, HELP }
 
 @Composable
 fun Glyph(icon: Icon, color: Color = Ink.Text, size: Dp = 24.dp, modifier: Modifier = Modifier) {
@@ -57,6 +57,12 @@ private fun DrawScope.shape(icon: Icon, c: Color) {
         Icon.HOME -> { path(4f, 20.5f, 4f, 7f, 6.4f, 7f, 6.4f, 9f, 8.6f, 9f, 8.6f, 7f, 11f, 7f, 11f, 11f, 13f, 11f, 13f, 7f, 15.4f, 7f, 15.4f, 9f, 17.6f, 9f, 17.6f, 7f, 20f, 7f, 20f, 20.5f, close = true); arc(12f, 17.4f, 2.4f, 180f, 180f); line(9.6f, 17.4f, 9.6f, 20.4f); line(14.4f, 17.4f, 14.4f, 20.4f); path(12f, 11f, 12f, 3f, 16f, 4.6f, 12f, 6f) }
         Icon.QUEST -> { path(7f, 6f, 7f, 17.5f); path(18f, 17f, 18f, 5.6f); arc(5.2f, 5.6f, 1.9f, 90f, 270f); line(5.2f, 3.7f, 16.2f, 3.7f); arc(16.2f, 5.6f, 1.9f, 270f, 90f); path(18.6f, 17f, 9.6f, 17f); arc(7f, 18.6f, 2f, 0f, 180f); line(7f, 20.6f, 18.4f, 20.6f); arc(18.6f, 18.8f, 1.8f, 270f, 180f); line(10f, 8.4f, 15f, 8.4f); line(10f, 12.2f, 15f, 12.2f) }
         Icon.USER -> { ring(12f, 8f, 4.1f); drawPath(Path().apply { moveTo(4f, 20.4f); cubicTo(4.4f, 12.6f, 19.6f, 12.6f, 20f, 20.4f) }, c, style = w) }
+        Icon.FRIENDS -> {
+            ring(8.6f, 8.2f, 3.6f); ring(17f, 9.2f, 2.8f)
+            drawPath(Path().apply { moveTo(2f, 20f); cubicTo(2.3f, 12.7f, 14.9f, 12.7f, 15.2f, 20f) }, c, style = w)
+            drawPath(Path().apply { moveTo(16.4f, 14.6f); cubicTo(19.6f, 14.2f, 21.8f, 16.4f, 22f, 19.4f) }, c, style = w)
+        }
+        Icon.COPY -> { box(8.5f, 8.5f, 20f, 20.5f, 2.2f); path(5.6f, 15.5f, 4.4f, 15.5f, 4.4f, 4f, 15.6f, 4f, 15.6f, 5.4f) }
         Icon.KEY -> { ring(8f, 8.4f, 4.4f); path(11.2f, 11.6f, 19.6f, 20f); line(16.4f, 16.8f, 18.8f, 14.4f); line(19.2f, 19.6f, 21f, 17.8f) }
         Icon.GEAR -> {
             ring(12f, 12f, 3.3f)

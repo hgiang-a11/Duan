@@ -66,8 +66,8 @@ class StressTest {
             }
             32 -> { g.answerGap(r.nextBoolean()); "trả lời" }
             33 -> { g.wear(any(Gear.entries + null)); "trang bị" }
-            34 -> { g.addFriend(any(listOf("", "HT1-abc", FriendCode.of(s.card(g.today)), FriendCode.of(Friend(any(listOf("AAAAAAAA", "BBBBBBBB")), "Lan", r.nextInt(5000), sent = g.today.toString()))))); "kết bạn" }
-            else -> { if (r.nextInt(12) == 0) g.fullReset(g.today) else s.friends.firstOrNull()?.let { g.removeFriend(it.id) }; "xóa bạn, reset" }
+            34 -> { if (r.nextBoolean()) g.befriend(any(RIVALS).code) else g.addFriend(any(listOf(s.card(g.today), Friend(any(listOf("AAAAAAAA", "BBBBBBBB")), "Lan", r.nextInt(5000), sent = g.today.toString())))); g.s.search(any(listOf("", "lan", "HT1-abc", "k"))); "kết bạn" }
+            else -> { if (r.nextInt(12) == 0) g.fullReset(g.today) else s.mateList.firstOrNull()?.let { g.unfriend(it.id) }; "xóa bạn, reset" }
         }
     }
 

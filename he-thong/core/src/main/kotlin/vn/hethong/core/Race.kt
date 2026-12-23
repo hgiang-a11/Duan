@@ -297,8 +297,6 @@ data class RaceRow(
     val level: Int,
     val rank: Rank,
     val today: Int,
-    /** Đang cày hoặc đang nghỉ. Chỉ có với người chơi ảo. */
-    val working: Boolean?,
     val friend: Friend? = null,
 ) {
     /** Dòng của chính người chơi. */
@@ -307,7 +305,6 @@ data class RaceRow(
 
 /** Bảng 9 dòng cộng bạn bè, XP từ cao xuống thấp, bằng điểm thì chung hạng. */
 fun RaceState.rows(now: Moment, playerXp: Int, playerToday: Int, playerName: String = "Bạn", friends: List<Friend> = emptyList()): List<RaceRow> {
-    val runningShift = now.finishedShifts + 1
     val computedToday = lastDate == now.date.toString()
     val all = racers.map { racer ->
         val rival = rival(racer.id)
@@ -315,15 +312,14 @@ fun RaceState.rows(now: Moment, playerXp: Int, playerToday: Int, playerName: Str
             place = 0, rival = rival, name = rival.name, xp = racer.xp,
             level = levelForXp(racer.xp), rank = Rank.ofXp(racer.xp),
             today = if (computedToday) racer.today else 0,
-            working = rival.works(now.date, runningShift),
         )
     } + RaceRow(
         place = 0, rival = null, name = playerName, xp = playerXp,
-        level = levelForXp(playerXp), rank = Rank.ofXp(playerXp), today = playerToday, working = null,
+        level = levelForXp(playerXp), rank = Rank.ofXp(playerXp), today = playerToday,
     ) + friends.map { f ->
         RaceRow(
             place = 0, rival = null, name = f.name, xp = f.xp, level = levelForXp(f.xp), rank = Rank.ofXp(f.xp),
-            today = if (f.sent == now.date.toString()) f.today else 0, working = null, friend = f,
+            today = if (f.sent == now.date.toString()) f.today else 0, friend = f,
         )
     }
     return all.sortedWith(compareByDescending<RaceRow> { it.xp }.thenBy { if (it.me) 0 else if (it.friend != null) 1 else 1 + it.rival!!.id })
@@ -331,7 +327,11 @@ fun RaceState.rows(now: Moment, playerXp: Int, playerToday: Int, playerName: Str
 }
 
 /** Hạng của người chơi, tính cả bạn bè. */
-val GameState.place: Int get() = 1 + race.racers.count { it.xp > xp } + friends.count { it.xp > xp }
+val GameState.place: Int get() = placeOf(xp)
+
+/** Người có [points] điểm thì đứng hạng mấy trong bảng lúc này. */
+fun GameState.placeOf(points: Int): Int =
+    1 + race.racers.count { it.xp > points } + friends.count { it.xp > points } + if (xp > points) 1 else 0
 
 /** Số người trong bảng xếp hạng. */
 val GameState.players: Int get() = race.racers.size + 1 + friends.size

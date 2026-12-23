@@ -76,7 +76,9 @@ fun SettingsPage(model: AppModel) {
             }
         }
         Plate {
-            LinkRow(Icon.CALENDAR, "Lịch theo thứ", "Giờ dậy, giờ ăn, giờ học, lớp ở trường") { model.open(Page.WeekPlan) }
+            LinkRow(Icon.CALENDAR, "Lịch", "Lịch tháng, cân nặng, báo cáo tuần") { model.open(Page.Calendar) }
+            InkLine()
+            LinkRow(Icon.CLOCK, "Lịch theo thứ", "Giờ dậy, giờ ăn, giờ học, lớp ở trường") { model.open(Page.WeekPlan) }
             InkLine()
             LinkRow(Icon.BOOK, "Luật chơi", "Điểm, thẻ phạt, vật phẩm, trang bị") { model.open(Page.RulesBook) }
             InkLine()
@@ -137,7 +139,7 @@ private fun HelperPlate(model: AppModel) {
 private fun ResetPlate(model: AppModel) {
     var start by remember { mutableStateOf(model.today) }
     Plate(title = "Reset") {
-        Txt("Về Ngày 1. Xóa XP, cấp, chỉ số, vật phẩm, thẻ phạt và mở mùa xếp hạng mới. Giữ mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè. App lưu một bản sao trước khi xóa.", Type.Body)
+        Txt("Về Ngày 1. Xóa XP, cấp, chỉ số, vật phẩm, thẻ phạt và mở mùa xếp hạng mới. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè. App lưu một bản sao trước khi xóa.", Type.Body)
         Spacer(Modifier.height(12.dp))
         Txt("Ngày 1 mới", Type.Small, Ink.Soft)
         Spacer(Modifier.height(6.dp))
@@ -383,7 +385,10 @@ fun DataPage(model: AppModel) {
             else ChatPaste(model) { import, start ->
                 model.backup("trước khi lấy từ chat")
                 val old = model.game
-                model.begin(import.toState(model.today, start, old.playerName).copy(plan = old.plan, options = old.options, dishes = old.dishes))
+                model.begin(import.toState(model.today, start, old.playerName).copy(
+                    plan = old.plan, options = old.options, dishes = old.dishes, playerId = old.playerId, playerFace = old.playerFace, playerAge = old.playerAge,
+                    playerJob = old.playerJob, friends = old.friends, mates = old.mates,
+                ))
             }
         }
     }

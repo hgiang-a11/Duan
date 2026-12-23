@@ -29,8 +29,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import vn.hethong.app.platform.picture
 
-/** Ảnh chất liệu của app: gỗ, giấy da, da thuộc, phím gỗ, con dấu, vật phẩm. */
-enum class Picture { WOOD, PAPER, PAPER_EDGE, LEATHER, LEATHER_EDGE, KEY_OAK, KEY_GOLD, KEY_RED, KEY_GREEN, KEY_DARK, SEALS, THINGS }
+/** Ảnh chất liệu của app: gỗ, giấy da, da thuộc, phím gỗ, con dấu, vật phẩm, biển tên, khung bảng, chân dung. */
+enum class Picture {
+    WOOD, PAPER, PAPER_EDGE, LEATHER, LEATHER_EDGE, KEY_OAK, KEY_GOLD, KEY_RED, KEY_GREEN, KEY_DARK, SEALS, THINGS,
+    PLATE_GOLD, PLATE_SILVER, PLATE_BRONZE, PLATE_OAK, BOARD_EDGE, FACES,
+}
 
 /** Ảnh vẽ theo tỉ lệ 3 điểm ảnh ứng với 1 dp. */
 private const val PER_DP = 3f
@@ -56,7 +59,7 @@ private fun DrawScope.lay(grain: Brush, at: Offset, size: Size, radius: Float = 
 // ---------------------------------------------------------------------------
 
 /** Khung cắt 9 mảnh: 4 góc giữ nguyên cỡ, cạnh lặp lại cho khít. [out] là phần bóng nằm ngoài mép, [corner] là cạnh ô góc. */
-private enum class Frame(val out: Int, val corner: Int, val hollow: Boolean) { PAPER(24, 84, true), LEATHER(15, 96, true), KEY(12, 54, false) }
+private enum class Frame(val out: Int, val corner: Int, val hollow: Boolean) { PAPER(24, 84, true), LEATHER(15, 96, true), KEY(12, 54, false), BOARD(24, 132, true) }
 
 internal class Piece(val from: IntOffset, val cut: IntSize, val to: IntOffset, val size: IntSize)
 
@@ -161,7 +164,23 @@ fun Modifier.leather(): Modifier = composed {
     }
 }
 
-/** Mặt phím gỗ. [press] = độ lún 0..1. */
+/** Tấm bảng: lòng gỗ sơn đỏ, khung gỗ sáng ốp góc sắt. */
+fun Modifier.board(): Modifier = composed {
+    val wood = grain(Picture.WOOD)
+    val edge = picture(Picture.BOARD_EDGE)
+    drawWithCache {
+        val rim = pieces(edge, Frame.BOARD, size)
+        val inset = 13.dp.toPx()
+        val room = Size((size.width - 2 * inset).coerceAtLeast(0f), (size.height - 2 * inset).coerceAtLeast(0f))
+        onDrawBehind {
+            lay(wood, Offset(inset, inset), room)
+            drawRect(Color(0xFF8C1D12).copy(alpha = 0.42f), Offset(inset, inset), room)
+            frame(edge, rim)
+        }
+    }
+}
+
+/** Mặt phím gỗ, biển tên. [press] = độ lún 0..1. */
 fun Modifier.keyFace(which: Picture, press: () -> Float, alpha: Float = 1f): Modifier = composed {
     val image = picture(which)
     drawWithCache {

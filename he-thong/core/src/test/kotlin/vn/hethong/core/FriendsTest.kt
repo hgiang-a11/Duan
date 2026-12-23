@@ -7,17 +7,22 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Trang bị, mã kết bạn, bảng xếp hạng có bạn bè và quầy đăng nhập đang khóa. */
+/** Trang bị, hồ sơ, tìm người, kết bạn, bảng xếp hạng có bạn bè và quầy đăng nhập đang khóa. */
 class FriendsTest {
     private val day = LocalDate.parse("2026-12-22")
     private fun play() = Play(GameState.fresh(day)).apply { at("2026-12-22", "06:00") { settle() } }
-    private fun lan(xp: Int = 640, sent: String = "2026-12-22") = Friend("K3M9P2QX", "Lan Anh | Nguyễn", xp, 45, 3, sent)
+    private fun lan(xp: Int = 640, sent: String = "2026-12-22") = Friend("K3M9P2QX", "Lan Anh | Nguyễn", xp, 45, 3, sent, Face.CUNG_THU, 19, "Sinh viên | kiến trúc")
+    private fun find(p: Play, text: String) = p.state.search(text).map { it.person.name }
 
     @Test
     fun `ma ket ban doc lai dung, chep thieu hay sai thi tu choi`() {
         val code = FriendCode.of(lan())
         assertEquals(lan(), FriendCode.read("Kết bạn với mình nhé: $code (app Hệ thống)"))
-        assertTrue(code, code.length < 90)
+        assertTrue(code, code.length < 160)
+        // Người chưa ghi gì trong hồ sơ, và mã kiểu cũ của bản 4.0.0.
+        val bare = Friend("K3M9P2QX", "Lan", 0, sent = "2026-12-22")
+        assertEquals(bare, FriendCode.read(FriendCode.of(bare)))
+        assertEquals(Friend("K3M9P2QX", "Lan Anh", 640, 45, 3, "2026-12-22"), FriendCode.read("HT1-SzNNOVAyUVh8NjQwfDQ1fDN8MjA4MDl8TGFuIEFuaOe2Tw"))
         assertNull(FriendCode.read(code.dropLast(1)))
         assertNull(FriendCode.read(code.replaceRange(10, 11, if (code[10] == 'A') "B" else "A")))
         assertNull(FriendCode.read("HT1-"))
@@ -28,7 +33,7 @@ class FriendsTest {
     @Test
     fun `ket ban thi vao bang xep hang, gui ma moi thi cap nhat`() {
         val p = play()
-        assertTrue(p.at("2026-12-22", "08:00") { addFriend(FriendCode.of(lan())) }.accepted)
+        assertTrue(p.at("2026-12-22", "08:00") { addFriend(lan()) }.accepted)
         fun rows() = p.state.race.rows(Moment.at("2026-12-22", "08:00"), p.state.xp, 0, p.state.playerName, p.state.friends)
         assertEquals(10, rows().size)
         assertEquals(10, p.state.players)
@@ -37,17 +42,77 @@ class FriendsTest {
         assertEquals(p.state.place, rows().first { it.me }.place)
         assertEquals(45, rows().first().today)
 
-        p.at("2026-12-23", "08:00") { addFriend(FriendCode.of(lan(xp = 700, sent = "2026-12-23"))) }
+        p.at("2026-12-23", "08:00") { addFriend(lan(xp = 700, sent = "2026-12-23")) }
         assertEquals(listOf(700), p.state.friends.map { it.xp })
-        // Mã cũ gửi lại không kéo điểm xuống.
-        assertFalse(p.at("2026-12-23", "08:01") { addFriend(FriendCode.of(lan())) }.accepted)
+        // Tin nhắn cũ gửi lại không kéo điểm xuống.
+        assertFalse(p.at("2026-12-23", "08:01") { addFriend(lan()) }.accepted)
         assertEquals(700, p.state.friends.single().xp)
-        // Mã của chính mình và mã hỏng.
-        assertFalse(p.at("2026-12-23", "08:02") { addFriend(FriendCode.of(s.card(today))) }.accepted)
-        assertFalse(p.at("2026-12-23", "08:02") { addFriend("HT1-hong") }.accepted)
-        assertTrue(p.at("2026-12-23", "08:03") { removeFriend("K3M9P2QX") }.accepted)
+        // Chính mình và ID trùng người chơi ảo.
+        assertFalse(p.at("2026-12-23", "08:02") { addFriend(s.card(today)) }.accepted)
+        assertFalse(p.at("2026-12-23", "08:02") { addFriend(lan().copy(id = RIVALS[0].code)) }.accepted)
+        assertTrue(p.at("2026-12-23", "08:03") { unfriend("K3M9P2QX") }.accepted)
         assertEquals(9, p.state.players)
         assertEquals(p.state, StateCodec.decode(StateCodec.encode(p.state)))
+    }
+
+    @Test
+    fun `tim nguoi bang ten, ID hoac ca tin nhan`() {
+        val p = play()
+        p.state = p.state.copy(playerName = "Hà")
+        assertEquals(listOf("Kevin Tran"), find(p, " kevin "))
+        assertEquals(listOf("Kevin Tran"), find(p, "K5T8R2JQ"))
+        assertEquals(listOf("Kevin Tran"), find(p, "id của mình là k5t8r2jq nhé"))
+        assertEquals(listOf("Hà"), find(p, p.state.playerId))
+        // Tên bắt đầu bằng chữ đang gõ thì đứng trước, không phân biệt dấu.
+        assertEquals("Hannah Brooks", find(p, "ha").first())
+        assertTrue("Hà" in find(p, "ha"))
+        assertEquals(emptyList<String>(), find(p, "  "))
+        assertEquals(emptyList<String>(), find(p, "không có ai"))
+        // Người ở máy khác chỉ thấy khi dán cả tin nhắn họ gửi.
+        assertEquals(emptyList<String>(), find(p, "K3M9P2QX"))
+        val found = p.state.search("Kết bạn nhé. ID: K3M9P2QX\n${FriendCode.of(lan())}").single()
+        assertEquals(lan(), found.card)
+        assertFalse(found.person.friend)
+        assertEquals(19 to "Sinh viên | kiến trúc", found.person.age to found.person.job)
+        p.at("2026-12-22", "08:00") { addFriend(found.card!!) }
+        assertEquals(listOf("Lan Anh | Nguyễn"), find(p, "lan anh"))
+        // Dán lại đúng tin đó thì không còn gì để thêm, tin mới hơn thì cập nhật được.
+        assertNull(p.state.search(FriendCode.of(lan())).single().card)
+        assertEquals(900, p.state.search(FriendCode.of(lan(xp = 900, sent = "2026-12-24"))).single().card!!.xp)
+        assertEquals("Hà", p.state.search(FriendCode.of(p.state.card(day))).single().person.name)
+    }
+
+    @Test
+    fun `ket ban voi nguoi choi ao chi vao danh sach ban`() {
+        val p = play()
+        val kevin = rival(Rival.KEVIN)
+        assertTrue(p.at("2026-12-22", "08:00") { befriend(kevin.code) }.accepted)
+        assertEquals(9, p.state.players)
+        p.at("2026-12-22", "08:01") { befriend(kevin.code) }
+        assertEquals(listOf(Rival.KEVIN), p.state.mates)
+        p.at("2026-12-22", "08:02") { addFriend(lan()) }
+        assertEquals(listOf("Lan Anh | Nguyễn", "Kevin Tran"), p.state.mateList.map { it.name })
+        // Reset vẫn giữ hồ sơ và bạn bè.
+        p.state = p.state.copy(playerFace = Face.MEO, playerAge = 17, playerJob = "Học sinh")
+        p.at("2026-12-23", "08:00") { fullReset(today) }
+        assertEquals(2, p.state.mateList.size)
+        assertEquals(Person(p.state.playerId, "Bạn", Face.MEO, 17, "Học sinh", 0, me = true), p.state.person(p.state.playerId))
+        assertEquals(p.state, StateCodec.decode(StateCodec.encode(p.state)))
+        assertTrue(p.at("2026-12-23", "08:01") { unfriend(kevin.code) }.accepted)
+        assertEquals(10, p.state.players)
+        assertFalse(p.state.person(kevin.code)!!.friend)
+    }
+
+    @Test
+    fun `ho so nguoi choi ao du ten, tuoi, nghe va ID rieng`() {
+        val people = play().state.people
+        assertEquals(8, people.map { it.id }.toSet().size)
+        people.forEach { assertTrue(it.name, it.id.matches(Regex("[2-9A-HJ-NP-Z]{8}")) && it.age in 18..23 && it.job.length > 5) }
+        assertEquals(20 to "Sinh viên kỹ thuật cơ khí năm 2", people.first().age to people.first().job)
+        assertEquals(Face.DANIEL, people.last().face)
+        // Hạng của từng người khớp với bảng xếp hạng.
+        val s = play().state
+        s.race.rows(Moment.at("2026-12-22", "08:00"), s.xp, 0).forEach { assertEquals(it.place, s.placeOf(it.xp)) }
     }
 
     @Test
