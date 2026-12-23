@@ -84,13 +84,13 @@ data class Challenge(
     }
 }
 
-/** Sinh đề cho buổi học, câu hỏi nhanh, thẻ phạt 4 và thử thách. */
+/** Sinh đề cho buổi học, câu hỏi nhanh, hình phạt 4 và thử thách. */
 object Lessons {
     fun math(chapter: MathChapter, count: Int, rnd: Random) = MathBank.lesson(chapter, count, rnd)
 
     fun code(chapter: CodeChapter, count: Int, language: CodeLanguage, rnd: Random) = CodeBank.lesson(chapter, count, language, rnd)
 
-    /** Thẻ phạt 4: giải thêm bài Toán hoặc lập trình, mức vừa sức. */
+    /** Hình phạt 4: giải thêm bài Toán hoặc lập trình, mức vừa sức. */
     fun penalty(count: Int, subject: Subject, language: CodeLanguage, rnd: Random): List<Exercise> =
         if (subject == Subject.LAP_TRINH) {
             MathBank.distinct(List(count) { { CodeBank.lesson(CodeChapter.entries[rnd.nextInt(3)], 2, language, rnd).first() } })

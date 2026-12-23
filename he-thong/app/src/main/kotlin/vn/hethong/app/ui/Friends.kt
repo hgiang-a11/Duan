@@ -26,7 +26,7 @@ import vn.hethong.core.*
 fun FriendsScreen(model: AppModel) {
     val s = model.game
     var words by rememberSaveable { mutableStateOf("") }
-    val mates = s.mateList
+    val mates = s.mates
     TabFrame("Kết bạn") {
         Field(
             words, { words = it.oneLine(2000) }, Modifier.fillMaxWidth(), "Tìm tên hoặc ID", minHeight = 56.dp, icon = Icon.SEARCH,
@@ -39,13 +39,12 @@ fun FriendsScreen(model: AppModel) {
                     if (i > 0) InkLine()
                     PersonRow(model, one) {
                         val who = one.person
-                        when {
-                            who.me -> Tag("bạn")
-                            one.card != null && who.friend -> Key("Cập nhật", { if (model.befriend(one).accepted) words = "" }, Modifier.semantics { contentDescription = "Cập nhật ${who.name}" }, Finish.GOLD, compact = true)
-                            who.friend -> Tag("bạn bè", Ink.Ok)
-                            // Chữ dán từ tin nhắn rất dài nên thêm xong thì xóa, còn tên đang gõ thì giữ để thêm tiếp người khác.
-                            else -> Key("Kết bạn", { if (model.befriend(one).accepted && one.card != null) words = "" }, Modifier.semantics { contentDescription = "Kết bạn với ${who.name}" }, Finish.GOLD, compact = true)
-                        }
+                        val card = one.card
+                        // Người mới, hoặc bạn cũ gửi điểm mới, chỉ đến từ tin nhắn dán vào: thêm xong thì xóa đoạn chữ dài đó.
+                        if (card != null) {
+                            val (word, say) = if (who.friend) "Cập nhật" to "Cập nhật ${who.name}" else "Kết bạn" to "Kết bạn với ${who.name}"
+                            Key(word, { if (model.act { addFriend(card) }.accepted) words = "" }, Modifier.semantics { contentDescription = say }, Finish.GOLD, compact = true)
+                        } else if (who.me) Tag("bạn") else Tag("bạn bè", Ink.Ok)
                     }
                 }
                 if (found.isEmpty()) NoOne(words)
@@ -56,7 +55,7 @@ fun FriendsScreen(model: AppModel) {
                 if (i > 0) InkLine()
                 PersonRow(model, Found(who)) { Glyph(Icon.NEXT, Ink.Faint, 20.dp) }
             }
-            if (mates.isEmpty()) Empty("Chưa có ai. Tìm tên hoặc ID ở ô trên rồi bấm Kết bạn.")
+            if (mates.isEmpty()) Empty("Chưa có ai. Nhờ bạn mình mở Hồ sơ, bấm Gửi ID, rồi dán cả tin nhắn đó vào ô trên.")
         }
     }
 }
@@ -67,7 +66,7 @@ private fun PersonRow(model: AppModel, one: Found, tail: @Composable () -> Unit)
     val who = one.person
     TapRow({ model.open(Page.Profile(if (who.me) null else who.id, one.card)) }, describe = "${who.name}, cấp ${who.level}, ${who.xp} XP") {
         Row(Modifier.padding(vertical = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Portrait(who.face, 54.dp)
+            Portrait(who.face, 54.dp, photo = who.photo)
             Column(Modifier.weight(1f)) {
                 Txt(who.name, Type.Strong, Ink.Bright, maxLines = 1)
                 Txt("Cấp ${who.level} · ${who.rank.letter} · ${who.xp.grouped()} XP", Type.Small, Ink.Soft, maxLines = 2)

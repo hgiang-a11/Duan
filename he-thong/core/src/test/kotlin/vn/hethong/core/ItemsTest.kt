@@ -181,7 +181,7 @@ class ItemsTest {
         assertTrue(play.at(d, "18:01") { startStudy(StudyRequest(SessionKind.HOC, Subject.VE)) }.accepted)
         assertFalse(play.at(d, "18:59") { finishPenalty(1) }.accepted)
         assertTrue(play.at(d, "19:00") { finishPenalty(1) }.accepted)
-        assertEquals("xong phạt | thẻ 7 (cắt mạng xã hội 18:00–19:00)", play.state.log.last().text)
+        assertEquals("xong phạt | hình phạt 7 (cắt mạng xã hội 18:00–19:00)", play.state.log.last().text)
         play.state = play.state.copy(sessions = emptyList())
         card(9)
         assertTrue(play.at(d, "20:00") { startPenalty(1) }.needsPhoto)

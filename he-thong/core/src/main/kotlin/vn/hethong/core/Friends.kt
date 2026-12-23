@@ -68,7 +68,6 @@ const val MAX_FRIENDS = 60
 /** Kết bạn với người trong tin nhắn họ gửi. Người đã là bạn thì cập nhật điểm và hồ sơ. */
 fun Game.addFriend(card: Friend): Reply {
     if (card.id == s.playerId) return Reply(Tone.INFO, "Đây là ID của chính bạn")
-    if (RIVALS.any { it.code == card.id }) return Reply(Tone.WARN, "ID này không dùng được")
     val old = s.friends.firstOrNull { it.id == card.id }
     if (old != null && old.sent > card.sent) return Reply(Tone.INFO, "Tin nhắn này cũ hơn điểm đang có", "${old.name}: ${old.xp.grouped()} XP, ngày ${LocalDate.parse(old.sent).dayMonth()}.")
     if (old == null && s.friends.size >= MAX_FRIENDS) return Reply(Tone.WARN, "Đã đủ $MAX_FRIENDS người bạn", "Xóa bớt một người rồi thêm lại.")

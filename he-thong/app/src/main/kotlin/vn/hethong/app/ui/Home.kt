@@ -213,7 +213,7 @@ private fun NowPlate(model: AppModel, phase: Phase) {
         Plate(title = "Đang cắt màn hình") {
             SessionClock(screen, model.tick)
             Spacer(Modifier.height(12.dp))
-            Key("Mở thẻ phạt", { screen.penaltyId?.let { model.open(Page.PenaltyWork(it)) } }, Modifier.fillMaxWidth(), compact = true)
+            Key("Mở hình phạt", { screen.penaltyId?.let { model.open(Page.PenaltyWork(it)) } }, Modifier.fillMaxWidth(), compact = true)
         }
     }
 }
@@ -226,7 +226,7 @@ private val Session.doing: String
         SessionKind.MEDIA -> "Đang làm media"
         SessionKind.HOAN -> "Đang làm việc hoãn"
         SessionKind.VUNG_PHAT -> "Đang học bù"
-        SessionKind.THE_PHAT, SessionKind.MAN_HINH -> "Đang làm thẻ phạt"
+        SessionKind.THE_PHAT, SessionKind.MAN_HINH -> "Đang làm hình phạt"
     }
 
 val Session.subjectText: String get() = if (topic.isEmpty()) subject.label else if (penaltyId != null) topic else "${subject.label} – $topic"
@@ -304,7 +304,7 @@ private fun NextUp.action(s: GameState): String = when {
     mission == MissionId.HOC || mission == MissionId.MON_PHU -> "Bắt đầu học"
     mission == MissionId.CAN -> "Ghi cân nặng"
     mission == MissionId.CUOI_NGAY -> "Tổng kết ngày"
-    mission == null -> "Làm thẻ phạt"
+    mission == null -> "Làm hình phạt"
     else -> "Check ${title.replaceFirstChar(Char::lowercase)}"
 }
 

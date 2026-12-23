@@ -39,10 +39,10 @@ fun ProfilePage(model: AppModel, page: Page.Profile) {
     // Vừa xóa bạn thì người đó không còn trên máy: giữ hình cũ trong lúc khung đang đóng.
     val last = remember { arrayOfNulls<Person>(1) }
     val who = (if (page.id == null) s.self else s.person(page.id) ?: page.card?.person(false))?.also { last[0] = it } ?: last[0] ?: return
-    PageFrame("Hồ sơ", { model.back() }, trailing = if (who.me) ({ IconKey(Icon.GEAR, "Cài đặt", { model.open(Page.Settings) }, size = 44.dp) }) else null) {
+    PageFrame("Hồ sơ", { model.back() }, trailing = if (page.menu) ({ IconKey(Icon.GEAR, "Cài đặt", { model.open(Page.Settings) }, size = 44.dp) }) else null) {
         Plate {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Portrait(who.face, 144.dp, metal = Metal.of(s.placeOf(who.xp)))
+                Portrait(who.face, 144.dp, metal = Metal.of(s.placeOf(who.xp)), photo = who.photo)
                 Spacer(Modifier.height(10.dp))
                 Heading(who.name, Type.Large, maxLines = 2, align = TextAlign.Center)
                 Txt(who.about.ifEmpty { "Chưa ghi tuổi và nghề nghiệp" }, Type.Lead, Ink.Soft, align = TextAlign.Center)
@@ -53,25 +53,26 @@ fun ProfilePage(model: AppModel, page: Page.Profile) {
                 Spacer(Modifier.height(6.dp))
                 Txt("Điểm gửi ngày ${LocalDate.parse(it).dayMonth()}", Type.Small, Ink.Soft)
             }
-            Spacer(Modifier.height(12.dp))
-            InkLine()
-            Row(Modifier.padding(top = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Txt("ID", Type.Lead, Ink.Soft)
-                CapFont(1.3f) { Txt(who.id, Type.Number, Ink.Bright, Modifier.weight(1f), maxLines = 1) }
-                IconKey(Icon.COPY, "Chép ID", { model.device.copy(who.id) }, size = 42.dp)
+            if (!who.npc) {
+                Spacer(Modifier.height(12.dp))
+                InkLine()
+                Row(Modifier.padding(top = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Txt("ID", Type.Lead, Ink.Soft)
+                    CapFont(1.3f) { Txt(who.id, Type.Number, Ink.Bright, Modifier.weight(1f), maxLines = 1) }
+                    IconKey(Icon.COPY, "Chép ID", { model.device.copy(who.id) }, size = 42.dp)
+                }
             }
         }
         if (who.me) KeyRow {
             Key("Sửa hồ sơ", { model.open(Page.EditProfile) }, icon = Icon.PEN, compact = true)
             Key("Gửi ID", { model.sendId() }, finish = Finish.GOLD, icon = Icon.SHARE, compact = true)
         } else if (who.friend) {
-            val real = s.friends.any { it.id == who.id }
             ConfirmKey(
-                "Xóa bạn", if (real) "Bỏ ${who.name} khỏi bạn bè và bảng xếp hạng?" else "Bỏ ${who.name} khỏi danh sách bạn bè?",
-                { model.act { unfriend(who.id) }; if (real) model.back() }, Modifier.fillMaxWidth(), Finish.RED, Icon.TRASH,
+                "Xóa bạn", "Bỏ ${who.name} khỏi bạn bè và bảng xếp hạng?",
+                { model.act { unfriend(who.id) }; model.back() }, Modifier.fillMaxWidth(), Finish.RED, Icon.TRASH,
             )
-        } else {
-            Key("Kết bạn", { model.befriend(Found(who, page.card)) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.PLUS)
+        } else if (page.card != null) {
+            Key("Kết bạn", { model.act { addFriend(page.card) } }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.PLUS)
         }
     }
 }
@@ -81,9 +82,6 @@ fun AppModel.sendId() = device.share(
     "ID HỆ THỐNG",
     "Kết bạn với ${game.playerName} trong app HỆ THỐNG. ID: ${game.playerId}\nChép cả tin nhắn này, dán vào ô tìm ở mục Kết bạn:\n${FriendCode.of(game.card(today))}",
 )
-
-/** Kết bạn với người vừa tìm thấy, hoặc cập nhật điểm nếu đã là bạn. */
-fun AppModel.befriend(who: Found): Reply = act { who.card?.let { addFriend(it) } ?: befriend(who.person.id) }
 
 /** Sửa hồ sơ của mình. Ghi tới đâu lưu tới đó. */
 @Composable
@@ -95,27 +93,9 @@ fun EditProfilePage(model: AppModel) {
     var job by remember { mutableStateOf(s.playerJob) }
     PageFrame("Sửa hồ sơ", { model.back() }, bottom = { Key("Xong", { model.back() }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK) }) {
         Plate(title = "Ảnh đại diện") {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val across = (maxWidth / 74.dp).toInt().coerceIn(3, 6)
-                val size = (maxWidth - 8.dp * (across - 1)) / across
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Face.CHOICES.chunked(across).forEach { line ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            line.forEach { face ->
-                                val on = face == s.playerFace
-                                Box(
-                                    Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) { model.buzz(Buzz.TICK); model.edit { it.copy(playerFace = face) } }
-                                        .semantics { contentDescription = face.label; selected = on },
-                                    contentAlignment = Alignment.BottomEnd,
-                                ) {
-                                    Portrait(face, size, metal = if (on) Metal.GOLD else Metal.OAK)
-                                    if (on) SealMark(Dye.GREEN, Icon.CHECK, 26.dp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            Key(if (s.playerPhoto == null) "Tải ảnh lên" else "Đổi ảnh khác", { model.device.gallery(AVATAR) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CAMERA, compact = true)
+            Txt("Hoặc chọn một hình có sẵn.", Type.Small, Ink.Soft, Modifier.padding(top = 9.dp, bottom = 9.dp))
+            FaceGrid(model)
         }
         Plate {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -140,6 +120,37 @@ fun EditProfilePage(model: AppModel) {
                     job = next.oneLine(MAX_JOB)
                     model.edit { it.copy(playerJob = job.trim()) }
                 }, Modifier.fillMaxWidth(), "Ví dụ: Thợ rèn", describe = "Nghề nghiệp")
+            }
+        }
+    }
+}
+
+/** Ảnh đã tải lên (nếu có) rồi tới các hình có sẵn. Ô đang dùng có khung vàng và dấu kiểm. */
+@Composable
+private fun FaceGrid(model: AppModel) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val s = model.game
+    // Lỡ chạm sang hình vẽ thì ảnh vừa tải lên vẫn còn ở đầu lưới để chọn lại, tới khi đóng trang.
+    var photo by remember { mutableStateOf(s.playerPhoto) }
+    if (s.playerPhoto != null) photo = s.playerPhoto
+    val across = (maxWidth / 74.dp).toInt().coerceIn(3, 6)
+    val size = (maxWidth - 8.dp * (across - 1)) / across
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (listOfNotNull(photo) + Face.CHOICES).chunked(across).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                line.forEach { one ->
+                    val face = one as? Face
+                    val on = if (face == null) s.playerPhoto != null else s.playerPhoto == null && face == s.playerFace
+                    Box(
+                        Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) {
+                            model.buzz(Buzz.TICK)
+                            model.edit { if (face == null) it.copy(playerPhoto = photo) else it.copy(playerFace = face, playerPhoto = null) }
+                        }.semantics { contentDescription = face?.label ?: "Ảnh đã tải lên"; selected = on },
+                        contentAlignment = Alignment.BottomEnd,
+                    ) {
+                        Portrait(face ?: s.playerFace, size, metal = if (on) Metal.GOLD else Metal.OAK, photo = photo.takeIf { face == null })
+                        if (on) SealMark(Dye.GREEN, Icon.CHECK, 26.dp)
+                    }
+                }
             }
         }
     }

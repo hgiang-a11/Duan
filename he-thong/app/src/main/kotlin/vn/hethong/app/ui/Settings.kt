@@ -58,7 +58,7 @@ fun SettingsPage(model: AppModel) {
                     SwitchLine("Bữa ăn và giờ dậy", o.remindMeals) { on -> model.options { it.copy(remindMeals = on) } }
                     SwitchLine("Giờ học", o.remindStudy) { on -> model.options { it.copy(remindStudy = on) } }
                     SwitchLine("Vận động", o.remindMove) { on -> model.options { it.copy(remindMove = on) } }
-                    SwitchLine("Tổng kết và thẻ phạt", o.remindNight) { on -> model.options { it.copy(remindNight = on) } }
+                    SwitchLine("Tổng kết và hình phạt", o.remindNight) { on -> model.options { it.copy(remindNight = on) } }
                     if (model.device.stopsApps) Txt("Hãng máy này hay chặn app nhắc giờ. Vào cài đặt máy, cho HỆ THỐNG tự khởi chạy và tắt tiết kiệm pin cho app.", Type.Small, Ink.Soft)
                 }
                 InkLine()
@@ -80,7 +80,7 @@ fun SettingsPage(model: AppModel) {
             InkLine()
             LinkRow(Icon.CLOCK, "Lịch theo thứ", "Giờ dậy, giờ ăn, giờ học, lớp ở trường") { model.open(Page.WeekPlan) }
             InkLine()
-            LinkRow(Icon.BOOK, "Luật chơi", "Điểm, thẻ phạt, vật phẩm, trang bị") { model.open(Page.RulesBook) }
+            LinkRow(Icon.BOOK, "Luật chơi", "Điểm, hình phạt, vật phẩm, trang bị") { model.open(Page.RulesBook) }
             InkLine()
             LinkRow(Icon.PEN, "Nhật ký", "${s.log.size} dòng") { model.open(Page.Journal) }
             InkLine()
@@ -139,7 +139,7 @@ private fun HelperPlate(model: AppModel) {
 private fun ResetPlate(model: AppModel) {
     var start by remember { mutableStateOf(model.today) }
     Plate(title = "Reset") {
-        Txt("Về Ngày 1. Xóa XP, cấp, chỉ số, vật phẩm, thẻ phạt và mở mùa xếp hạng mới. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè. App lưu một bản sao trước khi xóa.", Type.Body)
+        Txt("Về Ngày 1. Xóa XP, cấp, chỉ số, vật phẩm, hình phạt và mở mùa xếp hạng mới. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè. App lưu một bản sao trước khi xóa.", Type.Body)
         Spacer(Modifier.height(12.dp))
         Txt("Ngày 1 mới", Type.Small, Ink.Soft)
         Spacer(Modifier.height(6.dp))
@@ -387,7 +387,7 @@ fun DataPage(model: AppModel) {
                 val old = model.game
                 model.begin(import.toState(model.today, start, old.playerName).copy(
                     plan = old.plan, options = old.options, dishes = old.dishes, playerId = old.playerId, playerFace = old.playerFace, playerAge = old.playerAge,
-                    playerJob = old.playerJob, friends = old.friends, mates = old.mates,
+                    playerJob = old.playerJob, playerPhoto = old.playerPhoto, friends = old.friends,
                 ))
             }
         }

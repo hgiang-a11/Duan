@@ -33,6 +33,14 @@ class ChatImportTest {
     }
 
     @Test
+    fun `doc duoc ca chu the phat cu lan chu hinh phat moi`() {
+        fun read(text: String) = ChatImport.parse(summary.replace("phạt: thẻ 7 (hạn", "phạt: $text (hạn"), LocalDate.parse("2026-12-07")).penalties
+        assertEquals(listOf(Triple(7, 1, false)), read("thẻ phạt 7"))
+        assertEquals(listOf(Triple(7, 1, false), Triple(3, 2, false)), read("hình phạt 7, hình phạt 3 ×2"))
+        assertEquals(listOf(Triple(7, 1, false), Triple(3, 2, false)), read("thẻ 7, thẻ 3 ×2"))
+    }
+
+    @Test
     fun `nhap giua luot vao dung hom vua tong ket hoac sau khi nghi vai ngay`() {
         val data = ChatImport.parse(summary, LocalDate.parse("2026-12-02"))
         val sameDay = data.toState(LocalDate.parse("2026-12-02"), null, "Bạn")

@@ -120,7 +120,7 @@ data class DayRecord(
     val weight: Double? = null,
     val weightXp: Int = 0,
     val sick: String? = null,
-    /** Chóng mặt, đau khớp: cấm thẻ thể lực. */
+    /** Chóng mặt, đau khớp: cấm hình phạt thể lực. */
     val unwell: Boolean = false,
     val deadline: Subject? = null,
     val fakeChecks: Int = 0,
@@ -174,14 +174,14 @@ data class Penalty(
     val debt: Boolean = false,
     val status: PenaltyStatus = PenaltyStatus.WAITING,
     val doneAt: String? = null,
-    /** Bài Hệ thống giao cho thẻ 4. */
+    /** Bài Hệ thống giao cho hình phạt 4. */
     val exercises: List<Exercise> = emptyList(),
 ) {
     val kind: PenaltyCard get() = PenaltyCard.of(card)
     val waiting: Boolean get() = status == PenaltyStatus.WAITING
     val load: PenaltyLoad get() = kind.load * times
     val dueDate: LocalDate get() = LocalDate.parse(due)
-    val text: String get() = "Thẻ $card: ${kind.text(times)}"
+    val text: String get() = "Hình phạt $card: ${kind.text(times)}"
 }
 
 /** Vùng trừng phạt (mục 12.4). */
@@ -201,9 +201,9 @@ enum class SessionKind {
     HOAN,
     /** 30 phút học bù của Vùng trừng phạt. */
     VUNG_PHAT,
-    /** Thẻ phạt 6 (học bù) hoặc 9 (dọn bàn). */
+    /** Hình phạt 6 (học bù) hoặc 9 (dọn bàn). */
     THE_PHAT,
-    /** Thẻ phạt 7, 8: khung giờ cắt màn hình. */
+    /** Hình phạt 7, 8: khung giờ cắt màn hình. */
     MAN_HINH,
 }
 
@@ -258,9 +258,9 @@ data class Fault(val mission: MissionId? = null, val text: String)
 data class DrawnCard(
     val index: Int,
     val number: Int,
-    /** Số tính ra trước khi né thẻ trùng hoặc thẻ bị cấm. */
+    /** Số tính ra trước khi né số bị trùng hoặc bị cấm. */
     val raw: Int,
-    /** true nếu thẻ vượt trần ngày: đổi thành −20 XP, không phải làm. */
+    /** true nếu vượt trần ngày: đổi thành −20 XP, không phải làm. */
     val overCap: Boolean = false,
 )
 
@@ -442,9 +442,9 @@ data class GameState(
     val playerFace: Face = Face.LU_KHACH,
     val playerAge: Int? = null,
     val playerJob: String = "",
+    /** Ảnh người chơi tải lên làm ảnh đại diện: ảnh JPEG vuông ghi bằng Base64, nằm luôn trong file sao lưu. null là dùng [playerFace]. */
+    val playerPhoto: String? = null,
     val friends: List<Friend> = emptyList(),
-    /** Người chơi ảo đã kết bạn. */
-    val mates: List<Int> = emptyList(),
     /** Kết quả các ngày đã cũ, để lịch còn hiện được mãi mà file không phình ra. */
     val old: Map<String, OldDay> = emptyMap(),
     /** Mọi ngày đến hết ngày này đã chuyển sang [old]. */
@@ -459,7 +459,7 @@ data class GameState(
 
     val waitingPenalties: List<Penalty> get() = penalties.filter { it.waiting }
 
-    /** Tổng nợ (thẻ đã quá hạn và nhân đôi) theo từng loại. */
+    /** Tổng nợ (hình phạt đã quá hạn và nhân đôi) theo từng loại. */
     val debtLoad: PenaltyLoad
         get() = penalties.filter { it.waiting && it.debt }.fold(PenaltyLoad()) { sum, p -> sum + p.load }
 

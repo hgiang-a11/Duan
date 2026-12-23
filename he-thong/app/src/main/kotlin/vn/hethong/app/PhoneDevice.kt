@@ -21,6 +21,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import java.io.File
+import vn.hethong.app.ui.AVATAR
 import vn.hethong.app.ui.AppModel
 import vn.hethong.app.ui.Buzz
 import vn.hethong.app.ui.Device
@@ -118,7 +119,7 @@ class PhoneDevice(private val app: HeThongApp) : Device {
     private fun take(uri: Uri, fresh: Boolean, done: () -> Unit) {
         val target = slot ?: return done()
         app.background.execute {
-            val photo = runCatching { PhotoReader.read(app, uri, fresh, forClaude = target == "bua-an") }.getOrNull()
+            val photo = runCatching { PhotoReader.read(app, uri, fresh, keepSmall = target == "bua-an" || target == AVATAR) }.getOrNull()
             done()
             main.post {
                 if (photo != null) model.photoArrived(target, photo) else model.tell(Reply(Tone.WARN, "Không đọc được ảnh này", "Chụp lại hoặc chọn ảnh khác."))

@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Tổng kết, thẻ phạt, thưởng, reset (mục 12). */
+/** Tổng kết, hình phạt, thưởng, reset (mục 12). */
 class NightTest {
     private fun start(date: String = "2026-11-28") = Play(GameState.fresh(LocalDate.parse(date)))
 
@@ -110,7 +110,7 @@ class NightTest {
         assertEquals(2, debt.times)
         assertTrue(debt.debt)
         assertEquals("2026-11-30", debt.due)
-        assertEquals("Thẻ 7: cắt mạng xã hội 2 giờ", debt.text)
+        assertEquals("Hình phạt 7: cắt mạng xã hội 2 giờ", debt.text)
         assertTrue(play.state.debtWarnings().single().startsWith("nợ màn hình 2/3 giờ"))
         // Ngày 30/11 có 1 lỗi nên không được giảm án; sang 1/12 nợ dừng ở trần 3 giờ chứ không thành 4.
         play.at("2026-11-30", "22:00") {
@@ -140,13 +140,13 @@ class NightTest {
     @Test
     fun `rut the - trung thi lay so ke tiep, thieu an thi cam the the luc`() {
         assertEquals(7, rawCard(6, 0))
-        // M = 10: thẻ 0 → 1, thẻ 1 → 8, thẻ 2 → 5.
+        // M = 10: lần rút 0 → 1, lần 1 → 8, lần 2 → 5.
         assertEquals(listOf(1, 8, 5), drawCards(10, 3, false, PenaltyLoad()).first.map { it.number })
-        // Thiếu năng lượng: thẻ 1, 2, 3 bị cấm nên lấy 4.
+        // Thiếu năng lượng: hình phạt 1, 2, 3 bị cấm nên lấy 4.
         assertEquals(listOf(4, 8, 5), drawCards(10, 3, true, PenaltyLoad()).first.map { it.number })
-        // 4 thẻ: 1, 8, 5, 2.
+        // Rút 4 lần: 1, 8, 5, 2.
         assertEquals(listOf(1, 8, 5, 2), drawCards(10, 4, false, PenaltyLoad()).first.map { it.number })
-        // Rút 10 thẻ thì ra đủ 10 số khác nhau; thẻ thứ 11 không còn gì để rút.
+        // Rút 10 lần thì ra đủ 10 số khác nhau; lần thứ 11 không còn gì để rút.
         val (cards, lost) = drawCards(33, 11, false, PenaltyLoad())
         assertEquals((1..10).toSet(), cards.map { it.number }.toSet())
         assertEquals(1, lost)
@@ -154,11 +154,11 @@ class NightTest {
 
     @Test
     fun `the moi vuot tran thi doi thanh tru 20 XP`() {
-        // Đã có 3 hiệp đang chờ: thẻ thể lực mới vượt trần, thẻ kỷ luật thì không có trần.
+        // Đã có 3 hiệp đang chờ: hình phạt thể lực mới vượt trần, loại kỷ luật thì không có trần.
         val full = PenaltyLoad(sets = 3)
         assertTrue(drawCards(10, 1, false, full).first.single().overCap)
-        assertFalse(drawCards(8, 1, false, full).first.single().overCap) // thẻ 9
-        // 45 phút học thêm đã đầy thì thẻ giải bài cũng vượt.
+        assertFalse(drawCards(8, 1, false, full).first.single().overCap) // hình phạt 9
+        // 45 phút học thêm đã đầy thì hình phạt giải bài cũng vượt.
         assertTrue(drawCards(3, 1, false, PenaltyLoad(studyMinutes = 45)).first.single().overCap)
         assertFalse(drawCards(3, 1, false, PenaltyLoad(studyMinutes = 20)).first.single().overCap)
     }
@@ -181,7 +181,7 @@ class NightTest {
         val r = play.state.lastReport!!
         assertEquals(listOf("bỏ check cuối ngày"), r.faults.map { it.text })
         assertTrue(r.late)
-        // Thẻ rút sáng nay phải làm trong hôm nay.
+        // Hình phạt rút sáng nay phải làm trong hôm nay.
         assertEquals("2026-11-29", play.state.waitingPenalties.single().due)
         assertEquals(Phase.Unopened, play.state.phase(Moment.at("2026-11-29", "07:05")))
         assertTrue(play.at("2026-11-29", "07:05") { checkMeal(Meal.SANG, 500, "xôi", true) }.accepted)
@@ -327,7 +327,7 @@ class NightTest {
         val play = start()
         play.perfectDay("2026-11-28")
         val friend = Friend("ABCDEFGH", "Lan", 500, sent = "2026-11-28")
-        play.state = play.state.copy(weights = listOf(Weight("2026-11-27", 45.0)), dishes = listOf(SavedDish("cơm mẹ nấu", 700, true)), friends = listOf(friend), worn = Gear.AO_VAI)
+        play.state = play.state.copy(weights = listOf(Weight("2026-11-27", 45.0)), dishes = listOf(SavedDish("cơm mẹ nấu", 700, true)), friends = listOf(friend), worn = Gear.AO_VAI, playerPhoto = "QUJD")
         val id = play.state.playerId
         play.at("2026-11-29", "08:00") { fullReset(today) }
         val s = play.state
@@ -338,6 +338,7 @@ class NightTest {
         assertEquals(1, s.cycle.dayOf(LocalDate.parse("2026-11-29")))
         assertEquals(listOf(friend), s.friends)
         assertEquals(id, s.playerId)
+        assertEquals("QUJD", s.playerPhoto)
         assertEquals(1, s.weights.size)
         assertEquals(1, s.dishes.size)
         assertEquals(2000, s.kcalPlan.current!!.total)

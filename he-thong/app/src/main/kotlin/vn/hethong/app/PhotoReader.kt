@@ -21,14 +21,14 @@ object PhotoReader {
     private const val THUMB = 200
     private const val SENT = 1024
 
-    /** [fresh] = vừa chụp bằng máy ảnh trong app, khỏi cần xem ngày chụp. [forClaude] = làm thêm bản thu nhỏ để gửi Claude đọc. */
-    fun read(context: Context, uri: Uri, fresh: Boolean, forClaude: Boolean = false): Photo? {
+    /** [fresh] = vừa chụp bằng máy ảnh trong app, khỏi cần xem ngày chụp. [keepSmall] = làm thêm bản thu nhỏ, để gửi Claude đọc hoặc để cắt ảnh đại diện. */
+    fun read(context: Context, uri: Uri, fresh: Boolean, keepSmall: Boolean = false): Photo? {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readUpTo(LIMIT) } ?: return null
         val exif = runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
         val picture = decode(bytes)?.let { turn(it, exif) } ?: return null
         val small = shrunk(picture, 480)
         val pixels = IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }
-        return Photo(Look.print(bytes, Look.shrink(small.width, small.height, pixels)), thumb(picture).asImageBitmap(), if (fresh) null else takenOn(context, uri, exif), if (forClaude) jpeg(picture) else null)
+        return Photo(Look.print(bytes, Look.shrink(small.width, small.height, pixels)), thumb(picture).asImageBitmap(), if (fresh) null else takenOn(context, uri, exif), if (keepSmall) jpeg(picture) else null)
     }
 
     private fun InputStream.readUpTo(limit: Int): ByteArray? {

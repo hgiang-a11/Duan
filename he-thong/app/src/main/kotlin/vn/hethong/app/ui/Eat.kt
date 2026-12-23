@@ -197,7 +197,7 @@ fun EatSheet(model: AppModel, ask: Sheet.Eat) {
     val slot = s.plan.slot(meal)
     val kcal = if (hide) target * (share ?: 0) / 100 else bites.sumOf { it.kcal } + (direct.toIntOrNull() ?: 0)
 
-    SheetFrame(model, "Check ${meal.label.lowercase()}", if (hide) "Khung ${slot.text}" else "Khung ${slot.text} · mục tiêu ${target.grouped()} kcal") {
+    SheetFrame("Check ${meal.label.lowercase()}", if (hide) "Khung ${slot.text}" else "Khung ${slot.text} · mục tiêu ${target.grouped()} kcal") {
         Choices(Meal.entries, meal, { it.shortLabel }, { meal = it })
         rec.meals[meal]?.let { log ->
             Pocket(Modifier.fillMaxWidth()) {
@@ -275,7 +275,7 @@ fun ExtraSheet(model: AppModel) {
     val bites = remember { mutableStateListOf<Bite>() }
     val unknown = remember { mutableStateListOf<String>() }
     val kcal = bites.sumOf { it.kcal }
-    SheetFrame(model, "Bữa bù trước khi ngủ", "Không phải phạt, không đổi kết quả tổng kết.") {
+    SheetFrame("Bữa bù trước khi ngủ", "Không phải phạt, không đổi kết quả tổng kết.") {
         Txt("Gợi ý: ${Foods.SNACK_IDEAS.joinToString(", ")}.", Type.Body, Ink.Soft)
         FoodPicker(model, bites, unknown, snack = true)
         Key("Ghi bữa bù", {
@@ -292,7 +292,7 @@ fun WeighSheet(model: AppModel) {
     var tenths by remember { mutableIntStateOf(((last?.kg ?: 50.0) * 10).roundToInt()) }
     var typed by remember { mutableStateOf("") }
     val sunday = model.today.dayOfWeek.value == 7
-    SheetFrame(model, "Cân nặng", "Cân sau khi đi vệ sinh, trước khi ăn, cùng một chiếc cân.") {
+    SheetFrame("Cân nặng", "Cân sau khi đi vệ sinh, trước khi ăn, cùng một chiếc cân.") {
         if (last != null) Txt("Lần trước ${java.time.LocalDate.parse(last.date).dayMonth()}: ${last.kg.kgText()} kg", Type.Body, Ink.Soft)
         if (last != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

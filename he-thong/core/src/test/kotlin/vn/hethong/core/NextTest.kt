@@ -67,7 +67,7 @@ class NextTest {
     }
 
     @Test
-    fun `thẻ phạt đến hạn được nhắc, thẻ thể lực không mời sau 22 giờ 30`() {
+    fun `hình phạt đến hạn được nhắc, hình phạt thể lực không mời sau 22 giờ 30`() {
         val play = day(monday)
         play.state = play.state.copy(
             penalties = listOf(Penalty(1, card = 1, drawn = "2026-11-29", due = monday), Penalty(2, card = 7, drawn = "2026-11-29", due = monday)),

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import vn.hethong.app.platform.photoOf
 import vn.hethong.app.platform.picture
 import vn.hethong.core.Face
 
@@ -108,7 +109,8 @@ fun Carved(text: String, style: TextStyle, metal: Metal, modifier: Modifier = Mo
             }
             if (p < 1f) sparks(Offset(tip, size.height * 0.56f), p)
         },
-        style.copy(brush = ink), maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { laid = it },
+        // Phải ghi rõ độ đậm: bút vẽ chữ dùng chung với hai nét mép ở trên, không ghi thì giữ lại độ nhạt của nét vừa vẽ.
+        style.copy(brush = ink, alpha = 1f), maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { laid = it },
     )
 }
 
@@ -155,15 +157,16 @@ fun Modifier.halo(): Modifier = drawWithContent {
     drawContent()
 }
 
-/** Ảnh đại diện 24 × 24 điểm nằm trong khung [metal]. */
+/** Ảnh đại diện nằm trong khung [metal]: [photo] là ảnh tự tải lên, không có thì dùng hình vẽ 24 × 24 điểm. */
 @Composable
-fun Portrait(face: Face, size: Dp, modifier: Modifier = Modifier, metal: Metal = Metal.OAK) {
+fun Portrait(face: Face, size: Dp, modifier: Modifier = Modifier, metal: Metal = Metal.OAK, photo: String? = null) {
     val faces = picture(Picture.FACES)
+    val own = remember(photo) { photo?.let(::photoOf) }
     Canvas(modifier.size(size)) {
         val rim = (this.size.minDimension * 0.05f).coerceAtLeast(2.6.dp.toPx())
         // Phóng số nguyên lần để điểm ảnh vuông đều, khung ôm sát ảnh.
-        val k = ((this.size.minDimension - 2 * rim) / CELL).toInt().coerceAtLeast(1)
-        val side = (k * CELL).toFloat()
+        val room = this.size.minDimension - 2 * rim
+        val side = if (own != null) room.toInt().toFloat() else (room / CELL).toInt().coerceAtLeast(1) * CELL.toFloat()
         val whole = Size(side + 2 * rim, side + 2 * rim)
         val at = Offset(((this.size.width - whole.width) / 2).roundToInt().toFloat(), ((this.size.height - whole.height) / 2).roundToInt().toFloat())
         val round = CornerRadius(rim * 0.9f)
@@ -172,10 +175,10 @@ fun Portrait(face: Face, size: Dp, modifier: Modifier = Modifier, metal: Metal =
         drawRoundRect(Brush.linearGradient(0f to metal.light, 0.3f to metal.mid, 0.55f to metal.dark, 0.78f to metal.mid, 1f to metal.light, start = at, end = at + Offset(whole.width, whole.height)), at, whole, round)
         drawRoundRect(metal.dark, at + Offset(line / 2, line / 2), Size(whole.width - line, whole.height - line), round, style = Stroke(line))
         drawRect(Color(0xFF150B05), at + Offset(rim - line, rim - line), Size(side + 2 * line, side + 2 * line))
-        drawImage(
-            faces, IntOffset(face.ordinal * CELL, 0), IntSize(CELL, CELL), IntOffset((at.x + rim).roundToInt(), (at.y + rim).roundToInt()), IntSize(side.toInt(), side.toInt()),
-            filterQuality = FilterQuality.None,
-        )
+        val spot = IntOffset((at.x + rim).roundToInt(), (at.y + rim).roundToInt())
+        val fit = IntSize(side.toInt(), side.toInt())
+        if (own != null) drawImage(own, IntOffset.Zero, IntSize(own.width, own.height), spot, fit, filterQuality = FilterQuality.Medium)
+        else drawImage(faces, IntOffset(face.ordinal * CELL, 0), IntSize(CELL, CELL), spot, fit, filterQuality = FilterQuality.None)
     }
 }
 

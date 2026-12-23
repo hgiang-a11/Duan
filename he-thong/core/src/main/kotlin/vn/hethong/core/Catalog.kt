@@ -127,7 +127,7 @@ enum class MoveKind(val label: String, val xp: Int) {
 @Serializable
 enum class Item(val label: String, val use: String) {
     HOAN("Thẻ hoãn", "Dời 1 việc sang hôm sau, không tính lỗi. Mỗi việc chỉ hoãn được 1 lần."),
-    MIEN_PHAT("Thẻ miễn phạt", "Xóa 1 thẻ phạt bất kỳ, kể cả nợ. Chỉ có khi quay thẻ ngày hoàn hảo."),
+    MIEN_PHAT("Thẻ miễn phạt", "Xóa 1 hình phạt bất kỳ, kể cả nợ. Chỉ có khi quay thẻ ngày hoàn hảo."),
     THU_THACH("Thẻ thử thách", "Mở một lượt nhiều ải, qua mỗi ải XP nhân đôi. Mỗi ngày tối đa 1 thẻ."),
     GOI_Y("Thẻ gợi ý bài", "Gợi ý 1 bài Toán hoặc lập trình, 2 nấc. Không bao giờ đưa đáp số."),
     CHO_DOI("Thẻ chờ đợi", "Cộng 5 phút vào hạn của 1 việc có hạn giờ.");
@@ -190,7 +190,7 @@ fun streakWisdom(streak: Int): Int = when {
 }
 
 // ---------------------------------------------------------------------------
-// Thẻ phạt
+// Hình phạt
 // ---------------------------------------------------------------------------
 
 enum class PenaltyGroup(val label: String) {
@@ -201,8 +201,8 @@ enum class PenaltyGroup(val label: String) {
 }
 
 /**
- * Lượng việc của một thẻ phạt, dùng để so với trần mỗi ngày (mục 12.3).
- * Thẻ plank (3 lần × 30 giây) tính như 1 hiệp để cùng nhịp nhân đôi với các thẻ thể lực khác.
+ * Lượng việc của một hình phạt, dùng để so với trần mỗi ngày (mục 12.3).
+ * Plank (3 lần × 30 giây) tính như 1 hiệp để cùng nhịp nhân đôi với các hình phạt thể lực khác.
  */
 data class PenaltyLoad(
     val sets: Int = 0,

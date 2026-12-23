@@ -41,7 +41,7 @@ val Session.title: String
         SessionKind.MEDIA -> "Media"
         SessionKind.HOAN -> "${mission?.label ?: "Việc hoãn"} (hoãn)"
         SessionKind.VUNG_PHAT -> "Học bù Vùng trừng phạt"
-        SessionKind.THE_PHAT -> "Thẻ phạt"
+        SessionKind.THE_PHAT -> "Hình phạt"
         SessionKind.MAN_HINH -> "Cắt màn hình"
     }
 
@@ -217,7 +217,7 @@ private fun Game.completeStudy(session: Session, minutes: Int): Reply {
         dropSession(session)
         s = s.copy(zone = s.zone?.copy(makeupDone = true))
         log("học bù Vùng trừng phạt | ${session.subject.label} $minutes' | đạt")
-        return Reply(Tone.OK, "Xong $minutes phút học bù", if (s.waitingPenalties.isEmpty()) "Đóng Vùng trừng phạt được rồi." else "Còn ${s.waitingPenalties.size} thẻ phạt phải làm.")
+        return Reply(Tone.OK, "Xong $minutes phút học bù", if (s.waitingPenalties.isEmpty()) "Đóng Vùng trừng phạt được rồi." else "Còn ${s.waitingPenalties.size} hình phạt phải làm.")
     }
 
     val base = if (mission == MissionId.HOC) Rules.XP_STUDY else Rules.XP_SIDE

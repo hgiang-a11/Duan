@@ -139,7 +139,7 @@ private fun GameState.dayReminders(date: LocalDate): List<Reminder> {
             val cards = waitingPenalties.filter { it.dueDate == date }
             if (cards.isNotEmpty()) {
                 val names = cards.joinToString(", ") { it.kind.short.lowercase() }
-                add(Reminder(zero + hm(19, 30) * 60_000L, "PHAT", "Còn ${cards.size} thẻ phạt hôm nay", "$names. Hạn 23:59, quá hạn là nhân đôi."))
+                add(Reminder(zero + hm(19, 30) * 60_000L, "PHAT", "Còn ${cards.size} hình phạt hôm nay", "$names. Hạn 23:59, quá hạn là nhân đôi."))
             }
             add(day.nightCheck, MissionId.CUOI_NGAY, "Check cuối ngày", if (date.dayOfWeek.value == 7) "Tổng kết kèm báo cáo tuần." else "Tổng kết trước 23:59.")
             add(hm(23, 20), MissionId.CUOI_NGAY, "Còn 40 phút để tổng kết", "Quá 23:59 là thêm 1 lỗi.")
@@ -153,7 +153,7 @@ private fun GameState.workReminders(): List<Reminder> = sessions.map { session -
         session.startMs + session.minMinutes * 60_000L, "BUOI_${session.kind}", "Đủ ${durationText(session.minMinutes)}",
         when (session.kind) {
             SessionKind.MAN_HINH -> "Xong khung cắt màn hình. Mở app để xác nhận."
-            SessionKind.THE_PHAT -> "Thẻ phạt đủ giờ. Mở app để nộp."
+            SessionKind.THE_PHAT -> "Hình phạt đủ giờ. Mở app để nộp."
             else -> "Mở app để nộp bài, hoặc học tiếp cho trọn buổi."
         },
     )

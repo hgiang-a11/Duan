@@ -1,17 +1,6 @@
 package vn.hethong.app.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,28 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import vn.hethong.app.platform.picture
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
-/** Màn nhiệm vụ: mọi việc của hôm nay, calo đã ăn, Vùng trừng phạt. */
+/** Màn nhiệm vụ: mọi việc của hôm nay, calo đã ăn, hình phạt, Vùng trừng phạt. */
 @Composable
 fun QuestScreen(model: AppModel) {
     val s = model.game
@@ -52,22 +26,34 @@ fun QuestScreen(model: AppModel) {
     TabFrame("Nhiệm vụ", if (phase is Phase.Waiting) "Chưa bắt đầu" else "Ngày ${s.dayNumber(today)} · ${today.weekdayText()} ${today.dayMonth()}") {
         StagePlates(model, phase) { if (phase == Phase.Unopened) OpenPlate(model) }
         s.zone?.let { ZonePlate(model, it) }
+        // Có hình phạt đang chờ thì đứng trước việc hôm nay, hết rồi thì lùi xuống cuối.
+        val waiting = s.waitingPenalties.sortedWith(compareBy({ it.due }, { it.card }))
+        if (waiting.isNotEmpty()) PenaltyPlate(model, waiting)
         if (phase !is Phase.Waiting && phase !is Phase.Gap) QuestPlate(model, phase)
-        val cards = s.waitingPenalties
-        if (cards.isNotEmpty()) {
-            Plate {
-                TapRow({ model.show(Tab.BAG) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                        ThingView(Thing.BALL, 40.dp)
-                        Column(Modifier.weight(1f)) {
-                            Txt("${cards.size} thẻ phạt trong túi", Type.Strong, Ink.Red)
-                            Txt("Hạn gần nhất ${cards.minBy { it.due }.dueText(today)}. Mở túi để dùng.", Type.Small, Ink.Soft)
-                        }
-                        Glyph(Icon.NEXT, Ink.Faint, 20.dp)
+        if (waiting.isEmpty() && phase !is Phase.Waiting) PenaltyPlate(model, waiting)
+    }
+}
+
+/** Các hình phạt đang chờ. Chạm vào một dòng thì mở ra làm. */
+@Composable
+private fun PenaltyPlate(model: AppModel, list: List<Penalty>) {
+    Plate(title = "Hình phạt", trailing = { if (list.isNotEmpty()) Tag("${list.size}", Ink.Red) }) {
+        list.forEachIndexed { i, p ->
+            if (i > 0) InkLine()
+            val running = model.game.sessions.any { it.penaltyId == p.id }
+            val due = "Hạn ${p.dueText(model.today)}${if (p.debt) " · nợ, đã nhân đôi" else ""}${if (running) " · đang làm" else ""}"
+            TapRow({ model.open(Page.PenaltyWork(p.id)) }, describe = "Hình phạt ${p.kind.text(p.times)}, $due") {
+                Row(Modifier.padding(vertical = 9.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+                    ThingView(p.kind.thing, 42.dp)
+                    Column(Modifier.weight(1f)) {
+                        Txt(p.kind.text(p.times).replaceFirstChar(Char::uppercase), Type.Strong, Ink.Bright)
+                        Txt(due, Type.Small, if (p.debt) Ink.Red else Ink.Soft)
                     }
+                    Glyph(Icon.NEXT, Ink.Faint, 20.dp)
                 }
             }
         }
+        if (list.isEmpty()) Empty("Không có hình phạt nào.")
     }
 }
 
@@ -75,10 +61,10 @@ fun QuestScreen(model: AppModel) {
 private fun ZonePlate(model: AppModel, zone: Zone) {
     val left = model.game.waitingPenalties.size
     Plate(title = "Vùng trừng phạt", trailing = { Glyph(Icon.LOCK, Ink.Red, 26.dp) }) {
-        Txt("Mở vì ${zone.reasons.joinToString(", ")}. Chưa giải trí, chưa mạng xã hội cho tới khi xong mọi thẻ phạt và 30 phút học bù.")
+        Txt("Mở vì ${zone.reasons.joinToString(", ")}. Chưa giải trí, chưa mạng xã hội cho tới khi xong mọi hình phạt và 30 phút học bù.")
         Spacer(Modifier.height(12.dp))
         ZoneKeys(model, zone.makeupDone, left == 0)
-        if (left > 0) Txt("Còn $left thẻ phạt trong túi.", Type.Small, Ink.Soft, Modifier.padding(top = 8.dp))
+        if (left > 0) Txt("Còn $left hình phạt phải làm.", Type.Small, Ink.Soft, Modifier.padding(top = 8.dp))
     }
 }
 
@@ -156,8 +142,8 @@ val Mark.spoken: String
 /** Mở đúng việc của một lời nhắc. [slot] là tên việc, "PHAT", "MO_NGAY" hoặc "BUOI_…" (xem [vn.hethong.core.reminders]). */
 fun AppModel.openSlot(slot: String) {
     val s = state ?: return
-    // Thẻ phạt nằm trong túi. Ngày chưa mở hoặc đã chốt thì đứng ở màn chính, có sẵn nút cần bấm.
-    show(if (slot == "PHAT") Tab.BAG else if (phase == Phase.Running) Tab.QUESTS else Tab.HOME)
+    // Hình phạt luôn nằm ở màn Nhiệm vụ. Ngày chưa mở hoặc đã chốt thì đứng ở màn chính, có sẵn nút cần bấm.
+    show(if (slot == "PHAT" || phase == Phase.Running) Tab.QUESTS else Tab.HOME)
     if (slot.startsWith("BUOI_")) {
         val session = s.sessions.firstOrNull { slot == "BUOI_${it.kind}" } ?: return
         open(session.penaltyId?.let { Page.PenaltyWork(it) } ?: Page.Study)

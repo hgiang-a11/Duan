@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Hình khắc trên phím, vẽ trên lưới 24 × 24. */
-enum class Icon { TODAY, HOME, QUEST, USER, FRIENDS, COPY, KEY, CALENDAR, BOARD, BAG, GEAR, BACK, CLOSE, PLUS, MINUS, CHECK, CROSS, PAUSE, SKIP, SEARCH, CAMERA, CLOCK, LOCK, MEAL, BOOK, BARBELL, MOON, SCALE, CARD, GIFT, WARN, BOOKOPEN, SLEEP, NEXT, PEN, SHARE, STAR, BOLT, SHIELD, HINT, TRASH, SICK, ENGLISH, HELP }
+enum class Icon { TODAY, HOME, QUEST, USER, FRIENDS, COPY, KEY, CALENDAR, BOARD, BAG, GEAR, BACK, CLOSE, PLUS, MINUS, CHECK, CROSS, PAUSE, SKIP, SEARCH, CAMERA, CLOCK, LOCK, MEAL, BOOK, BARBELL, MOON, SCALE, CARD, GIFT, WARN, BOOKOPEN, SLEEP, NEXT, PEN, SHARE, STAR, BOLT, SHIELD, HINT, TRASH, SICK, ENGLISH, HELP, POTION }
 
 @Composable
 fun Glyph(icon: Icon, color: Color = Ink.Text, size: Dp = 24.dp, modifier: Modifier = Modifier) {
@@ -116,6 +116,11 @@ private fun DrawScope.shape(icon: Icon, c: Color) {
         Icon.HELP -> { drawPath(Path().apply { moveTo(7.8f, 8.6f); cubicTo(7.8f, 3.4f, 16.4f, 3.4f, 16.4f, 8.6f); cubicTo(16.4f, 11.6f, 12f, 11.8f, 12f, 15.4f) }, c, style = w); dot(12f, 19.4f, 1.3f) }
         Icon.TRASH -> { line(4.5f, 6.8f, 19.5f, 6.8f); path(6.4f, 7f, 7.4f, 20f, 16.6f, 20f, 17.6f, 7f); path(9.4f, 6.6f, 9.8f, 4f, 14.2f, 4f, 14.6f, 6.6f) }
         Icon.SICK -> { box(9.6f, 3.4f, 14.4f, 14f, 2.4f); ring(12f, 17f, 3.8f); line(12f, 8f, 12f, 15f) }
+        Icon.POTION -> {
+            line(8.9f, 3.6f, 15.1f, 3.6f)
+            drawPath(Path().apply { moveTo(10.2f, 3.8f); lineTo(10.2f, 8.4f); cubicTo(2.4f, 11.6f, 4.4f, 20.6f, 12f, 20.6f); cubicTo(19.6f, 20.6f, 21.6f, 11.6f, 13.8f, 8.4f); lineTo(13.8f, 3.8f) }, c, style = w)
+            line(6.3f, 13.8f, 17.7f, 13.8f); dot(10f, 17f, 1.1f); dot(13.9f, 16.6f, 0.95f)
+        }
         Icon.ENGLISH -> { drawPath(Path().apply { moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 16f); lineTo(12f, 16f); lineTo(7.4f, 20f); lineTo(7.4f, 16f); lineTo(4f, 16f); close() }, c, style = w); line(8f, 9f, 16f, 9f); line(8f, 12.2f, 13.4f, 12.2f) }
     }
 }

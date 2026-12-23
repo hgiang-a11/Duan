@@ -106,7 +106,7 @@ fun Game.reportSick(text: String): Reply {
     val days = s.sickDays(today)
     return Reply(
         Tone.OK, "Đã ghi ốm. Hôm nay nghỉ", "Chỉ giữ ăn uống" + (if (s.options.hideKcal) "" else ", mục tiêu còn ${rec.kcalTarget.grouped()} kcal") + ". Các việc khác không tính lỗi.",
-        "Thẻ phạt đến hạn hôm nay được dời sang mai, không nhân đôi.",
+        "Hình phạt đến hạn hôm nay được dời sang mai, không nhân đôi.",
         if (days > 2) "Đã ốm $days ngày liền. Nên đi khám." else null,
     )
 }
@@ -119,13 +119,13 @@ fun Game.recover(): Reply {
     return Reply(Tone.OK, "Đã bỏ báo ốm", "Các việc hôm nay tính như thường.")
 }
 
-/** Chóng mặt, đau khớp: cấm thẻ thể lực và thử thách thể lực trong ngày (mục 12.5). */
+/** Chóng mặt, đau khớp: cấm hình phạt thể lực và thử thách thể lực trong ngày (mục 12.5). */
 fun Game.reportUnwell(): Reply {
     refuse()?.let { return it }
     edit(today) { it.copy(unwell = true) }
     log("không khỏe | chóng mặt hoặc đau khớp: dừng mọi việc thể lực hôm nay")
     return Reply(
-        Tone.WARN, "Dừng mọi việc thể lực hôm nay", "Thẻ phạt thể lực được dời, không nhân đôi.",
+        Tone.WARN, "Dừng mọi việc thể lực hôm nay", "Hình phạt thể lực được dời, không nhân đôi.",
         "Ngất, tim đập nhanh khi nghỉ, khó thở, phù chân hoặc tiêu chảy kéo dài: đi khám ngay.",
     )
 }

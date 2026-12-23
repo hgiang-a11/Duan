@@ -92,7 +92,7 @@ def friend_code(ident, name, xp, today, streak, day, face, age, job):
 
 @step
 def du_lieu_cu():
-    """Máy đang có dữ liệu của bản 3.0.0: mở bằng bản mới phải còn nguyên, rồi mở rương, hoãn việc, làm thẻ phạt, mặc áo ngay trong túi."""
+    """Máy đang có dữ liệu của bản 3.0.0: mở bằng bản mới phải còn nguyên, rồi mở rương, hoãn việc, làm hình phạt, mặc áo và xem hiệu ứng."""
     phone.sh(f"pm clear {PKG}")
     phone.set_clock(OLD_DAY, "09:20")
     phone.open_app()
@@ -126,21 +126,26 @@ def du_lieu_cu():
     tab("Nhiệm vụ")
     booked("Vận động", "đã hoãn")
 
-    tab("Túi")
-    phone.tap("Thẻ phạt squat")
-    phone.shot("the-phat")
-    phone.tap("Dùng", exact=True)
+    tab("Nhiệm vụ")
+    phone.shot("hinh-phat", 2)
+    phone.tap("15 cái squat")
     phone.tap("Hiệp 1: ")
-    phone.shot("lam-the-phat")
+    phone.shot("lam-hinh-phat")
     phone.tap("Đã làm đủ")
-    must("Ô trang bị", "làm xong thẻ phạt không về lại túi")
-    if phone.find("Thẻ phạt squat", 1) is not None:
-        phone.fail("làm xong mà thẻ phạt vẫn còn trong túi")
+    must("Việc hôm nay", "làm xong hình phạt không về lại màn Nhiệm vụ")
+    if phone.find("15 cái squat", 1) is not None:
+        phone.fail("làm xong mà hình phạt vẫn còn ở màn Nhiệm vụ")
 
+    tab("Túi")
     phone.tap("Áo vải thô")
+    phone.shot("trang-bi")
     phone.tap("Mặc", exact=True)
     must("Ô trang bị, đang mặc Áo vải thô", "không mặc được áo")
     phone.shot("da-mac-ao", 2)
+    phone.tap("Hiệu ứng", exact=True, scroll=False)
+    must("Hiệu ứng xấu", "bấm nút Hiệu ứng mà khung không mở")
+    phone.shot("hieu-ung")
+    phone.tap("Đóng", exact=True, scroll=False)
 
 
 @step
@@ -393,6 +398,17 @@ def cac_man():
         phone.type(words)
         phone.hide_keyboard()
     phone.shot("sua-ho-so")
+    phone.tap("Tải ảnh lên", exact=True)
+    pick()
+    must("Dùng ảnh này", "chọn ảnh xong mà không mở trang cắt ảnh", 15)
+    phone.tap("Phóng to ảnh", exact=True, scroll=False)
+    phone.shot("cat-anh")
+    phone.tap("Dùng ảnh này", exact=True, scroll=False)
+    must("Đổi ảnh khác", "cắt ảnh xong không về lại trang sửa hồ sơ")
+    phone.shot("anh-dai-dien")
+    phone.keep()
+    if b'"playerPhoto":"' not in phone.saved:
+        phone.fail("ảnh đại diện chưa được lưu vào dữ liệu")
     phone.tap("Xong", exact=True, scroll=False)
     must("20 tuổi · Tho moc", "sửa hồ sơ xong mà hồ sơ không đổi")
     phone.shot("ho-so-moi")
@@ -414,15 +430,14 @@ def cac_man():
 
 @step
 def ket_ban():
-    """Tìm tên rồi kết bạn; dán tin nhắn của bạn thì họ phải vào bảng xếp hạng, chạm vào thì hiện hồ sơ của họ."""
+    """Người chơi ảo không tìm được; dán tin nhắn của bạn thì họ phải vào bảng xếp hạng, chạm vào ai thì hiện hồ sơ người đó."""
     tab("Kết bạn")
     phone.tap("Tìm tên hoặc ID", exact=True)
     phone.type("kevin")
     phone.hide_keyboard()
+    must("Không thấy ai có tên hoặc ID này", "tìm tên người chơi ảo mà vẫn ra")
     phone.shot("tim-ten")
-    phone.tap("Kết bạn với Kevin Tran", exact=True)
     phone.tap("Xóa chữ đang tìm", exact=True, scroll=False)
-    must("Kevin Tran, cấp", "kết bạn xong mà không có trong danh sách bạn bè")
     phone.tap("Tìm tên hoặc ID", exact=True)
     phone.type(friend_code("AB23CD45", "Minh", 5400, 120, 4, DAY, "HIEP_SI", 19, "Sinh vien"))
     phone.hide_keyboard()
@@ -437,6 +452,15 @@ def ket_ban():
     phone.tap("Minh, 5400 XP")
     must("19 tuổi · Sinh vien", "chạm vào bạn trên bảng mà không hiện hồ sơ")
     phone.shot("ho-so-ban")
+    # Hồ sơ mở từ bảng: của mình thì không kèm phím Cài đặt, của người chơi ảo thì không có ID và không có nút kết bạn.
+    for name, shows, hidden in ((", Bạn, ", "Chép ID", ("Cài đặt",)), ("Ethan Walker, ", "Cấp bậc", ("Chép ID", "Kết bạn", "Cài đặt"))):
+        tab("Xếp hạng")
+        phone.tap(name)
+        must(shows, f"chạm \"{name}\" trên bảng mà không hiện hồ sơ")
+        phone.shot("ho-so-tu-bang" if "Bạn" in name else "ho-so-nguoi-choi-ao")
+        for word in hidden:
+            if phone.find(word, 0, exact=True) is not None:
+                phone.fail(f"hồ sơ mở từ bảng ({name.strip(', ')}) vẫn còn \"{word}\"")
 
 
 @step

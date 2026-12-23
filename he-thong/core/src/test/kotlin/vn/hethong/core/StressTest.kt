@@ -43,7 +43,7 @@ class StressTest {
                     g.s.penalty(p.id)?.exercises?.indices?.forEach { i -> g.answerPenalty(p.id, i, "7") }
                     g.finishPenalty(p.id, photos(), any(listOf("", "một hai ba", "Vì lười.\nDậy sớm hơn.\nĐặt giờ.")))
                 }
-                "thẻ phạt"
+                "hình phạt"
             }
             24 -> { g.closeZone(); "đóng vùng phạt" }
             25 -> { g.chooseReward(any(Item.entries)); "chọn thưởng" }
@@ -66,8 +66,8 @@ class StressTest {
             }
             32 -> { g.answerGap(r.nextBoolean()); "trả lời" }
             33 -> { g.wear(any(Gear.entries + null)); "trang bị" }
-            34 -> { if (r.nextBoolean()) g.befriend(any(RIVALS).code) else g.addFriend(any(listOf(s.card(g.today), Friend(any(listOf("AAAAAAAA", "BBBBBBBB")), "Lan", r.nextInt(5000), sent = g.today.toString())))); g.s.search(any(listOf("", "lan", "HT1-abc", "k"))); "kết bạn" }
-            else -> { if (r.nextInt(12) == 0) g.fullReset(g.today) else s.mateList.firstOrNull()?.let { g.unfriend(it.id) }; "xóa bạn, reset" }
+            34 -> { g.addFriend(any(listOf(s.card(g.today), Friend(any(listOf("AAAAAAAA", "BBBBBBBB")), "Lan", r.nextInt(5000), sent = g.today.toString())))); g.s.search(any(listOf("", "lan", "HT1-abc", "k", RIVALS[0].key))); "kết bạn" }
+            else -> { if (r.nextInt(12) == 0) g.fullReset(g.today) else s.mates.firstOrNull()?.let { g.unfriend(it.id) }; "xóa bạn, reset" }
         }
     }
 
@@ -131,7 +131,7 @@ class StressTest {
         assertTrue("số thẻ âm: ${s.items}", s.items.values.all { it >= 0 })
         assertTrue("chỉ số âm: ${s.stats}", s.stats.strength >= 0 && s.stats.wisdom >= 0 && s.stats.discipline >= 0)
         assertTrue("chuỗi âm", s.rightStreak >= 0 && s.perfectStreak >= 0 && s.faultStreak >= 0)
-        assertTrue("thẻ phạt sai số", s.penalties.all { it.card in 1..10 && it.times in 1..4 })
+        assertTrue("hình phạt sai số", s.penalties.all { it.card in 1..10 && it.times in 1..4 })
         val debt = s.debtLoad
         assertTrue("nợ vượt trần: $debt", debt.sets <= PenaltyLoad.CAP_SETS && debt.screenHours <= PenaltyLoad.CAP_SCREEN_HOURS && debt.studyShare <= 1.0001)
         assertTrue("mặc món chưa mở", s.worn == null || s.worn in s.gears)
@@ -190,7 +190,7 @@ class StressTest {
         // Phải thật sự chơi được chứ không phải lệnh nào cũng bị từ chối.
         assertTrue("không lượt nào reset", ends.any { it.resets > 0 })
         assertTrue("không ai lên cấp", ends.any { it.topLevel >= 4 })
-        assertTrue("không thẻ phạt nào làm xong", ends.any { s -> s.penalties.any { it.status == PenaltyStatus.DONE } })
+        assertTrue("không hình phạt nào làm xong", ends.any { s -> s.penalties.any { it.status == PenaltyStatus.DONE } })
         assertTrue("không ngày nào được tổng kết", ends.any { s -> s.days.values.any { it.closed } })
         println("cấp cao nhất ${ends.maxOf { it.topLevel }}, reset ${ends.sumOf { it.resets }} lần, tổng kết ${ends.sumOf { s -> s.days.values.count { it.closed } }} ngày, " +
             "phạt xong ${ends.sumOf { s -> s.penalties.count { it.status == PenaltyStatus.DONE } }}, thử thách ${ends.count { it.challenge != null }}")

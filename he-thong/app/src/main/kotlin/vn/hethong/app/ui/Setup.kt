@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -174,6 +173,6 @@ private fun ByHand(model: AppModel, back: () -> Unit, start: (GameState) -> Unit
                 Field(values["Cân nặng"].orEmpty(), { values["Cân nặng"] = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(5) }, Modifier.fillMaxWidth(), "Cân nặng gần nhất", decimal = true, unit = "kg")
             }
         }
-        Label("Thẻ phạt đang chờ không nhập được bằng tay.", Type.Tiny, Ink.Soft, maxLines = 3)
+        Label("Hình phạt đang chờ không nhập được bằng tay.", Type.Tiny, Ink.Soft, maxLines = 3)
     }
 }

@@ -81,6 +81,7 @@ import vn.hethong.app.ui.craft.IconKey
 import vn.hethong.app.ui.craft.Ink
 import vn.hethong.app.ui.craft.Label
 import vn.hethong.app.ui.craft.LocalInk
+import vn.hethong.app.ui.craft.LocalTall
 import vn.hethong.app.ui.craft.LocalTap
 import vn.hethong.app.ui.craft.CapFont
 import vn.hethong.app.ui.craft.LocalTight
@@ -108,8 +109,11 @@ private val LocalProfile = staticCompositionLocalOf<(() -> Unit)?> { null }
 @Composable
 fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val tight = maxWidth / LocalDensity.current.fontScale < 350.dp
-    val profile = remember(model) { { model.open(Page.Profile()) } }
-    CompositionLocalProvider(LocalTap provides { model.buzz(Buzz.TICK) }, LocalTight provides tight, LocalWide provides maxWidth.value, LocalProfile provides if (model.state != null) profile else null) {
+    val profile = remember(model) { { model.open(Page.Profile(menu = true)) } }
+    CompositionLocalProvider(
+        LocalTap provides { model.buzz(Buzz.TICK) }, LocalTight provides tight, LocalWide provides maxWidth.value, LocalTall provides maxHeight.value,
+        LocalProfile provides if (model.state != null) profile else null,
+    ) {
         Box(Modifier.fillMaxSize().planks())
         Box(Modifier.fillMaxSize()) {
             if (model.state == null) {
@@ -152,6 +156,7 @@ private fun PageOf(model: AppModel, page: Page) = when (page) {
     Page.ChallengePlay -> ChallengePage(model)
     is Page.Profile -> ProfilePage(model, page)
     Page.EditProfile -> EditProfilePage(model)
+    is Page.Crop -> CropPage(model, page.photo)
     Page.Calendar -> CalendarPage(model)
     Page.Settings -> SettingsPage(model)
     Page.WeekPlan -> WeekPlanPage(model)
@@ -171,8 +176,8 @@ private fun SheetOf(model: AppModel, sheet: Sheet) = when (sheet) {
     is Sheet.Defer -> DeferSheet(model, sheet)
     Sheet.Sick -> SickSheet(model)
     is Sheet.UseItem -> UseItemSheet(model, sheet.item)
-    is Sheet.UsePenalty -> UsePenaltySheet(model, sheet.id)
     is Sheet.WearGear -> GearSheet(model, sheet.gear)
+    Sheet.Effects -> EffectSheet(model)
     Sheet.Reward -> RewardSheet(model)
     is Sheet.DayInfo -> DaySheet(model, sheet.date)
 }
@@ -240,7 +245,7 @@ fun PageFrame(
     title: String, onBack: (() -> Unit)?, note: String? = null, trailing: (@Composable () -> Unit)? = null,
     bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalFrame.current != null) return FrameBody(title, note, trailing, bottom, content)
+    if (LocalFrame.current != null) return FrameBody(title, note, null, trailing, bottom, content)
     val safe = safeArea()
     val scroll = rememberScrollState()
     // Nền và hàng phím đáy trải hết bề ngang màn, chỉ nội dung là có hạn: xoay ngang hay máy tính bảng đều liền mặt.
@@ -277,24 +282,30 @@ private class FrameSpot(val onClose: () -> Unit, val onBack: (() -> Unit)?)
 
 private val LocalFrame = staticCompositionLocalOf<FrameSpot?> { null }
 
-/** Nội dung của một mục con: tiêu đề, ghi chú, phím đóng, phần cuộn. */
+/** Nội dung của một mục con: tiêu đề, ghi chú, phím đóng, phần cuộn. [lead] là hình đứng ngang hàng với tiêu đề. */
 @Composable
-fun SheetFrame(model: AppModel, title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) = FrameBody(title, note, null, null, content)
+fun SheetFrame(title: String, note: String? = null, lead: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+    FrameBody(title, note, lead, null, null, content)
 
 /** Hàng tiêu đề và hàng phím [bottom] đứng yên, phần giữa cuộn khi dài quá khung. */
 @Composable
-private fun FrameBody(title: String, note: String?, trailing: (@Composable () -> Unit)?, bottom: (@Composable ColumnScope.() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+private fun FrameBody(
+    title: String, note: String?, lead: (@Composable () -> Unit)?, trailing: (@Composable () -> Unit)?, bottom: (@Composable ColumnScope.() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val spot = LocalFrame.current ?: return
     val scroll = rememberScrollState()
     Column(Modifier.padding(9.dp)) {
         Row(Modifier.padding(start = 10.dp, end = 8.dp, top = 9.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             spot.onBack?.let { IconKey(Icon.BACK, "Quay lại", it, size = 44.dp) }
+            lead?.invoke()
             Column(Modifier.weight(1f)) {
-                Heading(title, Type.Title, maxLines = 2)
+                Heading(title, Type.Title, maxLines = if (lead != null) 3 else 2)
                 if (note != null) Txt(note, Type.Small, Ink.Soft)
             }
             trailing?.invoke()
-            IconKey(Icon.CLOSE, "Đóng", spot.onClose, size = 44.dp)
+            // Có hình cao đứng đầu hàng thì phím đóng vẫn ở đúng góc trên.
+            IconKey(Icon.CLOSE, "Đóng", spot.onClose, if (lead != null) Modifier.align(Alignment.Top) else Modifier, size = 44.dp)
         }
         Column(
             Modifier.weight(1f, fill = false).edgeShade(scroll, bottom = 0.dp).verticalScroll(scroll).padding(start = 9.dp, end = 9.dp, top = 5.dp, bottom = 15.dp),
@@ -324,7 +335,7 @@ private fun PageHost(model: AppModel) {
 
 /** Đang làm hoặc đang nhập dở: lỡ chạm ra ngoài khung thì không đóng, phải bấm X hoặc nút quay lại của máy. */
 private fun busy(item: Any): Boolean = when (item) {
-    Page.Study, Page.Workout, is Page.PenaltyWork, Page.Night, Page.ChallengePlay, is Sheet.Eat, Sheet.Extra -> true
+    Page.Study, Page.Workout, is Page.PenaltyWork, Page.Night, Page.ChallengePlay, is Page.Crop, is Sheet.Eat, Sheet.Extra -> true
     is Page.Report -> item.fresh
     else -> false
 }
@@ -422,7 +433,6 @@ private fun Modifier.seam(): Modifier = drawBehind {
 @Composable
 private fun NavBar(model: AppModel, modifier: Modifier) {
     val safe = safeArea()
-    val alerts = model.game.waitingPenalties.isNotEmpty() || model.game.rewardsWaiting > 0
     Box(modifier.fillMaxWidth().height(96.dp + safe.calculateBottomPadding()), contentAlignment = Alignment.BottomCenter) {
         Row(
             Modifier.fillMaxWidth().height(70.dp + safe.calculateBottomPadding()).beam().padding(bottom = safe.calculateBottomPadding()),
@@ -430,10 +440,10 @@ private fun NavBar(model: AppModel, modifier: Modifier) {
         ) {
             val item = Modifier.weight(1f, fill = false).widthIn(max = 124.dp).fillMaxWidth()
             NavItem(model, Tab.BOARD, Icon.BOARD, "Xếp hạng", item)
-            NavItem(model, Tab.QUESTS, Icon.QUEST, "Nhiệm vụ", item)
+            NavItem(model, Tab.QUESTS, Icon.QUEST, "Nhiệm vụ", item, dot = model.game.waitingPenalties.isNotEmpty())
             Spacer(Modifier.width(86.dp))
             NavItem(model, Tab.FRIENDS, Icon.FRIENDS, "Kết bạn", item)
-            NavItem(model, Tab.BAG, Icon.BAG, "Túi", item, dot = alerts)
+            NavItem(model, Tab.BAG, Icon.BAG, "Túi", item, dot = model.game.rewardsWaiting > 0)
         }
         HomeSeal(model.tab == Tab.HOME, Modifier.align(Alignment.TopCenter)) { model.show(Tab.HOME) }
     }

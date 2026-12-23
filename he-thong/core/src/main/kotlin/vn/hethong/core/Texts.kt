@@ -13,9 +13,9 @@ private fun itemLines(items: Map<Item, Int>, rewards: Int): List<String> = build
 /** "Quay thẻ: 47 → Thẻ chờ đợi" */
 fun NightReport.rollText(): String? = roll?.let { "Quay thẻ: ${it.toString().padStart(2, '0')} → ${rollItem?.label ?: "Ô trống"}" }
 
-/** "rút: phút 06 → thẻ 7" */
+/** "rút: phút 06 → hình phạt 7" */
 fun NightReport.drawText(): String? = drawMinute?.let { m ->
-    "rút: phút ${m.toString().padStart(2, '0')} → thẻ ${cards.joinToString(", ") { it.number.toString() }}"
+    "rút: phút ${m.toString().padStart(2, '0')} → hình phạt ${cards.joinToString(", ") { it.number.toString() }}"
 }
 
 /** Bảng tổng kết cuối ngày. */
@@ -35,15 +35,15 @@ fun GameState.nightText(r: NightReport): String {
     val fresh = r.cards.withIndex().map { (i, card) ->
         val text = PenaltyCard.of(card.number).text(1)
         val due = r.cardsDue?.let { LocalDate.parse(it).dayMonth() } ?: ""
-        if (card.overCap) "☐ Phạt mới — Thẻ ${card.number}: vượt trần ngày, đổi thành −${-Rules.XP_OVER_CAP} XP"
-        else "☐ Phạt mới — Thẻ ${card.number}: $text (hạn 23:59 $due)" + if (i == 0) r.drawText()?.let { " · $it" }.orEmpty() else ""
+        if (card.overCap) "☐ Phạt mới — Hình phạt ${card.number}: vượt trần ngày, đổi thành −${-Rules.XP_OVER_CAP} XP"
+        else "☐ Phạt mới — Hình phạt ${card.number}: $text (hạn 23:59 $due)" + if (i == 0) r.drawText()?.let { " · $it" }.orEmpty() else ""
     }
     val missions = "Nhiệm vụ:\n" + (r.lines.map { Mission(it.id, it.mark, it.title, it.detail, it.required).line } + fresh).joinToString("\n")
     val faults = if (r.faults.isEmpty()) "0 lỗi" else "${r.faults.size} lỗi (${r.faults.joinToString(", ") { it.text }})"
     val result = buildList {
         add("Kết quả: $faults · chuỗi lỗi ${r.faultStreak} · chuỗi hoàn hảo ${r.perfectStreak} · hạng ${r.place}/${r.players}")
         r.rollText()?.let { add(it) }
-        r.pardoned?.let { add("Giảm án: xóa thẻ nợ $it") }
+        r.pardoned?.let { add("Giảm án: xóa hình phạt nợ $it") }
         if (r.zoneOpened.isNotEmpty()) add("⚠ Mở Vùng trừng phạt: ${r.zoneOpened.joinToString(", ")}")
         r.health?.let { add("⚠ $it") }
     }.joinToString("\n")

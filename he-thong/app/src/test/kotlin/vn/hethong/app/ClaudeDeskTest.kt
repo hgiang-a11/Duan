@@ -18,19 +18,17 @@ class ClaudeDeskTest {
     private var status = "200 OK"
     private var body = ""
 
-    init {
-        thread(isDaemon = true) {
-            while (!socket.isClosed) {
-                val link = runCatching { socket.accept() }.getOrNull() ?: break
-                link.use {
-                    val input = it.getInputStream()
-                    val head = StringBuilder()
-                    while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
-                    val size = Regex("(?i)content-length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
-                    asked += head.toString() + String(input.readNBytes(size))
-                    val bytes = body.toByteArray()
-                    it.getOutputStream().apply { write("HTTP/1.1 $status\r\ncontent-type: application/json\r\ncontent-length: ${bytes.size}\r\nconnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
-                }
+    private val server = thread(isDaemon = true) {
+        while (!socket.isClosed) {
+            val link = runCatching { socket.accept() }.getOrNull() ?: break
+            link.use {
+                val input = it.getInputStream()
+                val head = StringBuilder()
+                while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+                val size = Regex("(?i)content-length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+                asked += head.toString() + String(input.readNBytes(size))
+                val bytes = body.toByteArray()
+                it.getOutputStream().apply { write("HTTP/1.1 $status\r\ncontent-type: application/json\r\ncontent-length: ${bytes.size}\r\nconnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
             }
         }
     }
@@ -39,7 +37,7 @@ class ClaudeDeskTest {
     fun close() = socket.close()
 
     private fun desk() = ClaudeDesk("khoa-gia", "http://127.0.0.1:${socket.localPort}")
-    private fun why(got: Served<*>) = (got as Served.No).why
+    private fun said(word: String, got: Served<*>) = (got as Served.No).why.let { assertTrue("cần có chữ \"$word\" nhưng nhận được: $it", word in it) }
 
     private fun reply(text: String, stop: String = "end_turn") {
         val quoted = text.replace("\"", "\\\"")
@@ -71,26 +69,28 @@ class ClaudeDeskTest {
     @Test
     fun `trả lời hỏng thì nói rõ lý do`() {
         reply("""{"mon":[]}""")
-        assertTrue("Không thấy món" in why(desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList())))
+        said("Không thấy món", desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList()))
         reply("xin lỗi")
-        assertTrue("sai mẫu" in why(desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList())))
+        said("sai mẫu", desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList()))
         reply("", "refusal")
-        assertTrue("từ chối" in why(desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList())))
+        said("từ chối", desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList()))
         reply("{", "max_tokens")
-        assertTrue("dở dang" in why(desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList())))
+        said("dở dang", desk().readMeal(ClaudeDesk.HAIKU, "x", emptyList()))
     }
 
     @Test
     fun `khóa sai, hết tiền và mất mạng`() {
         fun fail(code: String, type: String, text: String) { status = code; body = """{"type":"error","error":{"type":"$type","message":"$text"}}""" }
         fail("401 Unauthorized", "authentication_error", "invalid x-api-key")
-        assertTrue("Khóa không đúng" in why(desk().newest()))
+        said("Khóa không đúng", desk().newest())
         fail("400 Bad Request", "invalid_request_error", "Your credit balance is too low to access the Claude API")
-        assertTrue("hết tiền" in why(desk().newest()))
+        said("hết tiền", desk().newest())
         fail("404 Not Found", "not_found_error", "model")
-        assertTrue("mô hình" in why(desk().readMeal("claude-x", "x", emptyList())))
+        said("mô hình", desk().readMeal("claude-x", "x", emptyList()))
         val lost = desk()
+        // Vừa đóng xong thì máy chủ giả vẫn có thể kịp trả lời thêm một lần, phải chờ nó dừng hẳn mới đúng là mất mạng.
         socket.close()
-        assertTrue("mạng" in why(lost.newest()))
+        server.join()
+        said("mạng", lost.newest())
     }
 }

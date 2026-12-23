@@ -43,21 +43,13 @@ fun BoardScreen(model: AppModel) {
     // Mở bảng là một trong ba lúc Hệ thống tính điểm cho người chơi ảo.
     LaunchedEffect(Unit) { model.change { refreshRace() } }
     val rows = model.raceRows()
-    val me = rows.first { it.me }
-    val above = rows.lastOrNull { it.xp > me.xp }
     val race = model.game.race
     TabFrame("Bảng xếp hạng") {
         HangingBoard("Mùa ${race.season} · từ ${LocalDate.parse(race.seasonStart).dayMonth()}") {
             rows.forEachIndexed { i, row ->
                 NamePlate(row, i, model.device.calm, model.today) {
-                    model.open(Page.Profile(row.rival?.code ?: row.friend?.id))
+                    model.open(Page.Profile(row.rival?.key ?: row.friend?.id))
                 }
-            }
-            CompositionLocalProvider(LocalInk provides PaperInks) {
-                Txt(
-                    "Bạn đang hạng ${me.place}/${rows.size}. " + if (above == null) "Đang dẫn đầu." else "Còn ${(above.xp - me.xp).grouped()} XP nữa là đuổi kịp ${above.name}.",
-                    Type.Body, Ink.Text, Modifier.padding(top = 5.dp).fillMaxWidth().parchment().padding(horizontal = 16.dp, vertical = 13.dp),
-                )
             }
         }
     }

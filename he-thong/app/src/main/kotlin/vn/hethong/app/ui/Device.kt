@@ -13,7 +13,7 @@ class Photo(
     val thumb: ImageBitmap,
     /** Ngày chụp ghi trong ảnh, null nếu ảnh không ghi. */
     val takenOn: LocalDate? = null,
-    /** Bản thu nhỏ để gửi Claude đọc, chỉ nằm trong bộ nhớ tạm. */
+    /** Bản thu nhỏ để gửi Claude đọc hoặc để cắt ảnh đại diện, chỉ nằm trong bộ nhớ tạm. */
     val small: ByteArray? = null,
 )
 

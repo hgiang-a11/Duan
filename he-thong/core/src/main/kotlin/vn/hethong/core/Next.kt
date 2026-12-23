@@ -47,7 +47,7 @@ fun durationText(minutes: Int): String {
 
 /**
  * Các việc còn lại của hôm nay, việc nên làm trước đứng đầu:
- * đang trong khung giờ → đã trễ (bữa chính và học đứng trước vì bỏ là lỗi nặng) → thẻ phạt → tổng kết → sắp tới.
+ * đang trong khung giờ → đã trễ (bữa chính và học đứng trước vì bỏ là lỗi nặng) → hình phạt → tổng kết → sắp tới.
  */
 fun GameState.nextUps(now: Moment): List<NextUp> {
     val date = now.date
@@ -131,7 +131,7 @@ fun GameState.nextUps(now: Moment): List<NextUp> {
     waitingPenalties.filter { it.dueDate <= date }.sortedBy { it.card }.forEach { p ->
         val block = penaltyBlock(p, now)
         if (block == null) {
-            items += Item(NextUp(null, "Thẻ phạt ${p.card}: ${p.kind.short}", "Hạn ${p.dueText(date)}, quá hạn là nhân đôi", Go.PenaltyInfo(p.id), NextUp.State.LATE), 3000 + p.card)
+            items += Item(NextUp(null, "Hình phạt ${p.card}: ${p.kind.short}", "Hạn ${p.dueText(date)}, quá hạn là nhân đôi", Go.PenaltyInfo(p.id), NextUp.State.LATE), 3000 + p.card)
         }
     }
     // Tổng kết: chỉ mời khi không còn việc bắt buộc nào làm được.

@@ -121,7 +121,7 @@ private fun PreviewPlate(r: NightReport, hide: Boolean) {
             Txt("${r.faults.size} lỗi", Type.Strong, Ink.Red)
             r.faults.forEach { Txt("· ${it.text}", Type.Body) }
             val cards = r.cards.size
-            if (cards > 0) Txt("Rút $cards thẻ phạt cho ngày mai.", Type.Body, Ink.Gold)
+            if (cards > 0) Txt("Rút $cards hình phạt cho ngày mai.", Type.Body, Ink.Gold)
         }
     }
 }
@@ -175,8 +175,8 @@ fun ReportPage(model: AppModel, r: NightReport, fresh: Boolean) {
         XpPlate(r, run)
         if (r.roll != null) RollPlate(model, r, run)
         if (r.cards.isNotEmpty()) CardsPlate(model, r, run)
-        r.pardoned?.let { Notice(Icon.SHIELD, "Giảm án", "Xóa thẻ nợ $it nhờ ngày hoàn hảo.", Tone.OK) }
-        if (r.zoneOpened.isNotEmpty()) Notice(Icon.LOCK, "Mở Vùng trừng phạt", "Vì ${r.zoneOpened.joinToString(", ")}. Làm xong mọi thẻ phạt và 30 phút học bù mới được giải trí.", Tone.BAD)
+        r.pardoned?.let { Notice(Icon.SHIELD, "Giảm án", "Xóa hình phạt nợ số $it nhờ ngày hoàn hảo.", Tone.OK) }
+        if (r.zoneOpened.isNotEmpty()) Notice(Icon.LOCK, "Mở Vùng trừng phạt", "Vì ${r.zoneOpened.joinToString(", ")}. Làm xong mọi hình phạt và 30 phút học bù mới được giải trí.", Tone.BAD)
         r.health?.let { Notice(Icon.SICK, "Sức khỏe", it, Tone.BAD) }
         if (r.underfed) Notice(Icon.MEAL, "Hôm nay thiếu năng lượng", "Ăn thêm 1 bữa nhẹ trước khi ngủ. Không phải phạt.")
         r.week?.let { WeekPlate(it) }
@@ -272,7 +272,7 @@ private fun CardsPlate(model: AppModel, r: NightReport, run: Boolean) {
         }
     }
     val due = r.cardsDue?.let { LocalDate.parse(it).dayMonth() }
-    Plate(title = "Rút ${r.cards.size} thẻ phạt", note = "Theo phút ${r.drawMinute?.toString()?.padStart(2, '0')} lúc chốt" + if (due != null) ", hạn 23:59 ngày $due" else "") {
+    Plate(title = "Rút ${r.cards.size} hình phạt", note = "Theo phút ${r.drawMinute?.toString()?.padStart(2, '0')} lúc chốt" + if (due != null) ", hạn 23:59 ngày $due" else "") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             r.cards.forEachIndexed { i, card ->
                 FlipCard(i < open, Modifier.fillMaxWidth(), back = { CardBack() }) { CardFront(card) }
@@ -280,7 +280,7 @@ private fun CardsPlate(model: AppModel, r: NightReport, run: Boolean) {
         }
         if (r.overCapCount > 0) {
             Spacer(Modifier.height(10.dp))
-            Txt("Trần mỗi ngày đã đủ: ${r.overCapCount} thẻ đổi thành −${r.overCapCount * -Rules.XP_OVER_CAP} XP.", Type.Small, Ink.Soft)
+            Txt("Trần mỗi ngày đã đủ: ${r.overCapCount} hình phạt đổi thành −${r.overCapCount * -Rules.XP_OVER_CAP} XP.", Type.Small, Ink.Soft)
         }
     }
 }
@@ -301,7 +301,7 @@ private fun CardFront(card: DrawnCard) = CompositionLocalProvider(LocalInk provi
     ) {
         ThingView(kind.thing, 56.dp)
         Column(Modifier.weight(1f)) {
-            Label("Thẻ ${card.number}: ${kind.short}", Type.Head, Ink.Bright, maxLines = 2)
+            Label("Số ${card.number}: ${kind.short}", Type.Head, Ink.Bright, maxLines = 2)
             Txt(if (card.overCap) "Vượt trần, đổi thành ${Rules.XP_OVER_CAP.signed()} XP" else kind.text(1).replaceFirstChar(Char::uppercase), Type.Small, Ink.Text)
         }
     }

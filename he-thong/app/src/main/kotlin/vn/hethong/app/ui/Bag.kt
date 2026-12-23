@@ -35,10 +35,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import vn.hethong.app.ui.craft.*
@@ -54,7 +56,7 @@ val Item.thing: Thing
         Item.CHO_DOI -> Thing.WAIT
     }
 
-/** Hình của từng loại thẻ phạt. */
+/** Hình của từng loại hình phạt. */
 val PenaltyCard.thing: Thing
     get() = when (this) {
         PenaltyCard.HIT_DAT, PenaltyCard.SQUAT, PenaltyCard.PLANK -> Thing.BALL
@@ -74,13 +76,12 @@ val Gear.thing: Thing
         Gear.GIAP_RONG -> Thing.DRAGON
     }
 
-/** Một món nằm trong ô túi. [bad] = thẻ phạt, ô viền đỏ. */
-private class Held(val thing: Thing, val name: String, val count: Int, val sheet: Sheet, val bad: Boolean = false)
+/** Một món nằm trong ô túi. */
+private class Held(val thing: Thing, val name: String, val count: Int, val sheet: Sheet)
 
 private fun GameState.held(): List<Held> = buildList {
     if (rewardsWaiting > 0) add(Held(Thing.CHEST, "Rương thưởng lên cấp", rewardsWaiting, Sheet.Reward))
     Item.entries.forEach { if (item(it) > 0) add(Held(it.thing, it.label, item(it), Sheet.UseItem(it))) }
-    waitingPenalties.sortedWith(compareBy({ it.due }, { it.card })).forEach { add(Held(it.kind.thing, "Thẻ phạt ${it.kind.short.lowercase()}", it.times, Sheet.UsePenalty(it.id), true)) }
     gears.filter { it != worn }.forEach { add(Held(it.thing, it.label, 1, Sheet.WearGear(it))) }
 }
 
@@ -102,13 +103,22 @@ fun BagScreen(model: AppModel) {
                     StatLine(Icon.SHIELD, "Kỷ luật", s.shownStats.discipline, s.worn?.bonus?.discipline)
                 } }
                 Spacer(Modifier.width(10.dp))
-                IconKey(Icon.GEAR, "Cài đặt", { model.open(Page.Settings) }, size = 44.dp)
+                EffectKey { model.sheet = Sheet.Effects }
             }
             Spacer(Modifier.height(16.dp))
             LevelLine(s.xp)
             Spacer(Modifier.height(18.dp))
             Cells(s.held()) { model.sheet = it }
         }
+    }
+}
+
+/** Phím mở khung hiệu ứng, có tên ngay dưới hình. */
+@Composable
+private fun EffectKey(onClick: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    IconKey(Icon.POTION, "Hiệu ứng", onClick)
+    CapFont(1f) {
+        Label("Hiệu ứng", Type.Tiny.copy(fontSize = 13.sp), Ink.Soft, Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClick).clearAndSetSemantics {})
     }
 }
 
@@ -123,19 +133,19 @@ private fun StatLine(icon: Icon, name: String, value: Int, bonus: Int?) {
     }
 }
 
-/** Lưới ô vuông. Luôn có ít nhất 4 hàng, đầy thì thêm hàng. */
+/** Lưới ô vuông. Luôn có ít nhất 6 hàng, đầy thì thêm hàng. */
 @Composable
 private fun Cells(held: List<Held>, onPick: (Sheet) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val across = (maxWidth / 60.dp).toInt().coerceIn(4, 9)
-    val rows = maxOf(4, (held.size + across - 1) / across)
+    val rows = maxOf(6, (held.size + across - 1) / across)
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         repeat(rows) { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(across) { c ->
                     val one = held.getOrNull(r * across + c)
                     val cell = Modifier.weight(1f).aspectRatio(1f)
-                    if (one == null) Box(cell.cellFace(false, false))
-                    else ItemCell(one.thing, one.name + if (one.count > 1) ", ${one.count} cái" else "", cell, one.count, one.bad) { onPick(one.sheet) }
+                    if (one == null) Box(cell.cellFace())
+                    else ItemCell(one.thing, one.name + if (one.count > 1) ", ${one.count} cái" else "", cell, one.count) { onPick(one.sheet) }
                 }
             }
         }
@@ -143,24 +153,23 @@ private fun Cells(held: List<Held>, onPick: (Sheet) -> Unit) = BoxWithConstraint
 }
 
 /** Mặt ô vuông lõm: hai cạnh trên trái tối, hai cạnh dưới phải sáng. */
-private fun Modifier.cellFace(bad: Boolean, down: Boolean): Modifier = drawBehind {
+private fun Modifier.cellFace(down: Boolean = false): Modifier = drawBehind {
     val w = 2.4.dp.toPx()
     drawRect(Color(0xFF7D5734).copy(alpha = if (down) 0.95f else 0.62f))
     drawRect(Color(0xFF1C0E05).copy(alpha = 0.85f), Offset.Zero, Size(size.width, w))
     drawRect(Color(0xFF1C0E05).copy(alpha = 0.85f), Offset.Zero, Size(w, size.height))
     drawRect(Color(0xFFD5A875).copy(alpha = 0.62f), Offset(0f, size.height - w), Size(size.width, w))
     drawRect(Color(0xFFD5A875).copy(alpha = 0.62f), Offset(size.width - w, 0f), Size(w, size.height))
-    if (bad) drawRect(Color(0xFFB3281E).copy(alpha = 0.42f), Offset(w, w), Size(size.width - 2 * w, size.height - 2 * w))
 }
 
 /** Một ô túi có vật phẩm, số lượng ở góc dưới. [empty] = chỉ hiện hình mờ gợi ý loại đồ. */
 @Composable
-private fun ItemCell(thing: Thing, describe: String, modifier: Modifier, count: Int = 1, bad: Boolean = false, empty: Boolean = false, onClick: () -> Unit) {
+private fun ItemCell(thing: Thing, describe: String, modifier: Modifier, count: Int = 1, empty: Boolean = false, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
     val tap = LocalTap.current
     BoxWithConstraints(
-        modifier.cellFace(bad, down).clickable(source, null, role = Role.Button) { tap(); onClick() }.semantics { contentDescription = describe },
+        modifier.cellFace(down).clickable(source, null, role = Role.Button) { tap(); onClick() }.semantics { contentDescription = describe },
         contentAlignment = Alignment.Center,
     ) {
         ThingView(thing, maxWidth * 0.8f, alpha = if (empty) 0.22f else 1f)
@@ -168,25 +177,24 @@ private fun ItemCell(thing: Thing, describe: String, modifier: Modifier, count: 
     }
 }
 
-/** Khung chung khi bấm vào một món: hình to, công dụng, rồi nút dùng. */
+/** Khung chung khi bấm vào một món: hình và tên ngang hàng nhau ở trên cùng, bên dưới là công dụng rồi nút dùng. */
 @Composable
-private fun ThingSheet(model: AppModel, title: String, note: String?, thing: Thing, about: String, bad: Boolean = false, content: @Composable ColumnScope.() -> Unit) = SheetFrame(model, title, note) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(92.dp).cellFace(bad, false), contentAlignment = Alignment.Center) { ThingView(thing, 74.dp) }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
+private fun ThingSheet(title: String, note: String, thing: Thing, about: String, content: @Composable ColumnScope.() -> Unit) {
+    val side = if (LocalTight.current) 70.dp else 88.dp
+    SheetFrame(title, note, lead = { Box(Modifier.size(side).cellFace(), contentAlignment = Alignment.Center) { ThingView(thing, side * 0.82f) } }) {
+        Column {
             Label("Công dụng", Type.Label, Ink.Gold)
             Txt(about, Type.Body, Ink.Text)
         }
+        content()
     }
-    content()
 }
 
 @Composable
 fun UseItemSheet(model: AppModel, item: Item) {
     val s = model.game
     val n = s.item(item)
-    ThingSheet(model, item.label, if (n > 0) "Đang có $n" else "Đã dùng hết", item.thing, item.use) {
+    ThingSheet(item.label, if (n > 0) "Đang có $n" else "Đã dùng hết", item.thing, item.use) {
         if (n == 0) {
             Txt(if (item == Item.MIEN_PHAT) "Chỉ có khi quay thẻ ngày hoàn hảo, tỉ lệ 6 trên 100." else "Có thêm khi lên cấp hoặc quay thẻ ngày hoàn hảo.", Type.Body, Ink.Gold)
             return@ThingSheet
@@ -196,7 +204,7 @@ fun UseItemSheet(model: AppModel, item: Item) {
             Item.THU_THACH -> UseKey { model.open(Page.ChallengePlay) }
             Item.MIEN_PHAT -> {
                 val list = s.waitingPenalties
-                Targets("Xóa thẻ phạt nào?", "Không có thẻ phạt nào để xóa.", list, { "${it.kind.short}${if (it.times > 1) " ×${it.times}" else ""}" }) { p ->
+                Targets("Xóa hình phạt nào?", "Không có hình phạt nào để xóa.", list, { "${it.kind.short}${if (it.times > 1) " ×${it.times}" else ""}" }) { p ->
                     if (model.act { pardon(p.id) }.accepted) model.sheet = null
                 }
             }
@@ -228,36 +236,15 @@ private fun <T> Targets(ask: String, none: String, list: List<T>, label: (T) -> 
     UseKey(picked in list.indices) { onUse(list[picked]) }
 }
 
-/** Một thẻ phạt trong túi. */
-@Composable
-fun UsePenaltySheet(model: AppModel, id: Int) {
-    val s = model.game
-    val p = s.penalty(id)
-    if (p == null || !p.waiting) {
-        LaunchedEffect(Unit) { model.sheet = null }
-        return
-    }
-    val running = s.sessions.any { it.penaltyId == id }
-    ThingSheet(
-        model, "Thẻ phạt: ${p.kind.short}${if (p.times > 1) " ×${p.times}" else ""}", "Hạn ${p.dueText(model.today)}${if (p.debt) " · nợ, đã nhân đôi" else ""}", p.kind.thing,
-        "${p.kind.text(p.times).replaceFirstChar(Char::uppercase)}. Làm xong thì thẻ biến mất, để quá hạn thì nhân đôi.", bad = true,
-    ) {
-        s.penaltyBlock(p, model.now)?.let { Txt(it, Type.Body, Ink.Gold) }
-        Key(if (running) "Làm tiếp" else "Dùng", { model.open(Page.PenaltyWork(id)) }, Modifier.fillMaxWidth(), Finish.GOLD)
-        if (s.item(Item.MIEN_PHAT) > 0) {
-            ConfirmKey(
-                "Xóa bằng Thẻ miễn phạt (còn ${s.item(Item.MIEN_PHAT)})", "Dùng 1 Thẻ miễn phạt để xóa thẻ này?",
-                { model.act { pardon(id) }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.GREEN, Icon.SHIELD, compact = true,
-            )
-        }
-    }
-}
-
-/** Một món trang bị: chỉ cộng chỉ số, không đổi luật. */
+/** Một món trang bị: tổng chỉ số, từng hiệu ứng tốt và xấu, rồi phím mặc. */
 @Composable
 fun GearSheet(model: AppModel, gear: Gear) {
     val on = model.game.worn == gear
-    ThingSheet(model, gear.label, "Hạng ${gear.rank.letter}${if (on) " · đang mặc" else ""}", gear.thing, "${gear.about} ${gear.bonus.gainText}.") {
+    ThingSheet(gear.label, "Hạng ${gear.rank.letter}${if (on) " · đang mặc" else ""}", gear.thing, "${gear.about} Cộng lại: ${gear.bonus.gainText}.") {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Label("Hiệu ứng", Type.Label, Ink.Gold)
+            gear.effects.forEach { EffectLine(it) }
+        }
         Key(if (on) "Cởi ra" else "Mặc", { model.act { wear(if (on) null else gear) }; model.sheet = null }, Modifier.fillMaxWidth(), if (on) Finish.OAK else Finish.GOLD)
         Rank.entries.firstOrNull { it > model.game.rank && Gear.entries.any { g -> g.rank == it } }?.let { next ->
             Txt("Lên hạng ${next.letter}, từ cấp ${next.fromLevel}, sẽ mở ${Gear.entries.first { it.rank == next }.label}.", Type.Small, Ink.Soft)
@@ -265,14 +252,49 @@ fun GearSheet(model: AppModel, gear: Gear) {
     }
 }
 
+/** Mọi hiệu ứng đang có, chia thành tốt và xấu. Tất cả đến từ món đang mặc. */
+@Composable
+fun EffectSheet(model: AppModel) {
+    val worn = model.game.worn
+    val (good, bad) = model.game.effects.partition { it.good }
+    SheetFrame("Hiệu ứng", if (worn != null) "Từ ${worn.label} đang mặc" else "Chưa mặc trang bị nào") {
+        EffectPlate("Hiệu ứng tốt", good)
+        EffectPlate("Hiệu ứng xấu", bad)
+        Txt(
+            if (worn != null) "Chỉ số trong Túi đã tính cả hai loại. Hiệu ứng không đổi điểm XP hay luật chơi." else "Mặc một món vào ô trang bị thì hiệu ứng của món đó hiện ở đây.",
+            Type.Small, Ink.Soft,
+        )
+    }
+}
+
+@Composable
+private fun EffectPlate(title: String, list: List<Effect>) = Plate(title = title, trailing = { if (list.isNotEmpty()) Tag("${list.size}") }) {
+    list.forEachIndexed { i, one ->
+        if (i > 0) InkLine(Modifier.padding(vertical = 7.dp))
+        EffectLine(one)
+    }
+    if (list.isEmpty()) Empty("Không có.")
+}
+
+/** Một hiệu ứng: dấu xanh là tốt, dấu đỏ là xấu. */
+@Composable
+private fun EffectLine(e: Effect) = Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    SealMark(if (e.good) Dye.GREEN else Dye.RED, if (e.good) Icon.PLUS else Icon.MINUS, 34.dp)
+    Column(Modifier.weight(1f)) {
+        Txt(e.name, Type.Strong, Ink.Bright)
+        Txt(e.stats.gainText, Type.SmallStrong, if (e.good) Ink.Ok else Ink.Red)
+        Txt(e.about, Type.Small, Ink.Soft)
+    }
+}
+
 @Composable
 fun RewardSheet(model: AppModel) {
     val s = model.game
-    SheetFrame(model, "Rương thưởng", if (s.rewardsWaiting > 0) "Còn ${s.rewardsWaiting} lượt chọn" else "Đã chọn hết") {
+    SheetFrame("Rương thưởng", if (s.rewardsWaiting > 0) "Còn ${s.rewardsWaiting} lượt chọn" else "Đã chọn hết") {
         Item.REWARDS.forEachIndexed { i, item ->
             if (i > 0) InkLine()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(62.dp).cellFace(false, false), contentAlignment = Alignment.Center) { ThingView(item.thing, 50.dp) }
+                Box(Modifier.size(62.dp).cellFace(), contentAlignment = Alignment.Center) { ThingView(item.thing, 50.dp) }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Txt("${item.label} (đang có ${s.item(item)})", Type.Strong, Ink.Bright)

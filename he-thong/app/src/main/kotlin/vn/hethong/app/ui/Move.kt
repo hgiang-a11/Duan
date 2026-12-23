@@ -45,7 +45,7 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
     var chosen by remember { mutableStateOf(false) }
     var minutes by remember { mutableIntStateOf(15) }
     val total = rec.moveMinutes
-    SheetFrame(model, "Vận động", "Vận động bất kỳ, cộng dồn từ ${Rules.MOVE_MINUTES} phút là đạt.") {
+    SheetFrame("Vận động", "Vận động bất kỳ, cộng dồn từ ${Rules.MOVE_MINUTES} phút là đạt.") {
         if (rec.moves.isNotEmpty()) {
             Pocket(Modifier.fillMaxWidth()) {
                 rec.moves.forEach { m -> Txt("${clockText(m.at)}  ${m.text}", Type.Body) }
@@ -242,7 +242,7 @@ fun DeferSheet(model: AppModel, ask: Sheet.Defer) {
     var pick by remember { mutableStateOf(ask.mission ?: list.firstOrNull()?.id) }
     var reason by remember { mutableStateOf("") }
     val cards = s.item(Item.HOAN)
-    SheetFrame(model, "Thẻ hoãn", "Dời 1 việc sang mai, không tính lỗi hôm nay. Mai phải làm, không hoãn tiếp được.") {
+    SheetFrame("Thẻ hoãn", "Dời 1 việc sang mai, không tính lỗi hôm nay. Mai phải làm, không hoãn tiếp được.") {
         if (list.isEmpty()) {
             Empty("Không còn việc nào hoãn được. Bữa ăn và check cuối ngày không hoãn được.")
             return@SheetFrame
@@ -262,9 +262,9 @@ fun DeferSheet(model: AppModel, ask: Sheet.Defer) {
 @Composable
 fun SickSheet(model: AppModel) {
     var text by remember { mutableStateOf("") }
-    SheetFrame(model, "Hôm nay không khỏe") {
+    SheetFrame("Hôm nay không khỏe") {
         Plate(title = "Ốm") {
-            Txt("Chỉ giữ ăn uống với 80% mục tiêu, còn lại nghỉ và không tính lỗi. Thẻ phạt dời sang mai, không nhân đôi.")
+            Txt("Chỉ giữ ăn uống với 80% mục tiêu, còn lại nghỉ và không tính lỗi. Hình phạt dời sang mai, không nhân đôi.")
             Spacer(Modifier.height(12.dp))
             Field(text, { text = it.take(80) }, Modifier.fillMaxWidth(), "sốt, đau bụng...")
             Spacer(Modifier.height(12.dp))

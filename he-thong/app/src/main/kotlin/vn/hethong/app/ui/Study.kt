@@ -59,7 +59,7 @@ fun StartStudySheet(model: AppModel, ask: Sheet.StartStudy) {
         SessionKind.HOAN -> "Việc hoãn từ ${owed?.let { java.time.LocalDate.parse(it.from).dayMonth() } ?: "hôm qua"}"
         else -> "Học bù 30 phút"
     }
-    SheetFrame(model, title, "Đủ ${Rules.MIN_STUDY_MINUTES} phút mới nhận \"xong\". Giờ tính từ lúc bấm bắt đầu.") {
+    SheetFrame(title, "Đủ ${Rules.MIN_STUDY_MINUTES} phút mới nhận \"xong\". Giờ tính từ lúc bấm bắt đầu.") {
         when {
             ask.kind == SessionKind.HOC -> {
                 Label(if (deadline) "Bài ${subject.label} sắp đến hạn" else "Hôm nay: ${planned.label}", Type.Head, Ink.Bright)
@@ -260,7 +260,7 @@ fun EnglishSheet(model: AppModel) {
     val lesson = day.englishClass
     var online by remember { mutableStateOf(lesson != null && model.now.minute >= lesson.start) }
     val owed = s.carriedTo(model.today).any { it.mission == MissionId.TIENG_ANH && !it.done }
-    SheetFrame(model, "Tiếng Anh", if (owed) "Việc hoãn từ hôm qua được tính trước." else "${day.englishMinutes.coerceAtLeast(15)} phút trên app học, hoặc giờ lớp trực tuyến.") {
+    SheetFrame("Tiếng Anh", if (owed) "Việc hoãn từ hôm qua được tính trước." else "${day.englishMinutes.coerceAtLeast(15)} phút trên app học, hoặc giờ lớp trực tuyến.") {
         if (lesson != null) Choices(listOf(false, true), online, { if (it) "Lớp trực tuyến" else "Học trên app" }, { online = it })
         PhotoRow(model, ENGLISH_PHOTO, if (online) "Ảnh màn hình lớp trực tuyến hôm nay" else "Ảnh màn hình app học hôm nay, có số phút hoặc chuỗi ngày")
         Spacer(Modifier.height(2.dp))

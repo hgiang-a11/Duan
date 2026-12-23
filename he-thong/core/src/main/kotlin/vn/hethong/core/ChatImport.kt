@@ -17,7 +17,7 @@ data class ChatImport(
     val perfectStreak: Int = 0,
     val faultStreak: Int = 0,
     val items: Map<Item, Int> = emptyMap(),
-    /** Thẻ phạt và nợ: số thẻ → số lần nhân. */
+    /** Hình phạt và nợ: số thứ tự → số lần nhân. */
     val penalties: List<Triple<Int, Int, Boolean>> = emptyList(),
     val race: RaceState? = null,
     val weights: List<Weight> = emptyList(),
@@ -33,7 +33,7 @@ data class ChatImport(
                 add("Thể lực ${stats.strength} · Trí tuệ ${stats.wisdom} · Kỷ luật ${stats.discipline}")
                 add("Chuỗi đúng $rightStreak · hoàn hảo $perfectStreak · lỗi $faultStreak")
                 add("Vật phẩm: " + items.entries.joinToString(", ") { "${it.key.label} ×${it.value}" }.ifEmpty { "không" })
-                if (penalties.isNotEmpty()) add("Phạt đang chờ: " + penalties.joinToString(", ") { "thẻ ${it.first}${if (it.second > 1) " ×${it.second}" else ""}" })
+                if (penalties.isNotEmpty()) add("Phạt đang chờ: " + penalties.joinToString(", ") { "hình phạt ${it.first}${if (it.second > 1) " ×${it.second}" else ""}" })
             }
             race?.let { r -> add("Bảng xếp hạng đến ca ${r.lastShift} ngày ${LocalDate.parse(r.lastDate).dayMonth()}: " + r.racers.maxBy { it.xp }.let { "${rival(it.id).firstName} dẫn đầu ${it.xp.grouped()} XP" }) }
             if (weights.isNotEmpty()) add("${weights.size} lần cân, gần nhất ${LocalDate.parse(weights.last().date).dayMonth()}")
@@ -102,7 +102,8 @@ data class ChatImport(
 
         private fun summary(old: ChatImport, body: String, date: LocalDate): ChatImport {
             val after = { label: String -> body.split('|').map { it.trim() }.firstOrNull { it.startsWith(label) }?.removePrefix(label)?.trim().orEmpty() }
-            fun cards(text: String, debt: Boolean) = Regex("thẻ\\s+(\\d+)(?:\\s*[×x]\\s*(\\d+))?").findAll(text)
+            // Dự án chat và bản cũ ghi "thẻ 7", bản này ghi "hình phạt 7".
+            fun cards(text: String, debt: Boolean) = Regex("(?:thẻ|phạt)\\s+(\\d+)(?:\\s*[×x]\\s*(\\d+))?").findAll(text)
                 .mapNotNull { m -> m.groupValues[1].toInt().takeIf { it in 1..10 }?.let { Triple(it, m.groupValues[2].toIntOrNull() ?: if (debt) 2 else 1, debt) } }.toList()
             val items = after("vật phẩm:").lowercase()
             return old.copy(

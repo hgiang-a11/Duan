@@ -63,21 +63,21 @@ fun RulesPage(model: AppModel) {
                     listOf("Tiếng Anh", "+${Rules.XP_ENGLISH}"), listOf("Môn phụ", "+${Rules.XP_SIDE}"),
                     listOf("Buổi tập", "+20"), listOf("Vận động khác", "+10"), listOf("Đúng giờ, mỗi việc", "+${Rules.XP_ON_TIME}"),
                     listOf("Trả lời câu hỏi nhanh", "+${Rules.XP_QUICK}"), listOf("Ngày hoàn hảo", "+${Rules.XP_PERFECT}"),
-                    listOf("Cân tăng 0,2–0,7 kg một tuần", "+${Rules.XP_WEIGHT}"), listOf("Check giả", "${Rules.XP_FAKE}"), listOf("Mỗi thẻ phạt vượt trần", "${Rules.XP_OVER_CAP}"),
+                    listOf("Cân tăng 0,2–0,7 kg một tuần", "+${Rules.XP_WEIGHT}"), listOf("Check giả", "${Rules.XP_FAKE}"), listOf("Mỗi hình phạt vượt trần", "${Rules.XP_OVER_CAP}"),
                 ),
             )
             Line("Thể lực tăng khi ăn đủ và vận động. Trí tuệ tăng khi học, thêm thưởng chuỗi bài đúng. Kỷ luật +1 mỗi ngày hoàn hảo.")
             Table(listOf("Cấp bậc", "Từ cấp", "Từ XP"), Rank.entries.map { listOf(it.letter, "${it.fromLevel}", xpForLevel(it.fromLevel).grouped()) })
         }
-        Chapter("Thẻ phạt", Icon.CARD) {
-            Line("Ngày có lỗi thì rút số thẻ bằng số lỗi, cộng số ngày có lỗi liên tiếp trước đó (tối đa 3). Ngày không lỗi thì không rút.")
-            Line("Rút theo phút M lúc tổng kết: thẻ thứ i có số (M + 7 × i) chia 10 lấy dư, cộng 1, bắt đầu từ i = 0. Trùng thẻ hoặc thẻ bị cấm thì lấy số kế tiếp.")
-            Table(listOf("Số", "Thẻ"), PenaltyCard.entries.map { listOf("${it.number}", it.text(1).replaceFirstChar(Char::uppercase)) }, first = 0.16f)
-            Line("Thẻ phạt nằm trong túi, bấm vào rồi bấm Dùng để làm. Hạn 23:59 hôm sau. Quá hạn thành nợ và nhân đôi mỗi ngày, nhưng không vượt trần một ngày.")
-            Line("Trần mỗi ngày: ${PenaltyLoad.CAP_SETS} hiệp, ${PenaltyLoad.CAP_SCREEN_HOURS} giờ cắt màn hình, ${PenaltyLoad.CAP_STUDY_MINUTES} phút hoặc ${PenaltyLoad.CAP_STUDY_PROBLEMS} bài học thêm. Thẻ vượt trần đổi thành ${Rules.XP_OVER_CAP} XP.")
-            Line("Thẻ thể lực chỉ làm sau bữa ăn 1–3 giờ và trước ${clockText(Rules.PHYSICAL_LATEST)}. Hôm thiếu năng lượng, ốm hay đau khớp thì không rút thẻ thể lực.")
-            Line("Vùng trừng phạt mở khi một ngày có từ 4 lỗi, có check giả, hoặc 3 ngày lỗi liên tiếp. Xong mọi thẻ phạt và 30 phút học bù mới được giải trí.")
-            Line("Một ngày hoàn hảo xóa 1 thẻ nợ cũ nhất.")
+        Chapter("Hình phạt", Icon.CARD) {
+            Line("Ngày có lỗi thì rút số hình phạt bằng số lỗi, cộng số ngày có lỗi liên tiếp trước đó (tối đa 3). Ngày không lỗi thì không rút.")
+            Line("Rút theo phút M lúc tổng kết: hình phạt thứ i có số (M + 7 × i) chia 10 lấy dư, cộng 1, bắt đầu từ i = 0. Bị trùng hoặc bị cấm thì lấy số kế tiếp.")
+            Table(listOf("Số", "Hình phạt"), PenaltyCard.entries.map { listOf("${it.number}", it.text(1).replaceFirstChar(Char::uppercase)) }, first = 0.16f)
+            Line("Hình phạt nằm ở màn Nhiệm vụ, bấm vào để làm. Hạn 23:59 hôm sau. Quá hạn thành nợ và nhân đôi mỗi ngày, nhưng không vượt trần một ngày.")
+            Line("Trần mỗi ngày: ${PenaltyLoad.CAP_SETS} hiệp, ${PenaltyLoad.CAP_SCREEN_HOURS} giờ cắt màn hình, ${PenaltyLoad.CAP_STUDY_MINUTES} phút hoặc ${PenaltyLoad.CAP_STUDY_PROBLEMS} bài học thêm. Phần vượt trần đổi thành ${Rules.XP_OVER_CAP} XP.")
+            Line("Hình phạt thể lực chỉ làm sau bữa ăn 1–3 giờ và trước ${clockText(Rules.PHYSICAL_LATEST)}. Hôm thiếu năng lượng, ốm hay đau khớp thì không rút loại này.")
+            Line("Vùng trừng phạt mở khi một ngày có từ 4 lỗi, có check giả, hoặc 3 ngày lỗi liên tiếp. Xong mọi hình phạt và 30 phút học bù mới được giải trí.")
+            Line("Một ngày hoàn hảo xóa 1 hình phạt nợ cũ nhất.")
         }
         Chapter("Vật phẩm", Icon.BAG) {
             Item.entries.forEach { Line("${it.label}: ${it.use.replaceFirstChar(Char::lowercase)}") }
@@ -93,8 +93,9 @@ fun RulesPage(model: AppModel) {
             Table(listOf("Loại", "Quỹ giờ"), ChallengeType.entries.map { listOf(it.label, "${it.minutes} phút") })
         }
         Chapter("Trang bị", Icon.SHIELD) {
-            Line("Mỗi lần lên hạng mở một món trang bị. Mặc vào ô trang bị trong túi thì chỉ số hiện ra được cộng thêm. Trang bị không đổi luật, không giảm phạt.")
-            Table(listOf("Trang bị", "Từ hạng", "Cộng"), Gear.entries.map { listOf(it.label, it.rank.letter, "${it.bonus.strength}/${it.bonus.wisdom}/${it.bonus.discipline}") })
+            Line("Mỗi lần lên hạng mở một món trang bị. Mặc vào ô trang bị trong túi thì có hiệu ứng: hiệu ứng tốt cộng chỉ số, hiệu ứng xấu trừ chỉ số. Bấm nút Hiệu ứng trong túi để xem.")
+            Line("Hiệu ứng chỉ đổi chỉ số hiện trên túi, không đổi luật, không giảm phạt.")
+            Table(listOf("Trang bị", "Từ hạng", "Tổng"), Gear.entries.map { listOf(it.label, it.rank.letter, "${it.bonus.strength}/${it.bonus.wisdom}/${it.bonus.discipline}") })
             Line("Ba số ở cột cuối là Thể lực, Trí tuệ, Kỷ luật.")
         }
         Chapter("Lỗi nặng và reset", Icon.WARN) {
@@ -103,7 +104,7 @@ fun RulesPage(model: AppModel) {
             Line("2. Nợ phạt của một loại chạm trần.")
             Line("3. Có bữa chính không ăn.")
             Line("4. Cả ngày không học chính, mà không hoãn, không có bài sắp nộp, không ốm.")
-            Line("Muốn về Ngày 1 thì bấm Reset trong Cài đặt. Mất XP, cấp, chỉ số, vật phẩm, trang bị, thẻ phạt. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè.")
+            Line("Muốn về Ngày 1 thì bấm Reset trong Cài đặt. Mất XP, cấp, chỉ số, vật phẩm, trang bị, hình phạt. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè.")
         }
         Chapter("Bảng xếp hạng", Icon.BOARD) {
             Line("8 người chơi ảo sống ở nhiều múi giờ, mỗi người có lịch học và tính cách riêng.")

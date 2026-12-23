@@ -42,9 +42,14 @@ sealed interface Page {
     /** [fresh] = vừa chốt xong: chạy đủ hiệu ứng dập dấu, quay số, lật thẻ. */
     data class Report(val report: NightReport, val fresh: Boolean = false) : Page
     data object ChallengePlay : Page
-    /** Hồ sơ một người, [id] = null là chính mình. [card] có khi người đó chưa nằm trên máy, mới thấy trong tin nhắn. */
-    data class Profile(val id: String? = null, val card: Friend? = null) : Page
+    /**
+     * Hồ sơ một người, [id] = null là chính mình. [card] có khi người đó chưa nằm trên máy, mới thấy trong tin nhắn.
+     * [menu] = mở từ nút hồ sơ ở góc phải trên, chỉ lúc đó mới có phím Cài đặt.
+     */
+    data class Profile(val id: String? = null, val card: Friend? = null, val menu: Boolean = false) : Page
     data object EditProfile : Page
+    /** Chọn vùng vuông của ảnh vừa tải lên để làm ảnh đại diện. */
+    data class Crop(val photo: Photo) : Page
     data object Calendar : Page
     data object Settings : Page
     data object WeekPlan : Page
@@ -65,9 +70,9 @@ sealed interface Sheet {
     data class Defer(val mission: MissionId? = null) : Sheet
     data object Sick : Sheet
     data class UseItem(val item: Item) : Sheet
-    /** Một thẻ phạt trong túi. */
-    data class UsePenalty(val id: Int) : Sheet
     data class WearGear(val gear: Gear) : Sheet
+    /** Hiệu ứng tốt và xấu của trang bị đang mặc. */
+    data object Effects : Sheet
     data object Reward : Sheet
     data class DayInfo(val date: LocalDate) : Sheet
 }
@@ -263,9 +268,7 @@ class AppModel(
             is Go.Move -> sheet = Sheet.Move(to.text)
             Go.Workout -> open(Page.Workout)
             Go.Weigh -> sheet = Sheet.Weigh
-            is Go.PenaltyInfo ->
-                if (game.sessions.any { it.penaltyId == to.id }) open(Page.PenaltyWork(to.id))
-                else { show(Tab.BAG); sheet = Sheet.UsePenalty(to.id) }
+            is Go.PenaltyInfo -> open(Page.PenaltyWork(to.id))
             Go.Night -> open(Page.Night)
             Go.ChallengePlay -> open(Page.ChallengePlay)
             Go.Bag -> show(Tab.BAG)
@@ -287,6 +290,11 @@ class AppModel(
     fun clearPhotos(slot: String) { photos.remove(slot) }
 
     fun photoArrived(slot: String, photo: Photo) {
+        if (slot == AVATAR) {
+            pages.removeAll { it is Page.Crop }
+            open(Page.Crop(photo))
+            return
+        }
         val day = photo.takenOn
         if (day != null && day != today) {
             tell(Reply(Tone.WARN, "Ảnh này chụp ngày ${day.dayMonth()}", "Chọn ảnh chụp hôm nay. Lần này không tính lỗi."))

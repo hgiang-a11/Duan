@@ -177,7 +177,7 @@ fun Game.refreshRace() {
     s = s.copy(race = s.race.advance(now, s.xp).state)
 }
 
-/** Giữ dữ liệu gọn: ngày quá cũ chỉ còn kết quả, bỏ thẻ phạt và việc hoãn đã xong từ lâu. */
+/** Giữ dữ liệu gọn: ngày quá cũ chỉ còn kết quả, bỏ hình phạt và việc hoãn đã xong từ lâu. */
 private fun Game.trim() {
     val oldest = today.minusDays(KEEP_DAYS).toString()
     val past = s.days.filterKeys { it < oldest }

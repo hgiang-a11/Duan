@@ -13,15 +13,15 @@ fun Game.chooseReward(item: Item): Reply {
     )
 }
 
-/** "dùng thẻ miễn phạt [số thẻ phạt]": xóa 1 thẻ phạt bất kỳ, kể cả nợ. */
+/** "dùng thẻ miễn phạt [số]": xóa 1 hình phạt bất kỳ, kể cả nợ. */
 fun Game.pardon(penaltyId: Int): Reply {
     settle()
     if (s.item(Item.MIEN_PHAT) <= 0) return Reply(Tone.WARN, "Chưa có Thẻ miễn phạt", "Chỉ có khi quay thẻ ngày hoàn hảo.")
-    val penalty = s.penalty(penaltyId)?.takeIf { it.waiting } ?: return Reply(Tone.INFO, "Thẻ phạt này đã xong")
+    val penalty = s.penalty(penaltyId)?.takeIf { it.waiting } ?: return Reply(Tone.INFO, "Hình phạt này đã xong")
     addItem(Item.MIEN_PHAT, -1)
     waive(penaltyId)
-    log("dùng vật phẩm | Thẻ miễn phạt: xóa thẻ phạt ${penalty.card} | còn: ${s.itemsLogText()}")
-    return Reply(Tone.OK, "Đã xóa thẻ phạt ${penalty.card}", penalty.kind.text(penalty.times).replaceFirstChar { it.uppercase() })
+    log("dùng vật phẩm | Thẻ miễn phạt: xóa hình phạt ${penalty.card} | còn: ${s.itemsLogText()}")
+    return Reply(Tone.OK, "Đã xóa hình phạt ${penalty.card}", penalty.kind.text(penalty.times).replaceFirstChar { it.uppercase() })
 }
 
 internal fun Game.waive(id: Int) {
@@ -66,7 +66,7 @@ fun GameState.waitTargets(now: Moment): List<Pair<WaitTarget, String>> = buildLi
     val late = 5 * 60_000L
     challenge?.takeIf { !it.finished && it.leftMs(now) > -late }?.let { add(WaitTarget.ChallengeTime to "Quỹ giờ thử thách ${it.type.label}") }
     waitingPenalties.filter { now.epochMs < it.deadlineMs() + late }
-        .forEach { add(WaitTarget.PenaltyDue(it.id) to "Hạn thẻ phạt ${it.card} (${it.dueText(now.date)})") }
+        .forEach { add(WaitTarget.PenaltyDue(it.id) to "Hạn hình phạt ${it.card} (${it.dueText(now.date)})") }
     val rec = record(now.date)
     if (rec != null && !rec.closed && rec.openedAt != null) {
         val day = plan.day(now.date)
@@ -104,7 +104,7 @@ fun Game.useWait(target: WaitTarget): Reply {
         is WaitTarget.PenaltyDue -> {
             s = s.copy(penalties = s.penalties.map { if (it.id == target.id) it.copy(extraMinutes = it.extraMinutes + 5) else it })
             val p = s.penalty(target.id)!!
-            "hạn thẻ phạt ${p.card} lùi đến ${p.dueText(today)}"
+            "hạn hình phạt ${p.card} lùi đến ${p.dueText(today)}"
         }
         WaitTarget.ChallengeTime -> {
             s = s.copy(challenge = s.challenge?.let { it.copy(extraMinutes = it.extraMinutes + 5) })

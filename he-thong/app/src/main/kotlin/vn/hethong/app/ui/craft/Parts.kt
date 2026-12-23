@@ -82,8 +82,9 @@ import vn.hethong.core.Mark
 /** Rung nhẹ khi bấm phím, do phần điện thoại cung cấp. */
 val LocalTap = staticCompositionLocalOf<() -> Unit> { {} }
 
-/** Bề ngang màn hình tính bằng dp, để chỗ chật tự thu gọn. */
+/** Bề ngang và bề cao màn hình tính bằng dp, để chỗ chật tự thu gọn. */
 val LocalWide = staticCompositionLocalOf { 390f }
+val LocalTall = staticCompositionLocalOf { 800f }
 
 /** Chữ bên trong chỉ phóng tới [max] lần, dùng cho chỗ không có đường xuống dòng. */
 @Composable

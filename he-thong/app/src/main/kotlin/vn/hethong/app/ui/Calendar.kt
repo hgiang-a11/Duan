@@ -219,7 +219,7 @@ fun DaySheet(model: AppModel, date: LocalDate) {
     val s = model.game
     val rec = s.record(date)
     val report = rec?.report
-    SheetFrame(model, "Ngày ${s.dayNumber(date)}", "${date.weekdayText()} ${date.dayMonth()}" + if (date == model.today) " · hôm nay" else "") {
+    SheetFrame("Ngày ${s.dayNumber(date)}", "${date.weekdayText()} ${date.dayMonth()}" + if (date == model.today) " · hôm nay" else "") {
         when {
             report != null -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

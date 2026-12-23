@@ -20,6 +20,7 @@ enum class Face(val label: String) {
 
 /** Những gì hiện trong khung hồ sơ, một kiểu cho người chơi ảo, bạn bè và chính mình. */
 data class Person(
+    /** ID, hoặc [Rival.key] với người chơi ảo. */
     val id: String,
     val name: String,
     val face: Face,
@@ -31,6 +32,10 @@ data class Person(
     val friend: Boolean = false,
     /** Điểm là điểm của ngày này. null = điểm lúc nào cũng mới. */
     val sent: String? = null,
+    /** Người chơi ảo: không có ID, không kết bạn được. */
+    val npc: Boolean = false,
+    /** Ảnh tự tải lên, xem [GameState.playerPhoto]. */
+    val photo: String? = null,
 ) {
     val level: Int get() = levelForXp(xp)
     val rank: Rank get() = Rank.ofLevel(level)
@@ -42,26 +47,25 @@ data class Found(val person: Person, val card: Friend? = null)
 const val MAX_JOB = 60
 val AGES = 1..120
 
-private fun Rival.person(xp: Int, friend: Boolean) =
-    Person(code, name, Face.entries[id - 1], about.substringBefore(" tuổi").toInt(), about.substringAfter(", ").replaceFirstChar(Char::uppercase), xp, friend = friend)
+private fun Rival.person(xp: Int) =
+    Person(key, name, Face.entries[id - 1], about.substringBefore(" tuổi").toInt(), about.substringAfter(", ").replaceFirstChar(Char::uppercase), xp, npc = true)
 
 fun Friend.person(friend: Boolean) = Person(id, name, face ?: Face.of(id), age, job, xp, friend = friend, sent = sent)
 
 /** Hồ sơ của chính người chơi. */
-val GameState.self: Person get() = Person(playerId, playerName, playerFace, playerAge, playerJob, xp, me = true)
-
-/** Mọi người có trên máy này, trừ chính mình: 8 người chơi ảo và bạn bè đã thêm. */
-val GameState.people: List<Person>
-    get() = race.racers.map { rival(it.id).person(it.xp, it.id in mates) } + friends.map { it.person(true) }
+val GameState.self: Person get() = Person(playerId, playerName, playerFace, playerAge, playerJob, xp, me = true, photo = playerPhoto)
 
 /** Người đã kết bạn, điểm cao trước. */
-val GameState.mateList: List<Person> get() = people.filter { it.friend }.sortedByDescending { it.xp }
+val GameState.mates: List<Person> get() = friends.map { it.person(true) }.sortedByDescending { it.xp }
 
-fun GameState.person(id: String): Person? = if (id == playerId) self else people.firstOrNull { it.id == id }
+/** Hồ sơ của một người trong bảng xếp hạng: chính mình, bạn bè, hoặc người chơi ảo theo [Rival.key]. */
+fun GameState.person(id: String): Person? =
+    if (id == playerId) self
+    else friends.firstOrNull { it.id == id }?.person(true) ?: race.racers.firstOrNull { rival(it.id).key == id }?.let { rival(it.id).person(it.xp) }
 
 /**
- * Tìm người bằng tên (không cần dấu), bằng ID, hoặc bằng cả tin nhắn bạn mình gửi.
- * Chưa có máy chủ nên chỉ thấy người có sẵn trên máy và người nằm trong tin nhắn đó.
+ * Tìm người bằng tên (không cần dấu), bằng ID, hoặc bằng cả tin nhắn bạn mình gửi. Người chơi ảo không có ID nên không tìm được.
+ * Chưa có máy chủ nên chỉ thấy bạn bè đã thêm và người nằm trong tin nhắn đó.
  */
 fun GameState.search(text: String): List<Found> {
     FriendCode.read(text)?.let { card ->
@@ -75,25 +79,15 @@ fun GameState.search(text: String): List<Found> {
     if (words.isEmpty()) return emptyList()
     val id = Regex("[2-9A-HJ-NP-Z]{8}").find(text.uppercase())?.value ?: text.trim().uppercase()
     fun Person.plain() = name.unaccent().lowercase()
-    return (listOf(self) + people).filter { it.id.startsWith(id) || words in it.plain() }
+    return (listOf(self) + mates).filter { it.id.startsWith(id) || words in it.plain() }
         .sortedWith(compareByDescending<Person> { it.plain().startsWith(words) || it.id == id }.thenBy { it.me }.thenBy { it.name })
         .map { Found(it) }
 }
 
-/** Kết bạn với một người chơi ảo. Họ có sẵn trong bảng xếp hạng nên chỉ vào danh sách bạn. */
-fun Game.befriend(id: String): Reply {
-    val rival = RIVALS.firstOrNull { it.code == id } ?: return Reply(Tone.WARN, "Không thấy người này")
-    if (rival.id in s.mates) return Reply(Tone.INFO, "${rival.name} đã là bạn")
-    s = s.copy(mates = s.mates + rival.id)
-    log("kết bạn | ${rival.name}")
-    return Reply(Tone.OK, "Đã kết bạn với ${rival.name}")
-}
-
-/** Xóa bạn. Người chơi ảo vẫn ở lại bảng xếp hạng, bạn thêm bằng tin nhắn thì rời bảng. */
+/** Xóa bạn. Họ rời luôn bảng xếp hạng. */
 fun Game.unfriend(id: String): Reply {
-    val who = s.person(id)?.takeIf { it.friend } ?: return Reply(Tone.INFO, "Không còn người này")
-    val mate = RIVALS.firstOrNull { it.code == id }
-    s = if (mate != null) s.copy(mates = s.mates - mate.id) else s.copy(friends = s.friends.filter { it.id != id })
+    val who = s.friends.firstOrNull { it.id == id } ?: return Reply(Tone.INFO, "Không còn người này")
+    s = s.copy(friends = s.friends - who)
     log("xóa bạn | ${who.name}")
-    return if (mate != null) Reply(Tone.OK, "Đã xóa ${who.name} khỏi bạn bè") else Reply(Tone.OK, "Đã xóa ${who.name}", "Đã bỏ khỏi bảng xếp hạng.")
+    return Reply(Tone.OK, "Đã xóa ${who.name}", "Đã bỏ khỏi bảng xếp hạng.")
 }

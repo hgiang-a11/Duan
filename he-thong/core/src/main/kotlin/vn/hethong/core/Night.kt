@@ -97,7 +97,7 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
         log("quay thẻ ngày hoàn hảo | ${roll.toString().padStart(2, '0')} → ${prize?.label ?: "Ô trống"} | vật phẩm: ${s.itemsLogText()}", date)
     }
 
-    // Rút thẻ phạt cho hôm sau.
+    // Rút hình phạt cho hôm sau.
     val count = if (faults.isEmpty()) 0 else faults.size + s.faultStreak.coerceAtMost(3)
     val due = maxOf(date.plusDays(1), today)
     val already = s.waitingPenalties.fold(PenaltyLoad()) { sum, p ->
@@ -210,7 +210,7 @@ private fun Game.summaryLine(r: NightReport, fresh: List<Penalty>): String {
     val waiting = s.waitingPenalties
     val debts = waiting.filter { it.debt }
     val open = waiting.filter { !it.debt }
-    fun cards(list: List<Penalty>) = list.joinToString(", ") { "thẻ ${it.card}${if (it.times > 1) " ×${it.times}" else ""} (hạn 23:59 ${it.dueDate.dayMonth()})" }.ifEmpty { "không" }
+    fun cards(list: List<Penalty>) = list.joinToString(", ") { "hình phạt ${it.card}${if (it.times > 1) " ×${it.times}" else ""} (hạn 23:59 ${it.dueDate.dayMonth()})" }.ifEmpty { "không" }
     val faults = if (r.faults.isEmpty()) "0 lỗi" else "${r.faults.size} lỗi (${r.faults.joinToString(", ") { it.text }})"
     return "TỔNG KẾT ngày ${r.dayNumber} | ${r.done}/${r.total} việc, $faults" +
         " | calo ~${r.eaten.grouped()}/${r.kcalTarget.grouped()}" +
@@ -225,7 +225,7 @@ private fun Game.summaryLine(r: NightReport, fresh: List<Penalty>): String {
 // ---------------------------------------------------------------------------
 
 /**
- * Chơi lại từ Ngày 1, chỉ khi người chơi tự bấm. Xóa XP, chỉ số, vật phẩm, thẻ phạt, lịch sử ngày; mở mùa giải mới.
+ * Chơi lại từ Ngày 1, chỉ khi người chơi tự bấm. Xóa XP, chỉ số, vật phẩm, hình phạt, lịch sử ngày; mở mùa giải mới.
  * Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè, cài đặt.
  */
 fun Game.fullReset(start: LocalDate): Reply {
@@ -253,8 +253,8 @@ fun Game.fullReset(start: LocalDate): Reply {
         playerFace = before.playerFace,
         playerAge = before.playerAge,
         playerJob = before.playerJob,
+        playerPhoto = before.playerPhoto,
         friends = before.friends,
-        mates = before.mates,
     )
     log("mùa giải ${s.race.season} | bắt đầu ${start.dayMonth()} | 8 người chơi ảo về điểm xuất phát")
     return Reply(Tone.OK, "Đã chơi lại từ đầu", "Ngày 1 là ${start.weekdayText()} ${start.dayMonth()}. Mùa giải ${s.race.season} mở cùng ngày.")

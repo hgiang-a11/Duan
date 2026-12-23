@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
-/** Làm một thẻ phạt: mỗi loại thẻ có đúng bằng chứng mà luật yêu cầu (mục 12.2). */
+/** Làm một hình phạt: mỗi loại có đúng bằng chứng mà luật yêu cầu (mục 12.2). */
 @Composable
 fun PenaltyPage(model: AppModel, id: Int) {
     val s = model.game
@@ -52,7 +52,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
     }
 
     PageFrame(
-        "Thẻ phạt ${p.card}", { model.back() }, note = "${p.kind.group.label} · hạn ${p.dueText(model.today)}${if (p.debt) " · nợ, đã nhân đôi" else ""}",
+        "Hình phạt ${p.card}", { model.back() }, note = "${p.kind.group.label} · hạn ${p.dueText(model.today)}${if (p.debt) " · nợ, đã nhân đôi" else ""}",
         bottom = {
             when {
                 block != null -> Txt(block, Type.Body, Ink.Gold)
@@ -66,7 +66,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
                     enabled = p.kind != PenaltyCard.DON_BAN || photoOk(model, before),
                 )
                 else -> Key(
-                    if (ready) "Xong thẻ phạt" else "Xong được từ ${clockText(session.readyAt(model.tick).minute)}", ::finish, Modifier.fillMaxWidth(), Finish.GOLD,
+                    if (ready) "Xong hình phạt" else "Xong được từ ${clockText(session.readyAt(model.tick).minute)}", ::finish, Modifier.fillMaxWidth(), Finish.GOLD,
                     if (ready) Icon.CHECK else Icon.LOCK, enabled = ready && (p.kind == PenaltyCard.MANG_XA_HOI || p.kind == PenaltyCard.GIAI_TRI || photoOk(model, after)),
                 )
             }
@@ -94,7 +94,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
                     val style = Workouts.task(Workouts.drill("hit_dat"), s.cycle.weekOf(model.today), s.training).style
                     Txt("Kiểu đang tập: ${style.name}. ${style.cue}", Type.Body, Ink.Soft)
                 }
-                Txt("Chóng mặt hoặc đau thì dừng ngay và báo \"Không khỏe\" ở màn Nhiệm vụ, thẻ được dời chứ không nhân đôi.", Type.Small, Ink.Soft)
+                Txt("Chóng mặt hoặc đau thì dừng ngay và báo \"Không khỏe\" ở màn Nhiệm vụ, hình phạt được dời chứ không nhân đôi.", Type.Small, Ink.Soft)
             }
             PenaltyCard.GIAI_BAI -> {
                 if (p.exercises.isEmpty()) {
@@ -127,7 +127,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
         }
         if (s.item(Item.MIEN_PHAT) > 0) {
             ConfirmKey(
-                "Dùng Thẻ miễn phạt (còn ${s.item(Item.MIEN_PHAT)})", "Xóa thẻ phạt này mà không phải làm?",
+                "Dùng Thẻ miễn phạt (còn ${s.item(Item.MIEN_PHAT)})", "Xóa hình phạt này mà không phải làm?",
                 { model.act { pardon(id) }; model.close(Page.PenaltyWork(id)) }, Modifier.fillMaxWidth(), Finish.GREEN, Icon.SHIELD, compact = true,
             )
         }

@@ -28,7 +28,7 @@ class Moment(val epochMs: Long, val elapsedMs: Long = -1) {
     /** Phút trong ngày, 0–1439. */
     val minute: Int = local.hour * 60 + local.minute
 
-    /** Phút M của giờ thật, dùng khi rút thẻ phạt (mục 12.2). */
+    /** Phút M của giờ thật, dùng khi rút hình phạt (mục 12.2). */
     val minuteOfHour: Int = local.minute
 
     private val milli: Int = local.nano / 1_000_000

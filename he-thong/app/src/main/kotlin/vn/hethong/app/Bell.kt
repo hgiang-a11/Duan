@@ -92,7 +92,7 @@ object Bell {
     fun channel(notes: NotificationManager) {
         if (notes.getNotificationChannel(CHANNEL) != null) return
         notes.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Nhắc giờ", NotificationManager.IMPORTANCE_HIGH).apply { description = "Bữa ăn, giờ học, vận động, tổng kết, hạn thẻ phạt" },
+            NotificationChannel(CHANNEL, "Nhắc giờ", NotificationManager.IMPORTANCE_HIGH).apply { description = "Bữa ăn, giờ học, vận động, tổng kết, hạn hình phạt" },
         )
     }
 

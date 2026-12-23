@@ -45,13 +45,13 @@ class DayTest {
         assertEquals(0, play.state.stats.discipline)
         assertEquals(listOf("thiếu Tiếng Anh"), report.faults.map { it.text })
         assertEquals(listOf(7), report.cards.map { it.number })
-        assertEquals("rút: phút 06 → thẻ 7", report.drawText())
+        assertEquals("rút: phút 06 → hình phạt 7", report.drawText())
         assertEquals(1, play.state.faultStreak)
         assertEquals(1, play.state.rewardsWaiting)
         assertTrue(report.zoneOpened.isEmpty())
         val penalty = play.state.waitingPenalties.single()
         assertEquals("2026-12-03", penalty.due)
-        assertEquals("Thẻ 7: cắt mạng xã hội 1 giờ", penalty.text)
+        assertEquals("Hình phạt 7: cắt mạng xã hội 1 giờ", penalty.text)
     }
 
     @Test
@@ -88,7 +88,7 @@ class DayTest {
             ☒ Tiếng Anh
             ☑ Vận động — kéo balo cúi người 2×12, siêu nhân 2×12, cuốn tay 2×10 30'
             ☑ Check cuối ngày
-            ☐ Phạt mới — Thẻ 7: cắt mạng xã hội 1 giờ (hạn 23:59 03/12) · rút: phút 06 → thẻ 7
+            ☐ Phạt mới — Hình phạt 7: cắt mạng xã hội 1 giờ (hạn 23:59 03/12) · rút: phút 06 → hình phạt 7
         """.trimIndent()
         assertTrue(text, text.startsWith(expected))
         assertTrue(text, text.contains("Kết quả: 1 lỗi (thiếu Tiếng Anh) · chuỗi lỗi 1 · chuỗi hoàn hảo 0 · hạng "))
@@ -105,7 +105,9 @@ class DayTest {
         assertTrue(lines.toString(), "02/12 11:40 | ăn trưa | cơm tấm sườn + trứng ~650/600 kcal | đạt | +15 XP · Thể lực +2" in lines)
         val last = lines.last()
         assertTrue(last, last.startsWith("02/12 22:06 | TỔNG KẾT ngày 5 | 7/8 việc, 1 lỗi (thiếu Tiếng Anh) | calo ~1.900/2.000 | +110 XP → 110, Cấp độ 2, Cấp bậc E | TL 10 · TT 3 · KL 0 · chuỗi đúng 0 | hoàn hảo 0 · lỗi liên tiếp 1 | hạng "))
-        assertTrue(last, last.endsWith("| phạt: thẻ 7 (hạn 23:59 03/12) | nợ: không | vật phẩm: thẻ hoãn 2"))
+        assertTrue(last, last.endsWith("| phạt: hình phạt 7 (hạn 23:59 03/12) | nợ: không | vật phẩm: thẻ hoãn 2"))
+        // Dòng do chính app ghi ra thì đọc lại được.
+        assertEquals(listOf(Triple(7, 1, false)), ChatImport.parse("- [stated] $last", LocalDate.parse("2026-12-07")).penalties)
     }
 
     @Test
