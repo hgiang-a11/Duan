@@ -36,6 +36,17 @@ class MenuTest {
     }
 
     @Test
+    fun `nhat ky tren man hinh khong con chu check`() {
+        fun shown(text: String) = LogEntry("2026-12-21", 420, text).shown
+        assertEquals("vận động · đi bộ 15 phút · đạt", shown("check vận động | đi bộ 15 phút | đạt"))
+        assertEquals("xóa ghi nhận ăn sáng · ghi nhầm", shown("xóa check ăn sáng | ghi nhầm"))
+        assertEquals("khai gian · ảnh trùng · 2 lỗi", shown("check giả | ảnh trùng | 2 lỗi"))
+        assertEquals("ăn tối · Cơm trắng 2 chén ~400/550 calo · thiếu", shown("ăn tối | Cơm trắng 2 chén ~400/550 kcal | thiếu"))
+        // Bản sao chép ra ngoài giữ nguyên mẫu của file luật.
+        assertEquals("21/12 07:00 | check tiếng anh | trên app", LogEntry("2026-12-21", 420, "check tiếng anh | trên app").line)
+    }
+
+    @Test
     fun `mon quen nho ca don vi`() {
         val play = Play(GameState.fresh(java.time.LocalDate.parse("2026-12-21")))
         play.at("2026-12-21", "07:00") { saveDish("Phở bò tái", 480, true, "tô") }

@@ -375,7 +375,12 @@ data class Training(
 
 @Serializable
 data class LogEntry(val date: String, val minute: Int, val text: String) {
+    /** Dòng theo đúng mẫu của file luật, dùng khi sao chép hoặc chia sẻ. */
     val line: String get() = "${LocalDate.parse(date).dayMonth()} ${clockText(minute)} | $text"
+
+    /** Dòng để đọc trên màn hình. */
+    val shown: String
+        get() = text.replace("check giả", "khai gian").replace("xóa check", "xóa ghi nhận").replace("check ", "").replace("kcal", "calo").replace(" | ", " · ")
 }
 
 @Serializable

@@ -317,7 +317,7 @@ fun JournalPage(model: AppModel) {
                     if (i > 0) InkLine()
                     Row(Modifier.padding(vertical = 7.dp)) {
                         Txt(entry.line.substringAfter(' ').substringBefore(" |"), Type.Small, Ink.Soft, Modifier.width(48.dp))
-                        Txt(entry.text.replace(" | ", " · "), Type.Body, Ink.Text, Modifier.weight(1f))
+                        Txt(entry.shown, Type.Body, Ink.Text, Modifier.weight(1f))
                     }
                 }
             }

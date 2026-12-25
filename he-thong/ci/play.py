@@ -545,6 +545,10 @@ def xoay_va_chu_to():
     phone.sh("settings put system accelerometer_rotation 0")
     phone.sh("settings put system user_rotation 1")
     phone.shot("xoay-ngang", 3)
+    # Xoay ngang thì thanh điều hướng nằm bên phải, "app=" là phần màn hình ngoài thanh đó.
+    key, room = phone.find("Hồ sơ", 6, exact=True), re.search(r"app=(\d+)x", phone.sh("dumpsys window displays"))
+    if key is not None and room and phone.box(key)[2] > int(room[1]):
+        phone.fail("xoay ngang thì phím hồ sơ bị thanh điều hướng che")
     phone.tap("Hồ sơ", exact=True, scroll=False)
     phone.shot("xoay-ngang-ho-so", 1)
     phone.back()

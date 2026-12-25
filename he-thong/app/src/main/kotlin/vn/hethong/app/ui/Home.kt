@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,11 +63,16 @@ fun HomeScreen(model: AppModel) {
     val title = "${today.weekdayText()} ${today.dayMonth()}"
     val clock = clockText(model.now.minute)
     val safe = safeArea()
+    val way = LocalLayoutDirection.current
     val wide = LocalWide.current > LocalTall.current && LocalWide.current >= 560f
     // Ít chỗ thì chữ quanh dấu sáp ngắn lại để con dấu còn đủ to mà bấm.
     val short = wide || LocalTight.current || LocalTall.current < 700f
     Box(
-        Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = safe.calculateTopPadding() + (if (wide) 8.dp else 12.dp), bottom = safe.calculateBottomPadding() + (if (wide) 78.dp else 104.dp)),
+        // Xoay ngang thì thanh điều hướng và tai thỏ nằm ở hai bên, phải chừa ra kẻo đè lên phím hồ sơ.
+        Modifier.fillMaxSize().padding(
+            start = safe.calculateStartPadding(way) + 16.dp, end = safe.calculateEndPadding(way) + 16.dp,
+            top = safe.calculateTopPadding() + (if (wide) 8.dp else 12.dp), bottom = safe.calculateBottomPadding() + (if (wide) 78.dp else 104.dp),
+        ),
         contentAlignment = Alignment.TopCenter,
     ) {
         StillLayout(
