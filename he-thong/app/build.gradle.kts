@@ -21,10 +21,12 @@ android {
         applicationId = "vn.hethong.kimloai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 431
-        versionName = "4.3.1"
+        versionCode = 440
+        versionName = "4.4.0"
         // App chỉ có tiếng Việt, bỏ bản dịch của thư viện cho nhẹ.
         resourceConfigurations += "vi"
+        // Phần đo dáng người có mã riêng cho từng loại chip. Điện thoại thật chỉ dùng 2 loại đầu; máy ảo thì thêm -PmayAo.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + if (project.hasProperty("mayAo")) listOf("x86_64") else emptyList() }
     }
 
     signingConfigs {
@@ -65,7 +67,11 @@ android {
             isIncludeAndroidResources = true
         }
     }
+    // Mô hình đo dáng người được đọc thẳng từ trong APK nên không nén.
+    androidResources { noCompress += "task" }
     packaging {
+        // Nén mã máy cho file APK nhẹ, lúc cài Android tự bung ra.
+        jniLibs.useLegacyPackaging = true
         // Giữ các file /kotlin/** vì thư viện Claude đọc chúng lúc chạy.
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "/META-INF/INDEX.LIST", "/META-INF/LICENSE*", "/META-INF/NOTICE*", "/META-INF/licenses/**", "/META-INF/maven/**", "/META-INF/native-image/**", "/META-INF/versions/**", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
     }
@@ -84,6 +90,12 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     // Thư viện chính thức để hỏi Claude.
     implementation(libs.anthropic)
+    // Camera và phần đo dáng người. Bỏ hẳn gói tự gửi số liệu sử dụng về Google, xem com/google/android/datatransport.
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.mediapipe.vision) { exclude(group = "com.google.android.datatransport") }
+    implementation(libs.guava)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

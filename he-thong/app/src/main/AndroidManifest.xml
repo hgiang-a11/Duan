@@ -4,7 +4,9 @@
 
     <!-- Mạng chỉ dùng khi người chơi nhập khóa Claude và nhờ Claude đọc bữa ăn. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Nhắc giờ. App không xin quyền đọc bộ nhớ hay máy ảnh. -->
+    <!-- Chụp món ăn, bài học và đếm số cái khi tập. Hình lúc tập chỉ xử lý trong máy, không lưu, không gửi đi. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Nhắc giờ. App không xin quyền đọc bộ nhớ. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission

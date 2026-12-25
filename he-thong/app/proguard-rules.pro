@@ -24,6 +24,19 @@
 -dontwarn javax.naming.**
 -dontwarn org.slf4j.impl.**
 
+# Đo dáng người: mã máy gọi ngược lại các lớp này bằng tên, dữ liệu qua lại được đọc theo tên trường.
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+-keep class com.google.common.flogger.** { *; }
+# Các lớp chỉ dùng lúc biên dịch hoặc thuộc phần app không dùng tới.
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.checkerframework.**
+-dontwarn javax.lang.model.**
+-dontwarn autovalue.shaded.**
+-dontwarn sun.misc.**
+
 # Giữ số dòng để đọc được báo lỗi.
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile

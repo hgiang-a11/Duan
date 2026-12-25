@@ -3,6 +3,7 @@ package vn.hethong.app.ui
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.ImageBitmap
 import java.time.LocalDate
+import vn.hethong.core.BodyFrame
 import vn.hethong.core.GameState
 import vn.hethong.core.Served
 
@@ -18,6 +19,12 @@ class Photo(
 )
 
 enum class Buzz { TICK, STAMP, WARN }
+
+/** Tiếng báo lúc tập: xong 1 cái, xong 1 hiệp, hết giờ nghỉ. */
+enum class Beep { REP, SET, GO }
+
+/** Một hình từ camera kèm các điểm trên người. Hình chỉ nằm trong bộ nhớ tạm, hiện xong là bỏ. [mirror] = camera trước, vẽ soi gương. */
+class CamShot(val image: ImageBitmap, val body: BodyFrame, val mirror: Boolean)
 
 /** Những việc chỉ điện thoại làm được. Bản xem thử thay bằng bản rỗng. */
 interface Device {
@@ -41,6 +48,15 @@ interface Device {
     fun notificationsAllowed(): Boolean
     fun askNotifications()
     fun keepAwake(on: Boolean)
+
+    fun cameraAllowed(): Boolean
+    /** Xin quyền camera rồi báo lại có được hay không. Đã từ chối hẳn thì mở trang cài đặt của app. */
+    fun askCamera(done: (Boolean) -> Unit)
+    /** Mở camera để đếm số cái, [back] = camera sau. Mọi hình chỉ xử lý trong máy. Gọi hàm trả về để đóng lại. */
+    fun watch(back: Boolean, onShot: (CamShot) -> Unit, onFail: (String) -> Unit): () -> Unit
+    fun beep(kind: Beep)
+    /** Cho màn hình xoay theo chiều đặt máy, dù người dùng đang khóa xoay. */
+    fun turnFreely(on: Boolean)
 }
 
 /** Một bản sao lưu nằm trên máy. */

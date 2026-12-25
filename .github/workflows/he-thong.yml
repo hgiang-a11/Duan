@@ -43,18 +43,28 @@ jobs:
           HETHONG_KEYSTORE_PASSWORD: ${{ secrets.HETHONG_KEYSTORE_PASSWORD }}
           HETHONG_KEY_ALIAS: ${{ secrets.HETHONG_KEY_ALIAS }}
           HETHONG_KEY_PASSWORD: ${{ secrets.HETHONG_KEY_PASSWORD }}
+          MAY_AO: ${{ contains(github.event.head_commit.message, '[may-ao]') && '1' || '' }}
         run: |
           if [ -n "${HETHONG_KEYSTORE_BASE64:-}" ]; then
             echo "$HETHONG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/khoa.keystore"
             export HETHONG_KEYSTORE="$RUNNER_TEMP/khoa.keystore"
           fi
           bash ci/gradle.sh :app:assembleRelease
+          mkdir -p ../artifacts
+          cp app/build/outputs/apk/release/app-release.apk ../artifacts/he-thong.apk
+          if [ -n "$MAY_AO" ]; then
+            # Máy ảo dùng chip của máy tính nên cần thêm mã máy loại đó. Phần còn lại của hai file phải giống hệt nhau.
+            bash ci/gradle.sh :app:assembleRelease -PmayAo
+            cp app/build/outputs/apk/release/app-release.apk ../artifacts/he-thong-may-ao.apk
+          fi
+
+      - name: Soát APK, không cho gửi số liệu đi đâu
+        run: python3 he-thong/ci/scan_apk.py artifacts/*.apk
 
       - name: Gom kết quả
         if: always()
         run: |
           mkdir -p artifacts
-          cp he-thong/app/build/outputs/apk/release/app-release.apk artifacts/he-thong.apk || true
           cp he-thong/app/build/outputs/mapping/release/mapping.txt artifacts/ || true
           ls -la artifacts
           for f in he-thong/app/build/outputs/mapping/*/missing_rules.txt; do [ -f "$f" ] && cat "$f"; done
@@ -117,9 +127,9 @@ jobs:
           target: default
           profile: pixel_6
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated -no-snapshot
           disable-animations: false
-          script: bash he-thong/ci/emulator.sh 26
+          script: bash he-thong/ci/emulator.sh 26 artifacts/he-thong-may-ao.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 PKG = "vn.hethong.kimloai"
 BOX = f"/data/data/{PKG}/files/he-thong.json"
 VN = datetime.timezone(datetime.timedelta(hours=7))
-EMULATOR = "-port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot"
+EMULATOR = "-port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated -no-snapshot"
 
 
 class Missing(Exception):

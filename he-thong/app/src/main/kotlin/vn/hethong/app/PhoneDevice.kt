@@ -6,12 +6,16 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
@@ -21,9 +25,13 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import java.io.File
+import java.util.concurrent.Executors
+import vn.hethong.app.platform.PoseCamera
 import vn.hethong.app.ui.AVATAR
 import vn.hethong.app.ui.AppModel
+import vn.hethong.app.ui.Beep
 import vn.hethong.app.ui.Buzz
+import vn.hethong.app.ui.CamShot
 import vn.hethong.app.ui.Device
 import vn.hethong.app.ui.MEAL_PHOTO
 import vn.hethong.core.Reply
@@ -46,6 +54,11 @@ class PhoneDevice(private val app: HeThongApp) : Device {
     private lateinit var createFile: ActivityResultLauncher<String>
     private lateinit var openDocument: ActivityResultLauncher<Array<String>>
     private lateinit var askPermission: ActivityResultLauncher<String>
+    private lateinit var askCameraRight: ActivityResultLauncher<String>
+
+    /** Việc chờ sau khi hỏi quyền camera, và lúc bắt đầu hỏi. */
+    private var afterCamera: ((Boolean) -> Unit)? = null
+    private var askedAt = 0L
 
     fun attach(activity: ComponentActivity, saved: Bundle?) {
         host = activity
@@ -61,6 +74,7 @@ class PhoneDevice(private val app: HeThongApp) : Device {
         createFile = activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) write(uri) }
         openDocument = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) readText(uri) }
         askPermission = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { Bell.tick(app, app.vault.latest) }
+        askCameraRight = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { cameraAnswered(it) }
     }
 
     fun detach(activity: ComponentActivity) {
@@ -104,7 +118,11 @@ class PhoneDevice(private val app: HeThongApp) : Device {
 
     private fun address(file: File): Uri = FileProvider.getUriForFile(app, "${app.packageName}.anh", file)
 
-    override fun camera(slot: String) {
+    override fun camera(slot: String) = askCamera { ok ->
+        if (ok) snap(slot) else model.tell(Reply(Tone.WARN, "Chưa có quyền camera", "Bấm lại để cấp quyền, hoặc dùng nút Chọn ảnh."))
+    }
+
+    private fun snap(slot: String) {
         shots().listFiles()?.forEach { it.delete() }
         val shot = File(shots(), "chup-${System.currentTimeMillis()}.jpg")
         this.slot = slot
@@ -126,6 +144,57 @@ class PhoneDevice(private val app: HeThongApp) : Device {
                 if (photo != null) model.photoArrived(target, photo) else model.tell(Reply(Tone.WARN, "Không đọc được ảnh này", "Chụp lại hoặc chọn ảnh khác."))
             }
         }
+    }
+
+    // --- camera đếm số cái -------------------------------------------------------
+
+    override fun cameraAllowed(): Boolean = app.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    override fun askCamera(done: (Boolean) -> Unit) {
+        if (cameraAllowed()) return done(true)
+        if (host == null) return done(false)
+        afterCamera = done
+        askedAt = SystemClock.elapsedRealtime()
+        askCameraRight.launch(Manifest.permission.CAMERA)
+    }
+
+    private fun cameraAnswered(ok: Boolean) {
+        val done = afterCamera
+        afterCamera = null
+        val activity = host
+        // Từ chối hẳn thì Android không hiện bảng hỏi nữa mà trả lời ngay: mở trang cài đặt để cấp quyền ở đó.
+        val shut = !ok && activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+        val unasked = SystemClock.elapsedRealtime() - askedAt < NO_DIALOG_MS || memory.getBoolean(CAMERA_SHUT, false)
+        memory.edit().putBoolean(CAMERA_SHUT, shut).apply()
+        done?.invoke(ok)
+        if (shut && unasked && activity != null) {
+            start("Không mở được cài đặt của app", "Vào Cài đặt của máy, mục Ứng dụng, chọn Hệ Thống rồi cho phép Máy ảnh.") {
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)))
+            }
+        }
+    }
+
+    /** Luồng riêng để đo dáng người. Dùng chung cho mọi lần mở nên hai lần mở liền nhau không bao giờ chạy chồng. */
+    private val eyes by lazy { Executors.newSingleThreadExecutor() }
+
+    override fun watch(back: Boolean, onShot: (CamShot) -> Unit, onFail: (String) -> Unit): () -> Unit {
+        val activity = host ?: return {}
+        return PoseCamera(activity, back, eyes, onShot, onFail)::close
+    }
+
+    /** Vài máy không cho mở tiếng khi đang bận: khi đó thì thôi, không có tiếng. */
+    private val tones by lazy { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull() }
+
+    override fun beep(kind: Beep) {
+        when (kind) {
+            Beep.REP -> tones?.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
+            Beep.SET -> tones?.startTone(ToneGenerator.TONE_PROP_BEEP2, 420)
+            Beep.GO -> tones?.startTone(ToneGenerator.TONE_PROP_PROMPT, 420)
+        }
+    }
+
+    override fun turnFreely(on: Boolean) {
+        host?.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     // --- chữ và file -------------------------------------------------------------
@@ -210,5 +279,11 @@ class PhoneDevice(private val app: HeThongApp) : Device {
         } catch (_: ActivityNotFoundException) {
             model.tell(Reply(Tone.WARN, failed, listOfNotNull(advice)))
         }
+    }
+
+    private companion object {
+        /** Bị từ chối nhanh hơn mức này thì chắc chắn chưa có bảng hỏi nào hiện ra. */
+        const val NO_DIALOG_MS = 400L
+        const val CAMERA_SHUT = "tu-choi-camera"
     }
 }
