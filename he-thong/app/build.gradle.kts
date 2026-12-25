@@ -21,8 +21,8 @@ android {
         applicationId = "vn.hethong.kimloai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 430
-        versionName = "4.3.0"
+        versionCode = 431
+        versionName = "4.3.1"
         // App chỉ có tiếng Việt, bỏ bản dịch của thư viện cho nhẹ.
         resourceConfigurations += "vi"
     }

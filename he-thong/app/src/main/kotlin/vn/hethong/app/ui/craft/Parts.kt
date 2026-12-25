@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -371,7 +370,7 @@ private fun HoldKey(icon: Icon, describe: String, enabled: Boolean, onStep: () -
 @Composable
 fun Field(
     value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", style: TextStyle = Type.Lead, number: Boolean = false,
-    decimal: Boolean = false, singleLine: Boolean = true, minHeight: Dp = 50.dp, unit: String? = null, onDone: (() -> Unit)? = null, code: Boolean = false,
+    decimal: Boolean = false, singleLine: Boolean = true, minHeight: Dp = 50.dp, unit: String? = null, code: Boolean = false,
     align: TextAlign = TextAlign.Start, describe: String = hint, enabled: Boolean = true, secret: Boolean = false, icon: Icon? = null,
     tail: (@Composable () -> Unit)? = null,
 ) {
@@ -383,8 +382,6 @@ fun Field(
             keyboardType = if (secret) KeyboardType.Password else if (decimal) KeyboardType.Decimal else if (number) KeyboardType.Number else KeyboardType.Text,
             imeAction = if (singleLine) ImeAction.Done else ImeAction.Default, autoCorrect = !code && !secret,
         ),
-        // Phím xong trên bàn phím: ô nào không có việc riêng thì cất bàn phím.
-        keyboardActions = KeyboardActions(onDone = { if (onDone != null) onDone() else defaultKeyboardAction(ImeAction.Done) }),
     ) { inner ->
         Row(Modifier.heightIn(min = minHeight).slip(alpha = if (enabled) 1f else 0.5f).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top) {
             if (icon != null) Glyph(icon, PaperInks.soft, 23.dp, Modifier.padding(end = 1.dp))

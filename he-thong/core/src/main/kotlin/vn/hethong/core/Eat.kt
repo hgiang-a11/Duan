@@ -30,7 +30,7 @@ fun mealVerdict(kcal: Int, target: Int): MealVerdict = when {
  */
 fun Game.checkMeal(meal: Meal, kcal: Int, text: String, protein: Boolean, at: Int? = null): Reply {
     refuse()?.let { return it }
-    if (kcal <= 0) return Reply(Tone.WARN, "Chưa có món nào", "Chọn món trong Menu, gõ tên món, hoặc chụp cho Claude đo.")
+    if (kcal <= 0) return Reply(Tone.WARN, "Chưa có món nào", "Chọn món trong Menu hoặc chụp cho Claude đo.")
     if (at != null && at > now.minute) return Reply(Tone.WARN, "Giờ ăn ${clockText(at)} chưa tới", "Ăn xong rồi hãy ghi.")
     val before = rec
     val old = before.meals[meal]

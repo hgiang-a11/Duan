@@ -12,7 +12,7 @@ Giao diện kiểu trung cổ: khung gỗ, giấy da, túi da, dấu sáp.
 1. Mở app, chọn **Bắt đầu chơi**, hoặc **Chơi tiếp từ dự án chat** rồi dán dòng TỔNG KẾT mới nhất để mang XP, chỉ số, vật phẩm sang.
 2. Dấu sáp ở giữa thanh dưới mở màn chính, có nút ngày và đúng một ô cho việc nên làm ngay, không có phần cuộn. Mỗi sáng bấm **Mở ngày**. Ngày đếm mãi từ ngày bắt đầu, không có hạn cuối.
 3. **Nhiệm vụ**: một khung gồm calo đã ăn và các việc trong ngày. Phím **Phạt** ở góc phải khung mở các hình phạt đang chờ và Vùng trừng phạt. Toán và lập trình nhập đáp số ngay trong app. Các môn khác và Tiếng Anh cần 1 ảnh chụp hôm nay.
-4. **Ghi bữa ăn**: bấm **Menu** để chọn nhiều món một lần kèm số lượng (1 chén cơm, 1 trứng gà…), hoặc gõ món. Món mỗi nơi nấu một khác (phở, bún, xôi, cơm phần…) thì bấm **Chụp món** để Claude đo, đo xong món đó nằm luôn trong Menu ở nhóm Món quen. Không bật **Giờ ăn** thì lấy đúng lúc bấm **Ghi nhận**.
+4. **Ghi bữa ăn**: bấm **Menu** để chọn nhiều món một lần kèm số lượng (1 chén cơm, 1 trứng gà…). Món mỗi nơi nấu một khác (phở, bún, xôi, cơm phần…) thì bấm **Chụp món** để Claude đo, đo xong món đó nằm luôn trong Menu ở nhóm Món quen. Không bật **Giờ ăn** thì lấy đúng lúc bấm **Ghi nhận**.
 5. **Túi**: ô trang bị, chỉ số, thanh kinh nghiệm và các ô đồ (thẻ, rương thưởng, trang bị), bấm vào thì hiện công dụng và nút dùng. Nút **Hiệu ứng** cho xem hiệu ứng tốt và xấu của món đang mặc.
 6. Tối bấm **Tổng kết cuối ngày** để chốt điểm, quay thẻ thưởng hoặc rút hình phạt.
 7. **Xếp hạng**: tấm bảng gắn biển tên của mọi người theo điểm, ba hạng đầu là biển vàng, bạc, đồng. Chạm vào một biển thì hiện hồ sơ của người đó. Người chơi ảo không có ID và không kết bạn được.

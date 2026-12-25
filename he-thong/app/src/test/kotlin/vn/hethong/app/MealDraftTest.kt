@@ -1,7 +1,6 @@
 package vn.hethong.app
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,43 +8,21 @@ import vn.hethong.app.ui.Bite
 import vn.hethong.app.ui.MealDraft
 import vn.hethong.app.ui.ReadDish
 import vn.hethong.app.ui.bite
-import vn.hethong.core.SavedDish
 
-/** Bữa đang ghi dở: món đếm được thì vào thẳng, món mỗi nơi nấu một khác thì chờ Claude đo. */
+/** Bữa đang ghi dở: món chọn trong Menu và món Claude đo cùng nằm trong một danh sách. */
 class MealDraftTest {
-    private fun typed(text: String, saved: List<SavedDish> = emptyList()) = MealDraft().apply { typed = text; take(saved) }
-
     @Test
-    fun `gõ món đếm được thì vào bữa, gõ thêm thì cộng dồn`() {
-        val d = typed("2 chén cơm, nửa trứng chiên")
-        assertEquals(listOf("Cơm trắng 2 chén", "Trứng chiên ½ quả"), d.bites.map { it.text })
-        d.typed = "1 chén cơm"
-        assertTrue(d.ready)
-        d.take(emptyList())
-        assertEquals("Cơm trắng 3 chén", d.bites[0].text)
-        assertEquals(600, d.bites[0].kcal)
-        assertEquals("", d.typed)
-    }
-
-    @Test
-    fun `món chung chung phải đo, trừ khi đã là món quen hoặc ghi rõ mấy gam`() {
-        val d = typed("1 tô bún bò, 1 chén cơm")
-        assertEquals(listOf("Cơm trắng"), d.bites.map { it.name })
-        assertEquals("Bún bò", d.unsure.single().name)
-        assertFalse(d.ready)
-        d.put(d.unsure.single().guess!!)
-        d.unsure.clear()
-        assertTrue(d.ready)
-
-        val known = typed("2 tô bún bò", listOf(SavedDish("Bún bò", 520, true, unit = "tô")))
-        assertTrue(known.unsure.isEmpty())
-        assertEquals("Bún bò 2 tô", known.bites.single().text)
-        assertEquals(1040, known.bites.single().kcal)
-
-        val weighed = typed("200 g thịt heo").bites.single()
-        assertEquals("200 g", weighed.fixed)
-        assertEquals(480, weighed.kcal)
-        assertNull(typed("món lạ hoắc").unsure.single().guess)
+    fun `chọn thêm món đã có thì cộng dồn, món đo sẵn theo gam thì nằm riêng`() {
+        val rice = Bite("Cơm trắng", "chén", 200, false)
+        val meat = Bite("Thịt kho", "", 390, true, fixed = "150 g", measured = true)
+        val d = MealDraft()
+        listOf(rice.copy(count = 2.0), Bite("Trứng gà", "quả", 75, true), rice, meat, meat).forEach(d::put)
+        assertEquals(listOf("Cơm trắng 3 chén", "Trứng gà 1 quả", "Thịt kho 150 g", "Thịt kho 150 g"), d.bites.map { it.text })
+        assertEquals(600 + 75 + 390 * 2, d.kcal)
+        d.at = 700
+        d.clear()
+        assertTrue(d.bites.isEmpty())
+        assertNull(d.at)
     }
 
     @Test

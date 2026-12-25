@@ -38,7 +38,7 @@ class ClaudeDesk(key: String, home: String? = null) : AutoCloseable {
         if (best != null) Served.Yes(best) else Served.No("Khóa đúng nhưng không có mô hình Haiku nào.")
     }
 
-    /** Đọc bữa ăn từ [photos] (ảnh JPEG) và lời kể [story]. */
+    /** Đọc bữa ăn từ [photos] (ảnh JPEG). [story] là lời dặn thêm, ví dụ món nào đã ghi riêng rồi. */
     fun readMeal(model: String, story: String, photos: List<ByteArray>): Served<List<ReadDish>> = guarded {
         val parts = photos.map { ContentBlockParam.ofImage(Base64ImageSource.builder().data(Base64.getEncoder().encodeToString(it)).mediaType(Base64ImageSource.MediaType.IMAGE_JPEG).build()) } +
             ContentBlockParam.ofText(if (story.isBlank()) "Liệt kê các món trong ảnh." else "Người ăn kể: ${story.trim().take(800)}")
@@ -63,7 +63,7 @@ class ClaudeDesk(key: String, home: String? = null) : AutoCloseable {
                 )
             }
         }.getOrElse { return Served.No("Claude trả lời sai mẫu. Thử lại lần nữa.") }.filter { it.name.isNotEmpty() }.take(12)
-        return if (list.isEmpty()) Served.No("Không thấy món ăn nào. Chụp gần hơn hoặc kể tên món.") else Served.Yes(list)
+        return if (list.isEmpty()) Served.No("Không thấy món ăn nào. Chụp gần hơn, đủ sáng rồi thử lại.") else Served.Yes(list)
     }
 
     private fun <T> guarded(ask: () -> Served<T>): Served<T> = try {

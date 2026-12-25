@@ -232,16 +232,17 @@ def nhac_gio():
 
 
 @step
-def an_trua_go_chu():
-    """Gõ món bằng bàn phím của máy, không dấu."""
+def an_trua():
+    """Khung này mở từ lời nhắc. Tìm món trong Menu bằng bàn phím của máy, không dấu."""
     phone.open_app()
-    if phone.find("Gõ món đã ăn", 3) is None:
+    if phone.find("Món đã chọn", 3) is None:
         quest("Ăn trưa")
-    phone.tap("Gõ món đã ăn")
-    phone.type("3 chen com, 2 trung chien")
-    phone.tap("Thêm món vừa gõ", scroll=False)
-    phone.hide_keyboard()
-    must("3 chén · 600 calo", "gõ không dấu mà app không đọc ra 3 chén cơm")
+    for gone in ("Gõ món đã ăn", "Phở, bún"):
+        if phone.find(gone, 0) is not None:
+            phone.fail(f"khung bữa ăn vẫn còn \"{gone}\"")
+    menu(("1 chén cơm", 3))
+    menu(("1 trứng chiên", 2), find="trung chien")
+    must("3 chén · 600 calo", "thêm 2 lần từ Menu mà mất 3 chén cơm")
     phone.shot("an-trua")
     phone.tap("Ghi nhận", exact=True, last=True)
     booked("Ăn trưa")
