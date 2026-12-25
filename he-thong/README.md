@@ -5,7 +5,8 @@ Giao diện kiểu trung cổ: khung gỗ, giấy da, túi da, dấu sáp.
 
 - Android 8 trở lên. Dữ liệu chỉ nằm trên điện thoại.
 - App chạy được không cần mạng. Quyền mạng chỉ dùng khi người chơi nhờ Claude đo món ăn hoặc kiểm tra khóa.
-- Cài đè được lên mọi bản từ 3.0.0 tới 4.2.0, giữ nguyên điểm. Cài song song được với bản HeThong 2.0 cũ (khác tên gói).
+- Quyền camera dùng để chụp ảnh và để đếm số cái lúc tập. Hình lúc tập chỉ xử lý trên máy, không lưu, không gửi đi đâu.
+- Cài đè được lên mọi bản từ 3.0.0 tới 4.3.1, giữ nguyên điểm. Cài song song được với bản HeThong 2.0 cũ (khác tên gói).
 
 ## Dùng app
 
@@ -13,6 +14,7 @@ Giao diện kiểu trung cổ: khung gỗ, giấy da, túi da, dấu sáp.
 2. Dấu sáp ở giữa thanh dưới mở màn chính, có nút ngày và đúng một ô cho việc nên làm ngay, không có phần cuộn. Mỗi sáng bấm **Mở ngày**. Ngày đếm mãi từ ngày bắt đầu, không có hạn cuối.
 3. **Nhiệm vụ**: một khung gồm calo đã ăn và các việc trong ngày. Phím **Phạt** ở góc phải khung mở các hình phạt đang chờ và Vùng trừng phạt. Toán và lập trình nhập đáp số ngay trong app. Các môn khác và Tiếng Anh cần 1 ảnh chụp hôm nay.
 4. **Ghi bữa ăn**: bấm **Menu** để chọn nhiều món một lần kèm số lượng (1 chén cơm, 1 trứng gà…). Món mỗi nơi nấu một khác (phở, bún, xôi, cơm phần…) thì bấm **Chụp món** để Claude đo, đo xong món đó nằm luôn trong Menu ở nhóm Món quen. Không bật **Giờ ăn** thì lấy đúng lúc bấm **Ghi nhận**.
+   **Tập đếm bằng camera** (đợt 1: hít đất và squat): trong khung Vận động bấm **Đếm bằng camera**, xem hình hướng dẫn rồi bấm **Bắt đầu**. Đúng thứ nào thì chọn sẵn bài của thứ đó, tuần đếm từ Ngày 1 của hệ thống. Đủ hiệp và số cái thì việc tự xác nhận. Hình phạt hít đất, squat cũng đếm được như vậy. **Đếm thử** thì không tính vào việc nào. Thấy đếm sai thì bấm **Số đo** để xem góc máy đo được.
 5. **Túi**: ô trang bị, chỉ số, thanh kinh nghiệm và các ô đồ (thẻ, rương thưởng, trang bị), bấm vào thì hiện công dụng và nút dùng. Nút **Hiệu ứng** cho xem hiệu ứng tốt và xấu của món đang mặc.
 6. Tối bấm **Tổng kết cuối ngày** để chốt điểm, quay thẻ thưởng hoặc rút hình phạt.
 7. **Xếp hạng**: tấm bảng gắn biển tên của mọi người theo điểm, ba hạng đầu là biển vàng, bạc, đồng. Chạm vào một biển thì hiện hồ sơ của người đó. Người chơi ảo không có ID và không kết bạn được.
@@ -27,12 +29,13 @@ Máy Xiaomi, Oppo, Vivo, Realme hay chặn app nhắc giờ: vào Cài đặt c�
 
 | Thư mục | Nội dung |
 |---|---|
-| `core/` | Luật chơi, thuần Kotlin: điểm, bữa ăn, buổi học, hình phạt, vật phẩm, trang bị, thử thách, bảng xếp hạng, bạn bè, khung đăng nhập. Có bài kiểm tra lấy từ ví dụ trong hai file cấu hình. |
+| `core/` | Luật chơi, thuần Kotlin: điểm, bữa ăn, buổi học, hình phạt, vật phẩm, trang bị, thử thách, bảng xếp hạng, bạn bè, khung đăng nhập, lớp đếm số cái (`RepCounter.kt`). Có bài kiểm tra lấy từ ví dụ trong hai file cấu hình. |
 | `app/ui/` | Các màn hình. `app/ui/craft/` là chất liệu gỗ, giấy, da, sáp, biển tên. |
-| `app/` | Phần dính tới Android: lưu dữ liệu, nhắc giờ, máy ảnh, gọi Claude, cất khóa. |
+| `app/` | Phần dính tới Android: lưu dữ liệu, nhắc giờ, máy ảnh, gọi Claude, cất khóa, nối camera với phần đo dáng người (`platform/PoseCamera.kt`). |
 | `ci/` | Kịch bản chơi thử trên máy ảo. |
 
 Số liệu của luật nằm ở `core/.../Catalog.kt`, lịch theo thứ ở `Plan.kt`, 8 người chơi ảo ở `Rivals.kt`. Lịch, giờ ăn, giờ học còn sửa được ngay trong app.
+Lịch Đẩy, Chân, Bụng, số hiệp × số cái và các góc tính 1 cái của phần camera nằm chung ở `core/.../CamPlan.kt`.
 
 ## Những chỗ luật chưa ghi rõ, app hiểu như sau
 
@@ -48,6 +51,17 @@ Số liệu của luật nằm ở `core/.../Catalog.kt`, lịch theo thứ ở 
 - Trang bị mở theo hạng. Mỗi món có hiệu ứng tốt và hiệu ứng xấu, chỉ đổi chỉ số hiện trong túi, không đổi luật tính điểm.
 - Ảnh đại diện tải lên được thu nhỏ rồi cất chung với dữ liệu trên máy, không gửi đi đâu.
 - 8 người chơi ảo tính theo bảng số ngẫu nhiên như trong `bangxephang.txt`: mỗi ca 3 giờ tính đúng một lần rồi lưu lại, mở lại app không làm điểm đổi.
+
+## Đếm bằng camera
+
+CameraX lấy hình, MediaPipe Pose Landmarker (bản lite, `app/src/main/assets/pose_landmarker_lite.task`) đo 33 điểm trên người, `RepCounter` đếm. Cả ba chạy trong máy.
+
+- 1 cái: giữ tư thế bắt đầu 0,3 giây, góc chính xuống dưới mức sâu rồi duỗi lại quá mức bắt đầu. Hít đất còn cần vai hạ xuống thật và lưng thẳng trong phần lớn thời gian làm.
+- Thiếu khớp hoặc quay sai hướng thì không đếm và nhắc ngắn. Mất dấu quá 1 giây thì bỏ cái đang làm.
+- Đang nghỉ giữa hiệp (60 giây đầu) thì không đếm. Số cái lưu ngay sau mỗi cái, giữ tới hết ngày.
+- Báo ốm, không khỏe, hoặc sau 22:30 thì không mở camera để tập.
+- Đợt 1 chỉ có hít đất và squat ở mức tuần 1–4. Lịch A, B, C và phím ghi tay vẫn còn. Các bài còn lại và lịch mới làm ở đợt 2.
+- Thư viện đo dáng người có kèm phần gửi số liệu sử dụng về Google. Phần đó đã gỡ khỏi app, và `ci/scan_apk.py` soát lại file đóng gói mỗi lần.
 
 ## Khóa AI Claude
 
@@ -75,6 +89,7 @@ GitHub Actions (`.github/workflows/he-thong.yml`) làm hai việc trên mỗi l�
 `HETHONG_KEY_ALIAS`, `HETHONG_KEY_PASSWORD` thì APK ký bằng khóa đó (trên GitHub: đặt trong Secrets, riêng file khóa là
 `HETHONG_KEYSTORE_BASE64`). Không đặt thì ký bằng khóa tạm. Không đưa file khóa vào kho mã.
 
-## Giấy phép phông chữ
+## Giấy phép
 
+CameraX, MediaPipe và mô hình đo dáng người dùng theo Apache License 2.0, xem `app/src/main/assets/licenses/camera-Apache-2.0.txt`.
 Grenze Gotisch, Alegreya, JetBrains Mono dùng theo SIL Open Font License, xem `app/src/main/assets/licenses/fonts-OFL.txt`.

@@ -17,6 +17,17 @@ sealed interface CamJob {
     data class Trial(override val drill: CamDrill) : CamJob
 }
 
+/** Giữa hai hiệp đang ở đoạn nào. */
+enum class CamPause {
+    NONE,
+    /** Còn phải nghỉ, chưa đếm. */
+    REST,
+    /** Nghỉ đủ, vào hiệp được rồi. */
+    GO,
+    /** Nghỉ quá mức mà chưa vào hiệp. */
+    LATE,
+}
+
 /** Kết quả đếm của một việc trong ngày. */
 @Serializable
 data class CamTally(
@@ -43,6 +54,13 @@ data class CamTally(
 
     /** Số mili giây còn phải nghỉ trước khi đếm hiệp mới. */
     fun restLeft(goal: SetGoal, now: Moment): Long = rested(goal, now)?.let { (CamPlan.REST.first * 1000L - it).coerceAtLeast(0) } ?: 0
+
+    fun pause(goal: SetGoal, now: Moment): CamPause = when {
+        reps.isEmpty() || reps.last() < goal.reps || full(goal) -> CamPause.NONE
+        restLeft(goal, now) > 0 -> CamPause.REST
+        rested(goal, now) != null -> CamPause.GO
+        else -> CamPause.LATE
+    }
 
     internal fun plusOne(goal: SetGoal, now: Moment): CamTally {
         val next = if (reps.isEmpty() || reps.last() >= goal.reps) reps + 1 else reps.dropLast(1) + (reps.last() + 1)

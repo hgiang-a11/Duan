@@ -1,6 +1,6 @@
 """Chơi thử trên máy ảo với bản APK đã đóng gói, chụp lại từng màn.
 
-Mở dữ liệu của bản 3.0.0, rồi chơi mới trọn một ngày (Thứ 3, 22/12/2026), kết bạn, thử khóa AI, sao lưu, bấm bừa, reset.
+Mở dữ liệu của bản 3.0.0, rồi chơi mới trọn một ngày (Thứ 3, 22/12/2026), mở camera đếm số cái, kết bạn, thử khóa AI, sao lưu, bấm bừa, reset.
 Dùng: play.py <mức API> <thư mục ảnh> <file APK>. Mã thoát 0 khi mọi bước đều chạy đúng.
 """
 import base64
@@ -331,12 +331,13 @@ def anh_tieng_anh():
 
 
 def take_photo():
-    """Bấm máy ảnh của Android: cho phép, chụp, nhận ảnh. Trả về đúng khi đã quay lại app."""
+    """App hỏi quyền camera, rồi máy ảnh của Android mở: cho phép, chụp, nhận ảnh. Trả về đúng khi đã quay lại app."""
     time.sleep(3)
     trail = []
     for _ in range(18):
         nodes = phone.dump()
-        if trail and phone.match(nodes, "Ghi nhận", True) is not None:
+        # Vừa cho phép xong thì app còn hiện một nhịp trước khi máy ảnh mở, nên phải bấm chụp rồi mới tính.
+        if "shutter_button" in trail and phone.match(nodes, "Ghi nhận", True) is not None:
             return True
         for wanted in ("done_button", "btn_done", "permission_allow_foreground_only_button", "permission_allow_button", "confirm_button", "shutter_button"):
             target = next((n for n in nodes if n.get("resource-id", "").endswith("/" + wanted)), None)
@@ -359,6 +360,82 @@ def take_photo():
             break
         phone.back()
     return False
+
+
+def answer(yes):
+    """Trả lời bảng hỏi quyền của Android."""
+    wanted = ("permission_allow_foreground_only_button", "permission_allow_button") if yes else ("permission_deny_button",)
+    for _ in range(12):
+        target = next((n for n in phone.dump() if n.get("resource-id", "").split("/")[-1] in wanted), None)
+        if target is not None:
+            phone.touch(*phone.center(target))
+            time.sleep(2)
+            return
+        time.sleep(1)
+    raise Missing("Android không hỏi quyền camera: " + " | ".join(phone.texts())[:400])
+
+
+def lens_on():
+    """Camera của máy có đang mở không, hỏi thẳng Android."""
+    return "is open. Client" in phone.sh("dumpsys media.camera")
+
+
+def lens_off(why):
+    for _ in range(12):
+        if not lens_on():
+            return
+        time.sleep(1)
+    phone.fail(f"{why} mà camera của máy vẫn mở")
+
+
+@step
+def dem_bang_camera():
+    """Từ chối quyền camera thì báo rõ, cấp lại thì có hình và phần đo dáng người chạy được. Ra khỏi màn là camera phải tắt."""
+    phone.sh(f"pm revoke {PKG} android.permission.CAMERA")
+    phone.set_clock(DAY, "14:32")
+    quest("Vận động")
+    phone.tap("Đếm bằng camera")
+    must("Thế nào là 1 cái", "bấm Đếm bằng camera mà khung hướng dẫn không mở")
+    phone.shot("huong-dan-hit-dat", 2)
+    phone.tap("Squat", exact=True)
+    must("2 hiệp × 10 cái", "chọn Squat mà mức tập không đổi")
+    phone.shot("huong-dan-squat", 2)
+    phone.tap("Bắt đầu", exact=True, scroll=False)
+    answer(False)
+    must("Chưa có quyền camera", "từ chối quyền mà app không báo")
+    phone.shot("tu-choi-camera")
+    phone.tap("Cấp quyền camera", exact=True, scroll=False)
+    answer(True)
+    # Có hình nghĩa là phần đo dáng người đã chạy xong ít nhất một lượt.
+    must("Hình từ camera", "cấp quyền rồi mà camera không lên hình", 45)
+    if not lens_on():
+        phone.fail("đang có hình mà Android báo camera đóng, cách hỏi camera không còn đúng")
+    must("Vào khung hình", "không có ai trước camera mà app không nhắc", 15)
+    phone.tap("Số đo", exact=True, scroll=False, sure=False)
+    phone.shot("man-camera", 4)
+    phone.adb("emu", "rotate")
+    phone.shot("man-camera-ngang", 6)
+    picture = phone.find("Hình từ camera", 20)
+    if picture is None:
+        phone.fail("xoay máy thì mất hình camera")
+    else:
+        left, top, right, bottom = phone.box(picture)
+        phone.note(f"xoay máy: khung hình {right - left} x {bottom - top}")
+        w, h = (int(v) for v in re.search(r"app=(\d+)x(\d+)", phone.sh("dumpsys window displays")).groups())
+        if w < h:
+            phone.note("máy ảo không xoay được bằng cảm biến")
+    for _ in range(3):
+        phone.adb("emu", "rotate")
+        time.sleep(1)
+    # Thoát ra ngoài giữa chừng: camera tắt, mở lại app thì hình về.
+    phone.sh("input keyevent 3")
+    lens_off("thoát app")
+    phone.open_app()
+    must("Hình từ camera", "mở lại app mà camera không lên hình", 45)
+    phone.shot("man-camera-mo-lai", 2)
+    phone.tap("Đóng camera", exact=True, scroll=False, sure=False)
+    must("Thế nào là 1 cái", "đóng camera mà không về lại khung hướng dẫn")
+    lens_off("đóng màn tập")
 
 
 @step

@@ -103,6 +103,24 @@ class CamWorkTest {
     }
 
     @Test
+    fun `giua hai hiep la nghi, roi vao hiep, roi qua lau`() {
+        val d = "2026-11-30"
+        val p = Play(monday())
+        val goal = SetGoal(2, 5)
+        fun pause(seconds: Int) = p.state.camTally(pushUps, LocalDate.parse(d)).pause(goal, Moment(Moment.at(d, "10:41:12").epochMs + seconds * 1000L))
+        assertEquals(CamPause.NONE, pause(0))
+        p.count(pushUps, d, "10:41", 4)
+        assertEquals(CamPause.NONE, pause(-3))
+        p.count(pushUps, d, "10:41:12", 1)
+        assertEquals(listOf(CamPause.REST, CamPause.REST, CamPause.GO, CamPause.GO, CamPause.LATE), listOf(0, 59, 60, 90, 91).map(::pause))
+        // Vào hiệp mới hoặc đã đủ bài thì hết nghỉ.
+        p.count(pushUps, d, "10:42:30", 1)
+        assertEquals(CamPause.NONE, pause(80))
+        p.count(pushUps, d, "10:42:33", 4)
+        assertEquals(CamPause.NONE, pause(95))
+    }
+
+    @Test
     fun `om, khong khoe, qua gio thi khong mo va khong dem`() {
         val d = "2026-11-30"
         val p = Play(monday())

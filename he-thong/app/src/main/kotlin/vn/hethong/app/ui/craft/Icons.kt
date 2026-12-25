@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Hình khắc trên phím, vẽ trên lưới 24 × 24. */
-enum class Icon { TODAY, HOME, QUEST, USER, FRIENDS, COPY, KEY, CALENDAR, BOARD, BAG, GEAR, BACK, CLOSE, PLUS, MINUS, CHECK, CROSS, PAUSE, SKIP, SEARCH, CAMERA, CLOCK, LOCK, MEAL, BOOK, BARBELL, MOON, SCALE, CARD, GIFT, WARN, BOOKOPEN, SLEEP, NEXT, PEN, SHARE, STAR, BOLT, SHIELD, HINT, TRASH, SICK, ENGLISH, HELP, POTION }
+enum class Icon { TODAY, HOME, QUEST, USER, FRIENDS, COPY, KEY, CALENDAR, BOARD, BAG, GEAR, BACK, CLOSE, PLUS, MINUS, CHECK, CROSS, PAUSE, SKIP, SEARCH, CAMERA, CLOCK, LOCK, MEAL, BOOK, BARBELL, MOON, SCALE, CARD, GIFT, WARN, BOOKOPEN, SLEEP, NEXT, PEN, SHARE, STAR, BOLT, SHIELD, HINT, TRASH, SICK, ENGLISH, HELP, POTION, SOUND, MUTE, FLIP, ANGLE }
 
 @Composable
 fun Glyph(icon: Icon, color: Color = Ink.Text, size: Dp = 24.dp, modifier: Modifier = Modifier) {
@@ -122,5 +122,9 @@ private fun DrawScope.shape(icon: Icon, c: Color) {
             line(6.3f, 13.8f, 17.7f, 13.8f); dot(10f, 17f, 1.1f); dot(13.9f, 16.6f, 0.95f)
         }
         Icon.ENGLISH -> { drawPath(Path().apply { moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 16f); lineTo(12f, 16f); lineTo(7.4f, 20f); lineTo(7.4f, 16f); lineTo(4f, 16f); close() }, c, style = w); line(8f, 9f, 16f, 9f); line(8f, 12.2f, 13.4f, 12.2f) }
+        Icon.SOUND -> { path(4f, 9.4f, 7.4f, 9.4f, 11.8f, 5.6f, 11.8f, 18.4f, 7.4f, 14.6f, 4f, 14.6f, close = true); arc(12f, 12f, 4.2f, -48f, 96f); arc(12f, 12f, 8.2f, -48f, 96f) }
+        Icon.MUTE -> { path(4f, 9.4f, 7.4f, 9.4f, 11.8f, 5.6f, 11.8f, 18.4f, 7.4f, 14.6f, 4f, 14.6f, close = true); line(15.4f, 9.4f, 20.6f, 14.6f); line(20.6f, 9.4f, 15.4f, 14.6f) }
+        Icon.FLIP -> { arc(12f, 12f, 8f, 195f, 120f); path(12.6f, 5.2f, 17.7f, 6.3f, 18.4f, 1.3f); arc(12f, 12f, 8f, 15f, 120f); path(11.4f, 18.8f, 6.3f, 17.7f, 5.6f, 22.7f); dot(12f, 12f, 2.2f) }
+        Icon.ANGLE -> { path(17.6f, 4.2f, 4f, 19.4f, 20.4f, 19.4f); arc(4f, 19.4f, 8.6f, -48f, 48f) }
     }
 }

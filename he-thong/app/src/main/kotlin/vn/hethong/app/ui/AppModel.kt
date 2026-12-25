@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
 import vn.hethong.core.AccountDesk
+import vn.hethong.core.CamJob
+import vn.hethong.core.CamStep
 import vn.hethong.core.Friend
 import vn.hethong.core.Game
 import vn.hethong.core.GameState
@@ -24,9 +26,11 @@ import vn.hethong.core.Reply
 import vn.hethong.core.SessionKind
 import vn.hethong.core.StateCodec
 import vn.hethong.core.Tone
+import vn.hethong.core.countRep
 import vn.hethong.core.dayMonth
 import vn.hethong.core.phase
 import vn.hethong.core.settle
+import vn.hethong.core.startCamera
 import vn.hethong.core.studySession
 
 /** Các mục trên thanh dưới, đúng thứ tự từ trái sang phải. Màn chính nằm giữa. */
@@ -38,6 +42,8 @@ sealed interface Page {
     data object LessonResult : Page
     data object Workout : Page
     data class PenaltyWork(val id: Int) : Page
+    /** Hướng dẫn tư thế và chỗ đặt máy, xem trước khi mở camera để đếm. */
+    data class CamGuide(val job: CamJob) : Page
     /** Các hình phạt đang chờ và Vùng trừng phạt, mở từ góc phải khung nhiệm vụ. */
     data object Punish : Page
     data object Night : Page
@@ -106,6 +112,10 @@ class AppModel(
     var tab by mutableStateOf(Tab.HOME)
     val pages = mutableStateListOf<Page>()
     var sheet: Sheet? by mutableStateOf(null)
+
+    /** Màn camera đang mở, null là không mở. Màn này chiếm cả màn hình, che kín mọi khung. */
+    var camera: CamRun? by mutableStateOf(null)
+        private set
     val news = mutableStateListOf<News>()
     private var nextNews = 0
     val photos = mutableStateMapOf<String, List<Photo>>()
@@ -199,6 +209,7 @@ class AppModel(
         tab = Tab.HOME
         pages.clear()
         sheet = null
+        camera = null
         drafts.clear()
         wake()
     }
@@ -232,23 +243,59 @@ class AppModel(
         if (state?.options?.haptics != false) device.buzz(kind)
     }
 
+    // --- tập bằng camera -------------------------------------------------------
+
+    /** Mở màn camera, nếu lúc này được tập. */
+    fun openCamera(job: CamJob) {
+        val reply = act(quiet = true) { startCamera(job) }
+        if (!reply.accepted) return tell(reply)
+        sheet = null
+        camera = CamRun(job)
+    }
+
+    /** Camera vừa đếm được 1 cái. */
+    fun countRep(job: CamJob): CamStep {
+        now = clock()
+        tick = now
+        val g = Game(game, now)
+        g.settle()
+        val step = g.countRep(job)
+        commit(g)
+        return step
+    }
+
+    fun beep(kind: Beep) {
+        if (options.camSound) device.beep(kind)
+    }
+
+    /** Đóng màn camera. Đã đủ bài thì đóng luôn khung hướng dẫn, về lại chỗ giao việc. */
+    fun closeCamera() {
+        val run = camera ?: return
+        camera = null
+        if (run.done == null) return
+        if (run.job is CamJob.Train) closePages() else pages.removeAll { it is Page.CamGuide }
+    }
+
     // --- điều hướng ----------------------------------------------------------
 
     fun open(page: Page) {
         sheet = null
+        camera = null
         // Màn đã mở sẵn bên dưới thì quay về nó, không chồng thêm một lớp nữa.
         val at = pages.indexOf(page)
         if (at < 0) pages += page else while (pages.lastIndex > at) pages.removeAt(pages.lastIndex)
     }
 
     fun back() {
+        val cam = camera
         if (levelUp != null) levelUp = null
+        else if (cam != null) if (cam.big) cam.big = false else closeCamera()
         else if (sheet != null) closeSheet()
         else if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
         else tab = Tab.HOME
     }
 
-    val canGoBack: Boolean get() = levelUp != null || sheet != null || pages.isNotEmpty() || tab != Tab.HOME
+    val canGoBack: Boolean get() = levelUp != null || camera != null || sheet != null || pages.isNotEmpty() || tab != Tab.HOME
 
     fun close(page: Page) {
         pages.remove(page)
@@ -268,6 +315,7 @@ class AppModel(
 
     /** Mở đúng màn cho một việc. */
     fun go(to: Go) {
+        camera = null
         when (to) {
             is Go.Eat -> sheet = Sheet.Eat(to.meal)
             Go.Study -> if (game.studySession() != null) open(Page.Study) else sheet = Sheet.StartStudy(SessionKind.HOC)
@@ -288,6 +336,7 @@ class AppModel(
 
     fun show(next: Tab) {
         sheet = null
+        camera = null
         pages.clear()
         tab = next
     }

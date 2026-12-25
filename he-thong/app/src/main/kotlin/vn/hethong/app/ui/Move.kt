@@ -40,6 +40,8 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
     val s = model.game
     val rec = s.recordOrPreview(model.today)
     val day = s.plan.day(model.today)
+    // Bài đếm bằng camera đúng với thứ hôm nay.
+    val camera = s.camDrill(model.today)
     var text by remember { mutableStateOf(ask.text) }
     var kind by remember { mutableStateOf(if (ask.text.isNotBlank()) guessMove(ask.text).first.takeIf { it != MoveKind.BUOI_TAP } ?: MoveKind.NHE else MoveKind.NHE) }
     var chosen by remember { mutableStateOf(false) }
@@ -53,8 +55,12 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
             }
         }
         Key(
+            if (camera != null) "Đếm bằng camera: ${camera.label}" else "Đếm bằng camera", { model.open(Page.CamGuide(CamJob.Train(camera ?: CamDrill.HIT_DAT))) },
+            Modifier.fillMaxWidth(), if (camera != null) Finish.GOLD else Finish.OAK, Icon.CAMERA, compact = camera == null,
+        )
+        Key(
             day.workout?.let { "Tập theo bài: ${it.title}" } ?: "Tập theo bài gợi ý", { model.open(Page.Workout) },
-            Modifier.fillMaxWidth(), if (day.workout != null) Finish.GOLD else Finish.OAK, Icon.BARBELL, compact = day.workout == null,
+            Modifier.fillMaxWidth(), if (day.workout != null && camera == null) Finish.GOLD else Finish.OAK, Icon.BARBELL, compact = day.workout == null || camera != null,
         )
         InkLine()
         Label("Hoặc ghi việc đã làm", Type.Label, Ink.Soft)
@@ -70,7 +76,7 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
         Key("Ghi nhận", {
             val reply = model.act { checkMove(kind, text, minutes) }
             if (reply.lines.isNotEmpty()) model.sheet = null
-        }, Modifier.fillMaxWidth(), if (day.workout != null) Finish.OAK else Finish.GOLD, Icon.CHECK)
+        }, Modifier.fillMaxWidth(), if (day.workout != null || camera != null) Finish.OAK else Finish.GOLD, Icon.CHECK)
         Txt(
             when (kind) {
                 MoveKind.NHE -> "Đi bộ, giãn cơ: Thể lực +1."

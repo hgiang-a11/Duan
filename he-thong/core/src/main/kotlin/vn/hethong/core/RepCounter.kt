@@ -74,9 +74,6 @@ class RepCounter(val drill: CamDrill) {
     private val needs = if (pushUp) listOf(Part.VAI, Part.KHUYU, Part.CO_TAY, Part.HONG, Part.MAT_CA) else listOf(Part.HONG, Part.GOI, Part.MAT_CA)
     private val stretch = if (pushUp) ARMS else STAND
 
-    /** Tên góc chính. */
-    val angleLabel: String = if (pushUp) "Khuỷu tay" else "Gối"
-
     private val angles = Median()
     private val backs = Median()
     private var lastMs = -1L

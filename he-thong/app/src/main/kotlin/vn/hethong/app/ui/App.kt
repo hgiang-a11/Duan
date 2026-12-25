@@ -120,7 +120,8 @@ fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
                 SetupScreen(model)
             } else {
                 BackPress(model.canGoBack) { model.back() }
-                Below(model.framed) {
+                val camera = model.camera
+                Below(model.framed || camera != null, hidden = camera != null) {
                     when (model.tab) {
                         Tab.BOARD -> BoardScreen(model)
                         Tab.QUESTS -> QuestScreen(model)
@@ -130,8 +131,9 @@ fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
                     }
                     NavBar(model, Modifier.align(Alignment.BottomCenter))
                 }
-                Below(model.sheet != null) { PageHost(model) }
+                Below(model.sheet != null || camera != null, hidden = camera != null) { PageHost(model) }
                 FrameHost(model.sheet, model::closeSheet) { SheetOf(model, it) }
+                if (camera != null) key(camera) { CamScreen(model, camera) }
             }
             // Đang mở màn lên cấp thì tin đợi, đóng lại rồi mới hiện.
             val risen = model.levelUp
@@ -140,10 +142,13 @@ fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
     }
 }
 
-/** Lớp nằm dưới một khung đang mở: máy đọc màn hình bỏ qua, chỉ đọc nội dung khung. */
+/**
+ * Lớp nằm dưới một khung đang mở: máy đọc màn hình bỏ qua, chỉ đọc nội dung khung.
+ * [hidden] = bị màn camera che kín: khỏi vẽ, để dành sức máy cho camera.
+ */
 @Composable
-private fun Below(covered: Boolean, content: @Composable BoxScope.() -> Unit) =
-    Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier), content = content)
+private fun Below(covered: Boolean, hidden: Boolean = false, content: @Composable BoxScope.() -> Unit) =
+    Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier).then(if (hidden) Modifier.drawWithContent {} else Modifier), content = content)
 
 @Composable
 private fun PageOf(model: AppModel, page: Page) = when (page) {
@@ -151,6 +156,7 @@ private fun PageOf(model: AppModel, page: Page) = when (page) {
     Page.LessonResult -> LessonResultPage(model)
     Page.Workout -> WorkoutPage(model)
     is Page.PenaltyWork -> PenaltyPage(model, page.id)
+    is Page.CamGuide -> CamGuidePage(model, page)
     Page.Punish -> PunishPage(model)
     Page.Night -> NightPage(model)
     is Page.Report -> ReportPage(model, page.report, page.fresh)

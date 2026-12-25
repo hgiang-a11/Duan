@@ -364,7 +364,7 @@ private fun LevelWords(model: AppModel, level: Int) {
     if (fresh) Gear.entries.firstOrNull { it.rank == rank }?.let { Txt("Mở trang bị ${it.label}", Type.Body, Ink.Text) }
     Spacer(Modifier.height(22.dp))
     if (model.game.rewardsWaiting > 0) {
-        Key("Mở rương thưởng", { model.levelUp = null; model.sheet = Sheet.Reward }, finish = Finish.GOLD, icon = Icon.GIFT)
+        Key("Mở rương thưởng", { model.levelUp = null; model.closeCamera(); model.sheet = Sheet.Reward }, finish = Finish.GOLD, icon = Icon.GIFT)
         Spacer(Modifier.height(14.dp))
     }
     Txt("Chạm để tiếp tục", Type.Small, Ink.Soft)
