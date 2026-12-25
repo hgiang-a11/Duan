@@ -391,6 +391,16 @@ def lens_off(why):
 @step
 def dem_bang_camera():
     """Từ chối quyền camera thì báo rõ, cấp lại thì có hình và phần đo dáng người chạy được. Ra khỏi màn là camera phải tắt."""
+    if phone.api < 28:
+        # Thư viện đo dáng người cần Android 9. Máy cũ hơn không được mời dùng camera, việc vẫn ghi tay như thường.
+        phone.set_clock(DAY, "14:32")
+        quest("Vận động")
+        must("Hoặc ghi việc đã làm", "khung Vận động không mở")
+        if phone.has("Đếm bằng camera"):
+            phone.fail("Android dưới 9 mà vẫn hiện phím đếm bằng camera")
+        phone.shot("van-dong-khong-camera")
+        phone.back()
+        return
     phone.sh(f"pm revoke {PKG} android.permission.CAMERA")
     phone.set_clock(DAY, "14:32")
     quest("Vận động")

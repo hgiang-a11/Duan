@@ -3,7 +3,7 @@
 App Android chạy đúng hai file cấu hình `luatvalich.txt` (luật và lịch) và `bangxephang.txt` (8 người chơi ảo).
 Giao diện kiểu trung cổ: khung gỗ, giấy da, túi da, dấu sáp.
 
-- Android 8 trở lên. Dữ liệu chỉ nằm trên điện thoại.
+- Android 8 trở lên, riêng đếm bằng camera cần Android 9 trở lên (máy cũ hơn thì phím đó ẩn đi). Dữ liệu chỉ nằm trên điện thoại.
 - App chạy được không cần mạng. Quyền mạng chỉ dùng khi người chơi nhờ Claude đo món ăn hoặc kiểm tra khóa.
 - Quyền camera dùng để chụp ảnh và để đếm số cái lúc tập. Hình lúc tập chỉ xử lý trên máy, không lưu, không gửi đi đâu.
 - Cài đè được lên mọi bản từ 3.0.0 tới 4.3.1, giữ nguyên điểm. Cài song song được với bản HeThong 2.0 cũ (khác tên gói).

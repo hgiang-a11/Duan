@@ -150,7 +150,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
         when (p.kind) {
             PenaltyCard.HIT_DAT, PenaltyCard.SQUAT, PenaltyCard.PLANK -> {
                 s.eatingAdvice(model.now)?.let { Notice(Icon.MEAL, "Trước khi tập", it) }
-                p.camDrill?.let { Key("Đếm bằng camera", { model.open(Page.CamGuide(CamJob.Fine(id, it))) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CAMERA, enabled = block == null) }
+                p.camDrill?.takeIf { model.device.canCount }?.let { Key("Đếm bằng camera", { model.open(Page.CamGuide(CamJob.Fine(id, it))) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CAMERA, enabled = block == null) }
                 Plate(title = "Từng hiệp", note = if (p.kind == PenaltyCard.PLANK) "Nghỉ 30–60 giây giữa các lần." else "Nghỉ 60–90 giây giữa các hiệp.") {
                     need.forEachIndexed { i, text ->
                         TapRow({ if (i in sets) sets.remove(i) else sets.add(i) }) {

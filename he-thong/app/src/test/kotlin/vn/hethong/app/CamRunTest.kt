@@ -45,6 +45,7 @@ class CamRunTest {
     private val today = LocalDate.parse("2026-11-30")
 
     private class Phone : Device {
+        override val canCount = true
         val beeps = mutableListOf<Beep>()
         override val version = "thử"
         override val calm = true

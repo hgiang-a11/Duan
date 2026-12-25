@@ -41,7 +41,7 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
     val rec = s.recordOrPreview(model.today)
     val day = s.plan.day(model.today)
     // Bài đếm bằng camera đúng với thứ hôm nay.
-    val camera = s.camDrill(model.today)
+    val camera = s.camDrill(model.today).takeIf { model.device.canCount }
     var text by remember { mutableStateOf(ask.text) }
     var kind by remember { mutableStateOf(if (ask.text.isNotBlank()) guessMove(ask.text).first.takeIf { it != MoveKind.BUOI_TAP } ?: MoveKind.NHE else MoveKind.NHE) }
     var chosen by remember { mutableStateOf(false) }
@@ -54,7 +54,7 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
                 Txt(if (rec.moveXp > 0) "Đã đạt. Ghi thêm thì chỉ lấy mức XP cao nhất." else "Cộng dồn $total/${Rules.MOVE_MINUTES} phút", Type.Small, if (rec.moveXp > 0) Ink.Ok else Ink.Soft)
             }
         }
-        Key(
+        if (model.device.canCount) Key(
             if (camera != null) "Đếm bằng camera: ${camera.label}" else "Đếm bằng camera", { model.open(Page.CamGuide(CamJob.Train(camera ?: CamDrill.HIT_DAT))) },
             Modifier.fillMaxWidth(), if (camera != null) Finish.GOLD else Finish.OAK, Icon.CAMERA, compact = camera == null,
         )

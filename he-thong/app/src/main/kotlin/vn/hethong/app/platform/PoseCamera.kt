@@ -122,7 +122,9 @@ class PoseCamera(
         Log.w("HeThong", "Không đo được dáng người", e)
         if (reader != null && ++broken < TOO_MANY) return
         dead = true
-        main.post { if (!closed) onFail("Máy này không chạy được phần nhận dáng người.") }
+        // Người dùng gửi lại ảnh màn hình thì thấy ngay hỏng ở đâu.
+        val why = generateSequence(e) { it.cause }.last().let { "${it.javaClass.simpleName} ${it.message.orEmpty()}".trim().take(90) }
+        main.post { if (!closed) onFail("Máy này không chạy được phần nhận dáng người. Lỗi: $why") }
     }
 
     private fun open(): PoseLandmarker = PoseLandmarker.createFromOptions(

@@ -148,6 +148,9 @@ class PhoneDevice(private val app: HeThongApp) : Device {
 
     // --- camera đếm số cái -------------------------------------------------------
 
+    // Thư viện đo dáng người của Google đóng cho Android 9 trở lên, máy cũ hơn không nạp được.
+    override val canCount = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
     override fun cameraAllowed(): Boolean = app.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
     override fun askCamera(done: (Boolean) -> Unit) {

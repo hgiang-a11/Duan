@@ -35,6 +35,9 @@ interface Device {
     /** Hãng máy hay tự tắt app chạy nền, làm mất lời nhắc nếu người chơi không cho phép. */
     val stopsApps: Boolean
 
+    /** Máy chạy được phần đo dáng người hay không. Không được thì giấu phím đếm bằng camera, việc vẫn ghi tay như thường. */
+    val canCount: Boolean
+
     fun buzz(kind: Buzz)
     /** Ảnh chụp xong được gửi về [AppModel.photoArrived] với đúng [slot]. */
     fun camera(slot: String)

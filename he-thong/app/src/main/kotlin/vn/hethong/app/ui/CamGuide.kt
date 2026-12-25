@@ -1,6 +1,7 @@
 package vn.hethong.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -87,8 +88,13 @@ fun CamGuidePage(model: AppModel, page: Page.CamGuide) {
                 }
                 else -> {
                     if (full) Txt("Hôm nay đã đủ bài này.", Type.Strong, Ink.Ok)
-                    else Key(if (tally.reps.isEmpty()) "Bắt đầu" else "Đếm tiếp", { start(job) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CAMERA)
-                    Key("Đếm thử, không tính vào nhiệm vụ", { start(CamJob.Trial(drill)) }, Modifier.fillMaxWidth(), compact = true)
+                    val go: (@Composable (Modifier) -> Unit)? = if (full) null else { m -> Key(if (tally.reps.isEmpty()) "Bắt đầu" else "Đếm tiếp", { start(job) }, m, Finish.GOLD, Icon.CAMERA) }
+                    val trial: @Composable (Modifier) -> Unit = { m -> Key("Đếm thử, không tính vào nhiệm vụ", { start(CamJob.Trial(drill)) }, m, compact = true) }
+                    // Xoay ngang thì khung rộng mà thấp: hai phím đứng cạnh nhau, nhường chỗ cho hình.
+                    BoxWithConstraints {
+                        if (go != null && maxWidth >= 460.dp) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { go(Modifier.weight(1f)); trial(Modifier.weight(1.5f)) }
+                        else Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { go?.invoke(Modifier.fillMaxWidth()); trial(Modifier.fillMaxWidth()) }
+                    }
                 }
             }
         },

@@ -52,7 +52,7 @@ fun RulesPage(model: AppModel) {
         Chapter("Vận động", Icon.BARBELL) {
             Line("Vận động bất kỳ từ ${Rules.MOVE_MINUTES} phút trở lên là đạt, cộng dồn trong ngày được. Bài A, B, C chỉ là gợi ý.")
             Line("Dừng mỗi hiệp khi còn sức làm thêm 2–3 lần. Nghỉ 60–90 giây giữa các hiệp.")
-            Line("Hít đất và squat đếm được bằng camera, bấm Đếm bằng camera trong khung Vận động. Tuần tính từ Ngày 1 của hệ thống, đúng thứ nào thì chọn sẵn bài của thứ đó.")
+            Line("Hít đất và squat đếm được bằng camera (máy Android 9 trở lên), bấm Đếm bằng camera trong khung Vận động. Tuần tính từ Ngày 1 của hệ thống, đúng thứ nào thì chọn sẵn bài của thứ đó.")
             Table(listOf("Bài", "Tính 1 cái"), CamDrill.entries.map { listOf(it.label, "${it.jointLabel} xuống dưới ${it.deep}° rồi duỗi lại trên ${it.open}°") }, first = 0.24f)
             Line("Đủ hiệp và số cái thì việc Vận động tự xác nhận. Thoát giữa chừng thì số đã đếm giữ tới hết ngày. Hình từ camera chỉ xử lý trong máy, không lưu, không gửi đi đâu.")
             Line("Chóng mặt, tim đập nhanh, khó thở thì dừng ngay và đi khám.")
