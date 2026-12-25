@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - run: |
+          set +e +o pipefail
           G=https://dl.google.com/dl/android/maven2/com/google/mediapipe; V=0.10.29
           cd "$RUNNER_TEMP"; mkdir tv tc j
           for a in vision core; do curl -sf -o $a.aar $G/tasks-$a/$V/tasks-$a-$V.aar; done
