@@ -1,0 +1,55 @@
+name: Soi thư viện camera
+
+# Việc tạm: xem thư viện của Google có gì trước khi nối vào app. Xong thì xóa file này.
+on:
+  push:
+    paths: ['.github/workflows/soi.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  soi:
+    name: Soi thư viện
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: |
+          G=https://dl.google.com/dl/android/maven2
+          cd "$RUNNER_TEMP"
+          for m in com/google/mediapipe/tasks-vision com/google/mediapipe/tasks-core androidx/camera/camera-core androidx/camera/camera-lifecycle; do
+            echo "== phiên bản $m"; curl -sf $G/$m/maven-metadata.xml | grep -o '<version>[^<]*' | sed 's/<version>//' | tail -14 | tr '\n' ' '; echo
+          done
+          V=0.10.29
+          curl -sf $G/com/google/mediapipe/tasks-vision/maven-metadata.xml | grep -q "<version>$V<" || V=$(curl -sf $G/com/google/mediapipe/tasks-vision/maven-metadata.xml | grep -o '<release>[^<]*' | sed 's/<release>//')
+          for v in 0.10.26.1 $V $(curl -sf $G/com/google/mediapipe/tasks-vision/maven-metadata.xml | grep -o '<release>[^<]*' | sed 's/<release>//'); do
+            curl -sf -o tv-$v.aar $G/com/google/mediapipe/tasks-vision/$v/tasks-vision-$v.aar || { echo "không có tasks-vision $v"; continue; }
+            curl -sf -o tc-$v.aar $G/com/google/mediapipe/tasks-core/$v/tasks-core-$v.aar || echo "không có tasks-core $v"
+            echo "== tasks-vision $v"; unzip -lv tv-$v.aar | grep -vE "META-INF" | awk '{print $1,$3,$8}' | tail -20
+            echo "== tasks-core $v"; unzip -lv tc-$v.aar | awk '{print $1,$3,$8}' | tail -12
+            echo "== phụ thuộc"; for a in tasks-vision tasks-core; do curl -sf $G/com/google/mediapipe/$a/$v/$a-$v.pom | grep -E "groupId|artifactId|<version>" | sed 's/<[^>]*>//g' | xargs -n3 | tail -n +2; done
+          done
+          use=$(ls tv-*.aar | sed 's/tv-//;s/.aar//' | sort -V | tail -1); echo "== dùng để soi: $use"
+          mkdir tv tc; unzip -q tv-$use.aar -d tv; unzip -q tc-$use.aar -d tc
+          cat tv/AndroidManifest.xml tc/AndroidManifest.xml; for d in tv tc; do for f in $d/proguard.txt; do echo "-- $f"; cat $f; done; done
+          for so in tv/jni/*/*.so; do echo "-- $so"; readelf -lW $so | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' '; strings -n 6 $so | grep -iE "https?://|clearcut|datatransport|firebase|play\.googleapis" | sort -u | head -12; done
+          echo "== lớp ghi số liệu"; unzip -l tc/classes.jar | grep -iE "logging|stats|datatransport|/proto/.*Log" | awk '{print $4}'
+          mkdir j; (cd j && unzip -q ../tc/classes.jar && unzip -qo ../tv/classes.jar)
+          grep -rl datatransport j --include=*.class | sed 's|^j/||'
+          for c in $(cd j && ls com/google/mediapipe/tasks/core/logging/*.class | sed 's/.class//;s|/|.|g'); do echo "---- $c"; javap -p -c -cp j "$c" | grep -vE "^\s+[0-9]+: (aload|astore|iload|istore|dup|pop|return|areturn|nop|lload|lstore)" | head -120; done
+          echo "== chữ ký hàm"
+          for c in com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker 'com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker$PoseLandmarkerOptions$Builder' com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult com.google.mediapipe.tasks.components.containers.NormalizedLandmark com.google.mediapipe.tasks.vision.core.RunningMode 'com.google.mediapipe.tasks.core.BaseOptions$Builder' com.google.mediapipe.tasks.core.Delegate; do javap -cp j "$c"; done
+          for t in transport-runtime transport-backend-cct transport-api; do
+            tv=$(curl -sf $G/com/google/mediapipe/tasks-core/$use/tasks-core-$use.pom | tr -d '\n ' | grep -o "<artifactId>$t</artifactId><version>[^<]*" | sed 's/.*<version>//')
+            echo "== $t $tv"; curl -sf -o $t.aar $G/com/google/android/datatransport/$t/$tv/$t-$tv.aar && unzip -p $t.aar AndroidManifest.xml | grep -vE "^\s*$" | tail -n +12; unzip -p $t.aar proguard.txt 2>/dev/null | head -20
+          done
+      - run: |
+          G=https://dl.google.com/dl/android/maven2
+          cd "$RUNNER_TEMP"
+          I=$(curl -sf $G/com/google/mediapipe/tasks-core/maven-metadata.xml >/dev/null && echo ok); echo "$I"
+          mkdir cam && cd cam
+          for a in camera-core camera-camera2 camera-lifecycle; do curl -sf -o $a.aar $G/androidx/camera/$a/1.4.2/$a-1.4.2.aar; unzip -lv $a.aar | awk '{print $1,$3,$8}' | grep -E "\.so|classes.jar"; unzip -qo $a.aar classes.jar -d $a; unzip -p $a.aar AndroidManifest.xml | grep -E "<(service|receiver|provider|queries|uses|intent|action|meta)" ; done
+          CP=camera-core/classes.jar:camera-camera2/classes.jar:camera-lifecycle/classes.jar
+          for c in 'androidx.camera.core.ImageAnalysis$Builder' 'androidx.camera.core.ImageAnalysis' androidx.camera.core.ImageProxy androidx.camera.core.ImageInfo 'androidx.camera.core.resolutionselector.ResolutionSelector$Builder' androidx.camera.core.resolutionselector.ResolutionStrategy androidx.camera.core.resolutionselector.AspectRatioStrategy androidx.camera.lifecycle.ProcessCameraProvider androidx.camera.core.CameraSelector; do javap -cp $CP "$c" | grep -vE "androidx.camera.core.impl|Config" ; done
