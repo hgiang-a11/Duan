@@ -5,14 +5,15 @@ import java.time.LocalDate
 /**
  * Ghi vận động (mục 9.1): vận động bất kỳ, cộng dồn từ 10 phút là đạt.
  * XP và Thể lực lấy mức cao nhất trong ngày chứ không cộng dồn, để không ai bị thưởng vì tập quá sức.
+ * [counted] = camera đã đếm đủ bài: tính theo số cái nên không ghi số phút.
  */
-fun Game.checkMove(kind: MoveKind, text: String, minutes: Int, exercises: Int = 0): Reply {
+fun Game.checkMove(kind: MoveKind, text: String, minutes: Int, exercises: Int = 0, counted: Boolean = false): Reply {
     refuse()?.let { return it }
     val clean = text.trim().ifEmpty { kind.label.lowercase() }
     if (minutes <= 0) return Reply(Tone.WARN, "Khoảng bao nhiêu phút?", "Ví dụ: phụ khiêng đồ 20 phút.")
     if (minutes > 600) return Reply(Tone.WARN, "Số phút chưa hợp lý")
     // Mô tả đã nói số phút ("đi bộ 15 phút") thì không ghi thêm lần nữa.
-    val told = Regex("(^|\\D)$minutes\\s*(phút|p\\b|')").containsMatchIn(clean)
+    val told = counted || Regex("(^|\\D)$minutes\\s*(phút|p\\b|')").containsMatchIn(clean)
     val what = if (told) clean else "$clean $minutes phút"
     val short = if (told) clean else "$clean $minutes'"
     val before = rec

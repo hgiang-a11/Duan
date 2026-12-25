@@ -21,6 +21,9 @@ class UpgradeTest {
         val s = old("dang-hoc")
         val today = LocalDate.parse("2026-12-11")
         assertEquals(1985, s.xp)
+        // Chưa có gì đếm bằng camera, tiếng tít mặc định bật.
+        assertTrue(s.days.values.all { it.cam.isEmpty() })
+        assertEquals(true to false, s.options.camSound to s.options.camBack)
         assertEquals(5, s.rewardsWaiting)
         assertEquals(mapOf(Item.HOAN to 2, Item.CHO_DOI to 1), s.items)
         assertEquals(3, s.waitingPenalties.size)

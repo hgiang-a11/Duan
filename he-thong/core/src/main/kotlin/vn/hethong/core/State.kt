@@ -122,6 +122,8 @@ data class DayRecord(
     val sick: String? = null,
     /** Chóng mặt, đau khớp: cấm hình phạt thể lực. */
     val unwell: Boolean = false,
+    /** Số cái camera đã đếm hôm nay cho từng việc. */
+    val cam: Map<String, CamTally> = emptyMap(),
     val deadline: Subject? = null,
     val fakeChecks: Int = 0,
     /** Phút được cộng thêm vào khung đúng giờ hoặc hạn, do Thẻ chờ đợi. */
@@ -398,6 +400,10 @@ data class Options(
     val codeLanguage: CodeLanguage = CodeLanguage.C,
     /** Giai đoạn 2: thêm Media 30 phút sáng Thứ 7 (mục 12.6), chỉ bật khi người chơi đồng ý. */
     val mediaSaturday: Boolean = false,
+    /** Tiếng "tít" mỗi khi camera đếm được 1 cái. */
+    val camSound: Boolean = true,
+    /** Dùng camera sau khi tập. Mặc định là camera trước để nhìn được màn hình. */
+    val camBack: Boolean = false,
 )
 
 @Serializable
