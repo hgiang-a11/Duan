@@ -21,8 +21,8 @@ class BellTest {
 
     @Test
     fun `cùng một việc có hai lời nhắc thì chỉ lấy lời mới nhất`() {
-        val list = titles("21:59", "22:30").filter { "Check cuối ngày" in it || "tổng kết" in it }
-        assertEquals(listOf("Check cuối ngày"), list)
+        val list = titles("21:59", "22:30").filter { "Tổng kết cuối ngày" in it || "tổng kết" in it }
+        assertEquals(listOf("Tổng kết cuối ngày"), list)
         assertEquals(listOf("Còn 40 phút để tổng kết"), titles("22:50", "23:25"))
     }
 

@@ -131,7 +131,7 @@ fun SystemApp(model: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
                     NavBar(model, Modifier.align(Alignment.BottomCenter))
                 }
                 Below(model.sheet != null) { PageHost(model) }
-                FrameHost(model.sheet, { model.sheet = null }) { SheetOf(model, it) }
+                FrameHost(model.sheet, model::closeSheet) { SheetOf(model, it) }
             }
             // Đang mở màn lên cấp thì tin đợi, đóng lại rồi mới hiện.
             val risen = model.levelUp
@@ -151,6 +151,7 @@ private fun PageOf(model: AppModel, page: Page) = when (page) {
     Page.LessonResult -> LessonResultPage(model)
     Page.Workout -> WorkoutPage(model)
     is Page.PenaltyWork -> PenaltyPage(model, page.id)
+    Page.Punish -> PunishPage(model)
     Page.Night -> NightPage(model)
     is Page.Report -> ReportPage(model, page.report, page.fresh)
     Page.ChallengePlay -> ChallengePage(model)
@@ -168,6 +169,7 @@ private fun PageOf(model: AppModel, page: Page) = when (page) {
 @Composable
 private fun SheetOf(model: AppModel, sheet: Sheet) = when (sheet) {
     is Sheet.Eat -> EatSheet(model, sheet)
+    is Sheet.FoodMenu -> FoodMenuSheet(model, sheet)
     Sheet.Extra -> ExtraSheet(model)
     is Sheet.StartStudy -> StartStudySheet(model, sheet)
     Sheet.English -> EnglishSheet(model)
@@ -209,7 +211,7 @@ internal fun Modifier.edgeShade(scroll: ScrollState, top: Dp = 0.dp, bottom: Dp?
     if (bottom != null) shade(((scroll.maxValue - scroll.value) / soft).coerceIn(0f, 1f), bottom, false)
 }
 
-/** Khung cho 5 màn trên thanh dưới: tiêu đề, nút hồ sơ ở góc phải, phần cuộn chừa chỗ cho thanh dưới. */
+/** Khung cho các màn trên thanh dưới, trừ màn chính: tiêu đề, nút hồ sơ ở góc phải, phần cuộn chừa chỗ cho thanh dưới. */
 @Composable
 fun TabFrame(title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val safe = safeArea()
@@ -226,16 +228,21 @@ fun TabFrame(title: String, note: String? = null, content: @Composable ColumnSco
     }
 }
 
+/** Nút hồ sơ ở góc phải trên của mọi màn. */
 @Composable
-private fun TopRow(title: String, note: String?, style: androidx.compose.ui.text.TextStyle, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
-    val profile = LocalProfile.current
+internal fun ProfileKey() {
+    LocalProfile.current?.let { IconKey(Icon.USER, "Hồ sơ", it) }
+}
+
+@Composable
+internal fun TopRow(title: String, note: String?, style: androidx.compose.ui.text.TextStyle, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (onBack != null) IconKey(Icon.BACK, "Quay lại", onBack)
         Column(Modifier.weight(1f)) {
             Heading(title, style, maxLines = 2)
             if (note != null) Txt(note, Type.Small, Ink.Soft)
         }
-        if (trailing != null) trailing() else if (profile != null) IconKey(Icon.USER, "Hồ sơ", profile)
+        if (trailing != null) trailing() else ProfileKey()
     }
 }
 
@@ -335,7 +342,7 @@ private fun PageHost(model: AppModel) {
 
 /** Đang làm hoặc đang nhập dở: lỡ chạm ra ngoài khung thì không đóng, phải bấm X hoặc nút quay lại của máy. */
 private fun busy(item: Any): Boolean = when (item) {
-    Page.Study, Page.Workout, is Page.PenaltyWork, Page.Night, Page.ChallengePlay, is Page.Crop, is Sheet.Eat, Sheet.Extra -> true
+    Page.Study, Page.Workout, is Page.PenaltyWork, Page.Night, Page.ChallengePlay, is Page.Crop, is Sheet.Eat, is Sheet.FoodMenu, Sheet.Extra -> true
     is Page.Report -> item.fresh
     else -> false
 }
@@ -366,7 +373,7 @@ private fun <T : Any> FrameHost(item: T?, onClose: () -> Unit, onBack: (() -> Un
         }
     }
     val inside = shown ?: return
-    // Khung đang đóng thì không nhận chạm nữa: màn bên dưới dùng được ngay, bấm đúp cũng không check hai lần.
+    // Khung đang đóng thì không nhận chạm nữa: màn bên dưới dùng được ngay, bấm đúp cũng không ghi hai lần.
     val open = item != null
     val scope = rememberCoroutineScope()
     Box(
@@ -440,7 +447,7 @@ private fun NavBar(model: AppModel, modifier: Modifier) {
         ) {
             val item = Modifier.weight(1f, fill = false).widthIn(max = 124.dp).fillMaxWidth()
             NavItem(model, Tab.BOARD, Icon.BOARD, "Xếp hạng", item)
-            NavItem(model, Tab.QUESTS, Icon.QUEST, "Nhiệm vụ", item, dot = model.game.waitingPenalties.isNotEmpty())
+            NavItem(model, Tab.QUESTS, Icon.QUEST, "Nhiệm vụ", item, dot = model.game.waitingPenalties.isNotEmpty() || model.game.zone != null)
             Spacer(Modifier.width(86.dp))
             NavItem(model, Tab.FRIENDS, Icon.FRIENDS, "Kết bạn", item)
             NavItem(model, Tab.BAG, Icon.BAG, "Túi", item, dot = model.game.rewardsWaiting > 0)

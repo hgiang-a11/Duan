@@ -97,12 +97,12 @@ fun NightPage(model: AppModel) {
             }
         }
         ask.meals.forEach { m ->
-            Plate(title = "${m.label} chưa check", note = "Có ăn thì chỉ tính 1 lỗi quên check. Không ăn là lỗi nặng.") {
+            Plate(title = "${m.label} chưa ghi", note = "Có ăn thì chỉ tính 1 lỗi quên ghi. Không ăn là lỗi nặng.") {
                 Choices(listOf(100, 50, 0), ate[m], { if (it == 100) "Có, đủ suất" else if (it == 50) "Có, ăn ít" else "Không ăn" }, { ate[m] = it })
             }
         }
         if (ask.study) {
-            Plate(title = "Học chính chưa check", note = "Có học thì chỉ tính 1 lỗi. Cả ngày không học là lỗi nặng.") {
+            Plate(title = "Học chính chưa ghi", note = "Có học thì chỉ tính 1 lỗi. Cả ngày không học là lỗi nặng.") {
                 Choices(listOf(true, false), studied, { if (it) "Có học" else "Không học" }, { studied = it })
             }
         }
@@ -187,7 +187,7 @@ fun ReportPage(model: AppModel, r: NightReport, fresh: Boolean) {
                     Tick(line.mark)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Txt(line.title, Type.Strong, Ink.Text)
+                        Txt(if (line.id == MissionId.CUOI_NGAY) line.id.label else line.title, Type.Strong, Ink.Text)
                         if (line.detail.isNotEmpty()) Txt(line.detail, Type.Small, Ink.Soft)
                     }
                 }
@@ -312,7 +312,7 @@ fun WeekPlate(w: WeekReport) {
     Plate(title = "Báo cáo tuần", note = "${LocalDate.parse(w.from).dayMonth()}–${LocalDate.parse(w.to).dayMonth()}") {
         listOfNotNull(
             "Cân nặng" to (w.weight?.let { "${it.kgText()} kg" + (w.weightChange?.let { c -> " (${c.kgSigned()})" } ?: "") } ?: "chưa cân"),
-            "Mức ăn tuần sau" to "${w.nextKcal.grouped()} kcal, ${w.kcalAdjust.text}",
+            "Mức ăn tuần sau" to "${w.nextKcal.grouped()} calo, ${w.kcalAdjust.text}",
             "Ngày hoàn hảo" to "${w.perfectDays}",
             "Lỗi" to "${w.faults}",
             "XP cả tuần" to w.xp.signed(),

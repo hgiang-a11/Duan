@@ -2,7 +2,7 @@ package vn.hethong.core
 
 /** Màn cần mở để làm một việc. */
 sealed interface Go {
-    data class Eat(val meal: Meal, val text: String = "", val at: Int? = null) : Go
+    data class Eat(val meal: Meal) : Go
     /** Buổi học đang mở, hoặc chọn môn để bắt đầu. */
     data object Study : Go
     data object Side : Go
@@ -31,7 +31,7 @@ data class NextUp(
     enum class State {
         /** Đang trong khung giờ. */
         LIVE,
-        /** Đã qua khung giờ nhưng vẫn check được. */
+        /** Đã qua khung giờ nhưng vẫn ghi được. */
         LATE,
         /** Chưa tới giờ. */
         SOON,
@@ -68,7 +68,7 @@ fun GameState.nextUps(now: Moment): List<NextUp> {
         val tail = if (extra.isEmpty()) "" else " · $extra"
         val detail = when (state) {
             NextUp.State.LIVE -> "Đúng giờ đến ${clockText(until)}$tail"
-            NextUp.State.LATE -> "Đã qua khung $frame, vẫn check được$tail"
+            NextUp.State.LATE -> "Đã qua khung $frame, vẫn ghi được$tail"
             NextUp.State.SOON -> "$frame, còn ${durationText(from - minute)}$tail"
         }
         val order = when (state) {
@@ -89,7 +89,7 @@ fun GameState.nextUps(now: Moment): List<NextUp> {
         val slot = plan.slot(meal)
         add(
             meal.mission, meal.label, slot.start - Rules.MEAL_GRACE, slot.end + Rules.MEAL_GRACE, slot.text, Go.Eat(meal),
-            if (hide) "" else "${rec.mealTarget(meal)} kcal", if (meal.main) 1 else 8,
+            if (hide) "" else "${rec.mealTarget(meal)} calo", if (meal.main) 1 else 8,
         )
     }
     if (MissionId.HOC in ids) {
@@ -138,12 +138,12 @@ fun GameState.nextUps(now: Moment): List<NextUp> {
     val clear = items.none { it.up.state != NextUp.State.SOON && it.up.mission != MissionId.AN_PHU1 && it.up.mission != MissionId.AN_PHU2 }
     if (minute >= opens) {
         items += Item(
-            NextUp(MissionId.CUOI_NGAY, "Check cuối ngày", "Dự kiến ${clockText(day.nightCheck)}, hạn 23:59", Go.Night, NextUp.State.LIVE),
+            NextUp(MissionId.CUOI_NGAY, "Tổng kết cuối ngày", "Dự kiến ${clockText(day.nightCheck)}, hạn 23:59", Go.Night, NextUp.State.LIVE),
             if (clear) 1500 else 4000,
         )
     } else {
         items += Item(
-            NextUp(MissionId.CUOI_NGAY, "Check cuối ngày", "${clockText(day.nightCheck)}, còn ${durationText(day.nightCheck - minute)}", Go.Night, NextUp.State.SOON),
+            NextUp(MissionId.CUOI_NGAY, "Tổng kết cuối ngày", "${clockText(day.nightCheck)}, còn ${durationText(day.nightCheck - minute)}", Go.Night, NextUp.State.SOON),
             6000 + day.nightCheck,
         )
     }

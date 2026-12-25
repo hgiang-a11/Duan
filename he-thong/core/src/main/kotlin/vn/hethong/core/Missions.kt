@@ -98,19 +98,19 @@ fun GameState.missions(date: LocalDate, closing: Boolean = false): List<Mission>
             val mark = mark(meal.mission, checked, meal.main)
             val detail = when {
                 log != null && hide -> log.verdict?.label?.lowercase() ?: "đã ăn"
-                log != null -> "~${log.kcal.grouped()} kcal" + if (log.recalled) " (quên check)" else ""
+                log != null -> "~${log.kcal.grouped()} calo" + if (log.recalled) " (quên ghi)" else ""
                 mark == Mark.SKIPPED -> PASSED
                 closing -> ""
                 hide -> slot.text
-                else -> "${slot.text} — ${rec.mealTarget(meal)} kcal"
+                else -> "${slot.text} — ${rec.mealTarget(meal)} calo"
             }
             add(Mission(meal.mission, mark, meal.label, detail, required = meal.main && mark != Mark.SKIPPED, slot = slot))
         }
         if (rec.kcalTarget > 0) {
             val detail = when {
                 hide -> if (rec.fed) "đã ăn đủ" else "ăn đủ các bữa"
-                rec.eaten == 0 -> "≥${rec.kcalEnough.grouped()}/${rec.kcalTarget.grouped()} kcal"
-                else -> "${rec.eaten.grouped()}/${rec.kcalTarget.grouped()} kcal"
+                rec.eaten == 0 -> "≥${rec.kcalEnough.grouped()}/${rec.kcalTarget.grouped()} calo"
+                else -> "${rec.eaten.grouped()}/${rec.kcalTarget.grouped()} calo"
             }
             add(Mission(MissionId.DU_CALO, mark(MissionId.DU_CALO, rec.fed), if (hide) "Ăn đủ bữa" else "Đủ calo", detail))
         }
@@ -168,7 +168,7 @@ fun GameState.missions(date: LocalDate, closing: Boolean = false): List<Mission>
         add(
             Mission(
                 MissionId.CUOI_NGAY, if (rec.report != null) (if (rec.report.late) Mark.MISSED else Mark.DONE) else Mark.TODO,
-                "Check cuối ngày", if (closing) "" else hourText(day.nightCheck), slot = Slot(day.nightCheck, day.nightCheck),
+                "Tổng kết cuối ngày", if (closing) "" else hourText(day.nightCheck), slot = Slot(day.nightCheck, day.nightCheck),
             ),
         )
     }
@@ -190,6 +190,9 @@ fun GameState.debtWarnings(): List<String> = buildList {
     if (debt.studyMinutes >= 30) add("nợ học thêm ${debt.studyMinutes}/${PenaltyLoad.CAP_STUDY_MINUTES} phút")
     if (debt.studyProblems >= 5) add("nợ học thêm ${debt.studyProblems}/${PenaltyLoad.CAP_STUDY_PROBLEMS} bài")
 }
+
+/** Nợ một loại đã chạm trần: tổng kết mà chưa trả bớt thì mở Vùng trừng phạt. */
+val GameState.debtFull: Boolean get() = debtLoad.capReached() != null
 
 /** Nợ một loại đã chạm trần: lỗi nặng. */
 internal fun PenaltyLoad.capReached(): String? = when {

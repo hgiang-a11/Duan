@@ -265,7 +265,7 @@ fun EnglishSheet(model: AppModel) {
         PhotoRow(model, ENGLISH_PHOTO, if (online) "Ảnh màn hình lớp trực tuyến hôm nay" else "Ảnh màn hình app học hôm nay, có số phút hoặc chuỗi ngày")
         Spacer(Modifier.height(2.dp))
         val need = s.options.requirePhoto && model.photosOf(ENGLISH_PHOTO).isEmpty()
-        Key("Check Tiếng Anh", {
+        Key("Ghi nhận", {
             val reply = model.act { checkEnglish(model.prints(ENGLISH_PHOTO), online) }
             if (reply.accepted) {
                 model.clearPhotos(ENGLISH_PHOTO)

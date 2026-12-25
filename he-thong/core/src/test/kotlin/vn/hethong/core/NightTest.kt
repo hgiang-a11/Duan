@@ -68,7 +68,7 @@ class NightTest {
         assertFalse(questions.study)
 
         asked.at("2026-11-28", "22:00") { closeDay(today, NightAnswers(meals = mapOf(Meal.TRUA to MealAnswer(true, 500, "cơm hộp")))) }
-        assertEquals(listOf("quên check bữa trưa"), asked.state.lastReport!!.faults.map { it.text })
+        assertEquals(listOf("quên ghi bữa trưa"), asked.state.lastReport!!.faults.map { it.text })
         assertTrue(asked.state.lastReport!!.zoneOpened.isEmpty())
         assertEquals(1900, asked.state.lastReport!!.eaten)
 
@@ -179,7 +179,7 @@ class NightTest {
         assertEquals(Phase.CatchUp(LocalDate.parse("2026-11-28"), true, 1), phase)
         play.at("2026-11-29", "07:04") { closeDay(LocalDate.parse("2026-11-28")) }
         val r = play.state.lastReport!!
-        assertEquals(listOf("bỏ check cuối ngày"), r.faults.map { it.text })
+        assertEquals(listOf("bỏ tổng kết cuối ngày"), r.faults.map { it.text })
         assertTrue(r.late)
         // Hình phạt rút sáng nay phải làm trong hôm nay.
         assertEquals("2026-11-29", play.state.waitingPenalties.single().due)

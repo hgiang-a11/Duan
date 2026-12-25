@@ -25,6 +25,7 @@ import vn.hethong.app.ui.AVATAR
 import vn.hethong.app.ui.AppModel
 import vn.hethong.app.ui.Buzz
 import vn.hethong.app.ui.Device
+import vn.hethong.app.ui.MEAL_PHOTO
 import vn.hethong.core.Reply
 import vn.hethong.core.StateCodec
 import vn.hethong.core.Tone
@@ -119,7 +120,7 @@ class PhoneDevice(private val app: HeThongApp) : Device {
     private fun take(uri: Uri, fresh: Boolean, done: () -> Unit) {
         val target = slot ?: return done()
         app.background.execute {
-            val photo = runCatching { PhotoReader.read(app, uri, fresh, keepSmall = target == "bua-an" || target == AVATAR) }.getOrNull()
+            val photo = runCatching { PhotoReader.read(app, uri, fresh, keepSmall = target.startsWith(MEAL_PHOTO) || target == AVATAR) }.getOrNull()
             done()
             main.post {
                 if (photo != null) model.photoArrived(target, photo) else model.tell(Reply(Tone.WARN, "Không đọc được ảnh này", "Chụp lại hoặc chọn ảnh khác."))

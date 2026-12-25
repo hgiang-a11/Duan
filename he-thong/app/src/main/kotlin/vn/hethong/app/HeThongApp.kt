@@ -26,7 +26,7 @@ class HeThongApp : Application() {
             if (vault.rescued) {
                 m.tell(
                     if (state == null) Reply(Tone.BAD, "File dữ liệu bị hỏng", "Không còn bản sao nào đọc được. Nếu có file sao lưu, hãy mở file đó.")
-                    else Reply(Tone.WARN, "File dữ liệu bị hỏng", "Đã lấy bản lưu gần nhất. Xem lại các việc vừa check."),
+                    else Reply(Tone.WARN, "File dữ liệu bị hỏng", "Đã lấy bản lưu gần nhất. Xem lại các việc vừa ghi."),
                 )
             }
         }

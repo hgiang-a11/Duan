@@ -8,262 +8,346 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
-/** Một món trong bữa đang ghi. [unit] rỗng nghĩa là món ghi theo khối lượng hoặc món tự ước lượng. */
-data class Bite(val name: String, val unit: String, val each: Int, val protein: Boolean, val count: Double = 1.0, val fixed: String? = null) {
+/** Đầu tên các ô ảnh bữa ăn: những ảnh này giữ thêm bản nhỏ để gửi Claude. Mỗi bữa một ô riêng. */
+const val MEAL_PHOTO = "bua-"
+
+/**
+ * Một món trong bữa đang ghi. [fixed] là lượng đo sẵn như "200 g": chỉ bỏ được chứ không thêm bớt từng cái.
+ * [measured] = Claude vừa đo, ghi xong thì thành món quen.
+ */
+data class Bite(
+    val name: String, val unit: String, val each: Int, val protein: Boolean, val count: Double = 1.0, val fixed: String? = null, val measured: Boolean = false,
+) {
     val kcal: Int get() = (each * count).roundToInt()
     val amount: String get() = fixed ?: Foods.countText(count, unit)
     val text: String get() = if (amount.isEmpty()) name else "$name $amount"
 }
 
-/** Đọc câu ghi món thành từng món chỉnh được số lượng. */
-fun readBites(text: String, saved: List<SavedDish>): Pair<List<Bite>, List<String>> {
-    val parsed = Foods.parse(text, saved)
-    return parsed.portions.map { p ->
-        val dish = saved.firstOrNull { it.name == p.name }
-        val food = Foods.ALL.firstOrNull { it.name == p.name }
-        val each = dish?.kcal ?: food?.kcal ?: p.kcal
-        val weighed = p.amount.endsWith(" g") || p.amount.endsWith(" ml")
-        if (weighed || each <= 0) Bite(p.name, "", p.kcal, p.protein, 1.0, p.amount)
-        else Bite(p.name, if (dish != null) "" else food?.unit.orEmpty(), each, p.protein, p.kcal.toDouble() / each)
-    } to parsed.unknown
+/** Món phải chụp cho Claude đo: mỗi nơi nấu một khác, hoặc không có trong bảng. [guess] là số tạm tính của bảng nếu có. */
+data class Unsure(val name: String, val guess: Bite?)
+
+private fun Food.bite(count: Double = 1.0) = Bite(name, unit, kcal, protein, count)
+private fun SavedDish.bite(count: Double = 1.0) = Bite(name, unit, kcal, protein, count)
+
+/** Món Claude đo được. "2 quả" thì tách thành 2 lần 1 quả để còn thêm bớt được, "150 g" thì để nguyên. */
+fun ReadDish.bite(): Bite {
+    val size = amount.substringBefore('(').trim()
+    val (n, unit) = Regex("(\\d+(?:[.,]\\d+)?)\\s+(\\p{L}.*)").matchEntire(size)?.destructured ?: return Bite(name, "", kcal, protein, fixed = size.ifEmpty { null }, measured = true)
+    val count = n.replace(',', '.').toDouble()
+    return if (count in 0.1..30.0 && !Regex("(g|gr|gam|gram|kg|ml|l|lít)( .*)?").matches(unit)) Bite(name, unit, (kcal / count).roundToInt(), protein, count, measured = true)
+    else Bite(name, "", kcal, protein, fixed = size, measured = true)
 }
 
-/** Chọn món: gõ câu, chạm món gợi ý, chỉnh số lượng. */
-@Composable
-fun FoodPicker(model: AppModel, bites: SnapshotStateList<Bite>, unknown: SnapshotStateList<String>, snack: Boolean = false) {
-    val saved = model.game.dishes
-    var typed by remember { mutableStateOf("") }
+/** Bữa đang ghi dở. Nằm trong [AppModel] nên mở Menu, sang Cài đặt nhập khóa rồi quay lại vẫn còn nguyên. */
+@Stable
+class MealDraft {
+    val bites = mutableStateListOf<Bite>()
+    val unsure = mutableStateListOf<Unsure>()
+    /** Số phần đang chọn trong Menu, chưa bấm thêm. */
+    val picks = mutableStateMapOf<String, Int>()
+    var typed by mutableStateOf("")
+    /** Giờ ăn người chơi tự chọn. null = lúc bấm Ghi nhận. */
+    var at: Int? by mutableStateOf(null)
+    /** Đang mở chỗ chụp ảnh cho Claude. */
+    var reading by mutableStateOf(false)
+    /** Claude vừa không đo được: cho tạm tính để không lỡ bữa. */
+    var stuck by mutableStateOf(false)
+
+    val kcal: Int get() = bites.sumOf { it.kcal }
+    /** Bấm Ghi nhận được chưa. Gõ xong mà quên bấm cộng thì vẫn được, lúc bấm sẽ đọc nốt. */
+    val ready: Boolean get() = unsure.isEmpty() && (kcal > 0 || typed.isNotBlank())
 
     fun put(bite: Bite) {
-        val i = bites.indexOfFirst { it.name == bite.name && it.fixed == null && bite.fixed == null }
+        val i = bites.indexOfFirst { it.fixed == null && bite.fixed == null && it.name == bite.name && it.unit == bite.unit && it.each == bite.each }
         if (i >= 0) bites[i] = bites[i].copy(count = bites[i].count + bite.count) else bites += bite
     }
 
-    fun take() {
-        val (found, left) = readBites(typed, saved)
-        found.forEach(::put)
-        unknown += left
+    /** Đọc câu đang gõ: món đếm được, món quen và món có cân nặng thì vào bữa, còn lại chờ Claude đo. */
+    fun take(saved: List<SavedDish>) {
+        val parsed = Foods.parse(typed, saved)
+        parsed.portions.forEach { p ->
+            val food = Foods.ALL.firstOrNull { it.name == p.name }
+            val dish = saved.firstOrNull { it.name == p.name }?.takeIf { p.mine || food?.one == null }
+            when {
+                dish != null -> put(dish.bite(p.count))
+                // Lượng khác với cách đếm của bảng nghĩa là đã ghi rõ mấy gam.
+                food != null && p.amount != Foods.countText(p.count, food.unit) -> put(Bite(p.name, "", p.kcal, p.protein, fixed = p.amount))
+                food?.one != null -> put(food.bite(p.count))
+                else -> unsure += Unsure(p.name, food?.bite(p.count))
+            }
+        }
+        unsure += parsed.unknown.map { Unsure(it, null) }
         typed = ""
     }
 
+    fun clear() {
+        bites.clear()
+        unsure.clear()
+        picks.clear()
+        typed = ""
+        at = null
+        reading = false
+        stuck = false
+    }
+}
+
+/** Ô ảnh riêng của khung đang ghi. */
+private val Sheet.photos: String get() = MEAL_PHOTO + ((this as? Sheet.Eat)?.meal ?: "BU")
+
+private fun Int.calo() = "${grouped()} calo"
+
+/** Chọn món cho một bữa: gõ tên, mở Menu, hoặc chụp cho Claude đo. [from] là khung đang mở, đóng Menu thì quay về đó. */
+@Composable
+private fun FoodPicker(model: AppModel, draft: MealDraft, from: Sheet) {
+    val saved = model.game.dishes
+    val hasKey = model.helper.keyTail != null
+    val reading = hasKey && (draft.reading || draft.unsure.isNotEmpty())
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(typed, { typed = it }, Modifier.weight(1f), "2 chén cơm, 1 trứng chiên", onDone = { if (typed.isNotBlank()) take() }, describe = "Gõ món đã ăn")
-            IconKey(Icon.PLUS, "Thêm món vừa gõ", { take() }, size = 50.dp, enabled = typed.isNotBlank())
+            Field(draft.typed, { draft.typed = it }, Modifier.weight(1f), "2 chén cơm, 1 trứng chiên", onDone = { draft.take(saved) }, describe = "Gõ món đã ăn")
+            IconKey(Icon.PLUS, "Thêm món vừa gõ", { draft.take(saved) }, size = 50.dp, enabled = draft.typed.isNotBlank())
         }
-        val word = typed.substringAfterLast(',').substringAfterLast('+').replace(Regex("[\\d.,/]+"), " ").trim()
-        val ideas: List<Bite> = remember(word, saved, snack) {
-            val mine = saved.filter { word.isEmpty() || it.name.contains(word, ignoreCase = true) }.map { Bite(it.name, "", it.kcal, it.protein) }
-            val table = if (word.isEmpty()) (if (snack) SNACKS else STARTERS).mapNotNull { n -> Foods.ALL.firstOrNull { it.name == n } } else Foods.search(word)
-            (mine.take(6) + table.filter { f -> mine.none { it.name == f.name } }.map { Bite(it.name, it.unit, it.kcal, it.protein) }).take(8)
-        }
-        if (ideas.isNotEmpty()) {
-            Choices(ideas, null, { if (model.options.hideKcal) it.name else "${it.name} · ${it.each}" }, { b ->
-                put(b)
-                typed = if (word.isEmpty()) typed else typed.dropLast(typed.substringAfterLast(',').length).trimEnd(',', ' ')
-            })
-        }
-        if (!model.options.hideKcal) ClaudeReader(model, typed) { dishes -> dishes.forEach(::put); typed = "" }
-        if (bites.isNotEmpty() || unknown.isNotEmpty()) {
-            Pocket(Modifier.fillMaxWidth()) {
-                bites.forEachIndexed { i, b ->
-                    if (i > 0) InkLine()
-                    Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Txt(b.name, Type.Strong, Ink.Bright)
-                            Txt(listOfNotNull(b.amount.ifEmpty { null }, if (model.options.hideKcal) null else "${b.kcal.grouped()} kcal").joinToString(" · "), Type.Small, Ink.Soft)
-                        }
-                        if (b.fixed == null) {
-                            IconKey(Icon.MINUS, "Bớt ${b.name}", {
-                                val next = b.count - if (b.count <= 1.0) 0.5 else 1.0
-                                if (next <= 0.0) bites.removeAt(i) else bites[i] = b.copy(count = next)
-                            }, size = 38.dp)
-                            Spacer(Modifier.width(8.dp))
-                            IconKey(Icon.PLUS, "Thêm ${b.name}", { bites[i] = b.copy(count = b.count + if (b.count < 1.0) 0.5 else 1.0) }, size = 38.dp)
-                        } else {
-                            IconKey(Icon.CLOSE, "Bỏ ${b.name}", { bites.removeAt(i) }, size = 38.dp)
-                        }
-                    }
+        KeyRow {
+            Key("Menu", { model.sheet = Sheet.FoodMenu(from) }, finish = Finish.GOLD, icon = Icon.MEAL, compact = true)
+            Key("Chụp món", {
+                if (hasKey) draft.reading = !reading
+                else {
+                    model.open(Page.Settings)
+                    model.tell(Reply(Tone.INFO, "Cần khóa Claude để đo món", "Nhập khóa ở khung Khóa AI trong Cài đặt. Món đang ghi vẫn còn nguyên."))
                 }
-                unknown.toList().forEach { name ->
-                    key(name) {
-                        if (bites.isNotEmpty()) InkLine()
-                        UnknownDish(name, onAdd = { kcal, protein, keep ->
-                            put(Bite(name, "", kcal, protein))
-                            if (keep) model.change { saveDish(name, kcal, protein) }
-                            unknown.remove(name)
-                        }, onDrop = { unknown.remove(name) })
+            }, finish = Finish.DARK, icon = Icon.CAMERA, compact = true)
+        }
+        if (reading) ClaudeReader(model, draft, from.photos)
+        else Txt("Phở, bún, xôi, cơm phần… mỗi nơi nấu một khác: bấm Chụp món để Claude đo.", Type.Small, Ink.Soft)
+        Pocket(Modifier.fillMaxWidth()) {
+            Label("Món đã chọn", Type.Label, Ink.Gold)
+            draft.bites.forEachIndexed { i, b ->
+                if (i > 0) InkLine()
+                Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(b.name, Type.Strong, Ink.Bright)
+                        Txt(listOfNotNull(b.amount.ifEmpty { null }, b.kcal.calo()).joinToString(" · "), Type.Small, Ink.Soft)
+                    }
+                    if (b.fixed == null) {
+                        IconKey(Icon.MINUS, "Bớt ${b.name}", {
+                            val next = b.count - if (b.count <= 1.0) 0.5 else 1.0
+                            if (next <= 0.0) draft.bites.removeAt(i) else draft.bites[i] = b.copy(count = next)
+                        }, size = 38.dp)
+                        Spacer(Modifier.width(8.dp))
+                        IconKey(Icon.PLUS, "Thêm ${b.name}", { draft.bites[i] = b.copy(count = b.count + if (b.count < 1.0) 0.5 else 1.0) }, size = 38.dp)
+                    } else {
+                        IconKey(Icon.CLOSE, "Bỏ ${b.name}", { draft.bites.removeAt(i) }, size = 38.dp)
                     }
                 }
             }
+            draft.unsure.forEachIndexed { i, u ->
+                if (i > 0 || draft.bites.isNotEmpty()) InkLine()
+                Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(u.name.replaceFirstChar(Char::uppercase), Type.Strong, Ink.Bright)
+                        Txt("Chụp món này cho Claude đo", Type.Small, Ink.Gold)
+                    }
+                    IconKey(Icon.CLOSE, "Bỏ ${u.name}", { draft.unsure.removeAt(i) }, size = 38.dp)
+                }
+                // Chưa có khóa hoặc mất mạng: không để lỡ cả bữa chỉ vì chưa đo được.
+                if (u.guess != null && (!hasKey || draft.stuck)) {
+                    Key("Chưa đo được, tạm tính ${u.guess.kcal.calo()}", { draft.put(u.guess); draft.unsure.removeAt(i) }, Modifier.fillMaxWidth(), compact = true)
+                    Spacer(Modifier.height(7.dp))
+                }
+            }
+            if (draft.bites.isEmpty() && draft.unsure.isEmpty()) Empty("Chưa có món nào.")
         }
     }
 }
 
-/** Món gợi ý khi chưa gõ gì. */
-private val STARTERS = listOf("Cơm trắng", "Trứng gà", "Phở bò", "Bánh mì thịt", "Xôi", "Sữa tươi", "Chuối")
-
-/** Bữa phụ và bữa bù: món nhỏ, rẻ, nhiều năng lượng của mục 7.2. */
-private val SNACKS = listOf("Sữa tươi", "Chuối", "Bánh mì không", "Bơ đậu phộng", "Đậu phộng", "Khoai lang", "Sữa đậu nành", "Xôi")
-
+/** Nhờ Claude đo món từ ảnh, kèm tên món đã gõ. Kết quả vào danh sách món, còn chỉnh được trước khi ghi. */
 @Composable
-private fun UnknownDish(name: String, onAdd: (Int, Boolean, Boolean) -> Unit, onDrop: () -> Unit) {
-    var kcal by remember { mutableStateOf("") }
-    var protein by remember { mutableStateOf(false) }
-    var keep by remember { mutableStateOf(true) }
-    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Txt("\"$name\" chưa có trong bảng. Ước lượng bao nhiêu kcal?", Type.Body, Ink.Gold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field(kcal, { kcal = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), "400", Type.Head, number = true, unit = "kcal")
-            Key("Thêm", { onAdd(kcal.toInt(), protein, keep) }, compact = true, enabled = (kcal.toIntOrNull() ?: 0) > 0)
-            IconKey(Icon.CLOSE, "Bỏ món này", onDrop, size = 44.dp)
-        }
-        SwitchLine("Có thịt, cá, trứng hoặc đậu", protein) { protein = it }
-        SwitchLine("Nhớ món này cho lần sau", keep) { keep = it }
-    }
-}
-
-/** Nhờ Claude đọc ảnh hoặc câu kể trong ô gõ món. Kết quả vào danh sách món, vẫn chỉnh được trước khi check. */
-@Composable
-private fun ClaudeReader(model: AppModel, story: String, onRead: (List<Bite>) -> Unit) {
+private fun ClaudeReader(model: AppModel, draft: MealDraft, slot: String) {
     val helper = model.helper
-    val slot = "bua-an"
-    var open by remember { mutableStateOf(false) }
-    if (!open) {
-        Key("Nhờ Claude đọc ảnh bữa ăn", {
-            if (helper.keyTail != null) open = true
-            else {
-                model.open(Page.Settings)
-                model.tell(Reply(Tone.INFO, "Cần khóa Claude", "Nhập khóa ở khung Khóa AI trong Cài đặt."))
-            }
-        }, Modifier.fillMaxWidth(), Finish.DARK, Icon.CAMERA, compact = true)
-        return
-    }
+    val story = (draft.unsure.map { it.name } + draft.typed.trim()).filter { it.isNotEmpty() }.joinToString(", ")
     Pocket(Modifier.fillMaxWidth()) {
-        PhotoRow(model, slot, "Chụp bữa ăn, hoặc kể món ở ô phía trên. Ảnh được gửi tới máy chủ của Anthropic để đọc.")
+        PhotoRow(model, slot, "Chụp rõ cả phần ăn. Ảnh được gửi tới máy chủ của Anthropic để đo.")
+        if (story.isNotEmpty()) Txt("Kèm lời kể: $story", Type.Small, Ink.Soft, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(10.dp))
-        val ready = (model.photosOf(slot).isNotEmpty() || story.isNotBlank()) && !helper.busy
-        Key(if (helper.busy) "Claude đang đọc…" else "Nhờ Claude đọc", {
-            helper.readMeal(story, model.photosOf(slot).takeLast(3)) { got ->
+        Key(if (helper.busy) "Claude đang đo…" else "Nhờ Claude đo", {
+            // Món đã đếm sẵn mà cũng nằm trong ảnh thì không tính hai lần.
+            val had = draft.bites.joinToString(", ") { it.text }
+            helper.readMeal(if (had.isEmpty()) story else "$story. Đã ghi riêng rồi: $had.", model.photosOf(slot).takeLast(3)) { got ->
                 when (got) {
-                    is Served.No -> model.tell(Reply(Tone.WARN, "Claude chưa đọc được", got.why))
+                    is Served.No -> {
+                        draft.stuck = true
+                        model.tell(Reply(Tone.WARN, "Claude chưa đo được", got.why))
+                    }
                     is Served.Yes -> {
-                        onRead(got.value.map { Bite(if (it.amount.isBlank()) it.name else "${it.name} (${it.amount})", "", it.kcal, it.protein) })
+                        got.value.forEach { draft.put(it.bite()) }
+                        draft.unsure.clear()
+                        draft.typed = ""
+                        draft.reading = false
+                        draft.stuck = false
                         model.clearPhotos(slot)
-                        open = false
-                        model.tell(Reply(Tone.OK, "Claude đọc được ${got.value.size} món", "Số calo là ước lượng, xem lại rồi hãy check."))
+                        model.tell(Reply(Tone.OK, "Claude đo được ${got.value.size} món", "Số calo là ước lượng, xem lại rồi bấm Ghi nhận."))
                     }
                 }
             }
-        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = ready, compact = true)
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = (model.photosOf(slot).isNotEmpty() || story.isNotEmpty()) && !helper.busy, compact = true)
+    }
+}
+
+/** Một dòng trong Menu. */
+private class MenuLine(val key: String, val label: String, val bite: Bite)
+
+/** Mọi món đếm được, chọn nhiều món cùng lúc với số lượng rồi thêm một lần vào bữa đang ghi. */
+@Composable
+fun FoodMenuSheet(model: AppModel, ask: Sheet.FoodMenu) {
+    val s = model.game
+    val draft = remember(ask) { model.draft(ask.from) }
+    val picks = draft.picks
+    var words by remember { mutableStateOf("") }
+    val main = (ask.from as? Sheet.Eat)?.meal?.main == true
+    val all = remember(s.dishes, main) {
+        // Bữa phụ thì đồ ăn vặt và đồ uống đứng trước.
+        val order = if (main) FoodGroup.entries else listOf(FoodGroup.PHU, FoodGroup.UONG) + FoodGroup.entries.filter { it != FoodGroup.PHU && it != FoodGroup.UONG }
+        listOf("Món quen" to s.dishes.map { MenuLine("quen ${it.name}", it.one, it.bite()) }) +
+            order.map { g -> g.label to Foods.MENU.filter { it.group == g }.map { MenuLine(it.name, it.one!!, it.bite()) } }
+    }
+    val shown = remember(all, words) {
+        val find = words.trim().unaccent().lowercase()
+        val table = Foods.search(words).map { it.name }.toSet()
+        // Món quen nhiều dần theo ngày: lúc chưa tìm thì chỉ hiện những món hay ăn nhất.
+        all.map { (group, lines) -> group to if (find.isEmpty()) lines.take(if (group == "Món quen") 12 else lines.size) else lines.filter { it.key in table || find in it.label.unaccent().lowercase() } }
+            .filter { it.second.isNotEmpty() }
+    }
+    val chosen = all.flatMap { it.second }.filter { (picks[it.key] ?: 0) > 0 }
+    val kcal = chosen.sumOf { it.bite.each * picks.getValue(it.key) }
+
+    PageFrame("Menu", null, note = "Bấm cộng để chọn món và số lượng", bottom = {
+        Key(if (chosen.isEmpty()) "Chưa chọn món nào" else "Xác nhận ${chosen.size} món · ${kcal.calo()}", {
+            chosen.forEach { draft.put(it.bite.copy(count = picks.getValue(it.key).toDouble())) }
+            picks.clear()
+            model.closeSheet()
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = chosen.isNotEmpty())
+    }) {
+        Field(
+            words, { words = it.take(40) }, Modifier.fillMaxWidth(), "Tìm món", icon = Icon.SEARCH,
+            tail = if (words.isEmpty()) null else ({ IconKey(Icon.CLOSE, "Xóa chữ đang tìm", { words = "" }, size = 36.dp) }),
+        )
+        shown.forEach { (group, lines) ->
+            Plate(title = group, padding = 14.dp) {
+                lines.forEachIndexed { i, line ->
+                    if (i > 0) InkLine()
+                    val n = picks[line.key] ?: 0
+                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Txt(line.label, Type.Strong, if (n > 0) Ink.Ok else Ink.Bright)
+                            Txt(line.bite.each.calo(), Type.Small, Ink.Soft)
+                        }
+                        if (n > 0) {
+                            IconKey(Icon.MINUS, "Bớt ${line.label}", { if (n > 1) picks[line.key] = n - 1 else picks.remove(line.key) }, size = 40.dp)
+                            Label("$n", Type.Head, Ink.Bright, Modifier.widthIn(min = 38.dp), align = TextAlign.Center)
+                        }
+                        IconKey(Icon.PLUS, "Thêm ${line.label}", { if (n < 30) picks[line.key] = n + 1 }, size = 40.dp, finish = if (n > 0) Finish.GOLD else Finish.OAK)
+                    }
+                }
+            }
+        }
+        if (shown.isEmpty()) Empty("Không có món này trong menu. Đóng lại rồi bấm Chụp món để Claude đo.")
     }
 }
 
 @Composable
 fun EatSheet(model: AppModel, ask: Sheet.Eat) {
     val s = model.game
+    val meal = ask.meal
     val rec = s.recordOrPreview(model.today)
     val hide = s.options.hideKcal
-    var meal by remember { mutableStateOf(ask.meal) }
-    val bites = remember { mutableStateListOf<Bite>() }
-    val unknown = remember { mutableStateListOf<String>() }
-    var direct by remember { mutableStateOf("") }
-    var directProtein by remember { mutableStateOf(true) }
-    var at by remember { mutableStateOf(ask.at) }
+    val draft = remember(ask) { model.draft(ask) }
     var share by remember { mutableStateOf<Int?>(null) }
-    remember {
-        val (found, left) = readBites(ask.text, s.dishes)
-        bites += found
-        unknown += left
-        true
-    }
     val target = rec.mealTarget(meal)
     val slot = s.plan.slot(meal)
-    val kcal = if (hide) target * (share ?: 0) / 100 else bites.sumOf { it.kcal } + (direct.toIntOrNull() ?: 0)
+    val kcal = if (hide) target * (share ?: 0) / 100 else draft.kcal
 
-    SheetFrame("Check ${meal.label.lowercase()}", if (hide) "Khung ${slot.text}" else "Khung ${slot.text} · mục tiêu ${target.grouped()} kcal") {
-        Choices(Meal.entries, meal, { it.shortLabel }, { meal = it })
+    SheetFrame(meal.label, if (hide) "Khung ${slot.text}" else "Khung ${slot.text} · mục tiêu ${target.calo()}") {
         rec.meals[meal]?.let { log ->
             Pocket(Modifier.fillMaxWidth()) {
-                Txt("Đã check lúc ${clockText(log.at)}", Type.Small, Ink.Ok)
-                Txt(log.text + if (hide) "" else " · ~${log.kcal.grouped()} kcal", Type.Body)
+                Txt("Đã ghi lúc ${clockText(log.at)}", Type.Small, Ink.Ok)
+                Txt(log.text + if (hide) "" else " · ~${log.kcal.calo()}", Type.Body)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Key("Xóa lần check này", { model.act { undoMeal(meal) } }, compact = true, icon = Icon.TRASH)
-                }
+                Key("Xóa lần ghi này", { model.act { undoMeal(meal) } }, compact = true, icon = Icon.TRASH)
                 Spacer(Modifier.height(6.dp))
                 Txt("Ghi lại bên dưới thì số mới thay số cũ, không cộng hai lần.", Type.Small, Ink.Soft)
             }
         }
-        if (hide) {
-            Choices(listOf(100, 70, 40), share, { if (it == 100) "Ăn đủ suất" else if (it == 70) "Gần đủ" else "Ăn được ít" }, { share = it })
-        } else {
-            FoodPicker(model, bites, unknown, snack = !meal.main)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Txt("Hoặc nhập thẳng số kcal", Type.Body, Ink.Soft, Modifier.weight(1f))
-                Field(direct, { direct = it.filter(Char::isDigit).take(4) }, Modifier.width(132.dp), "0", Type.Head, number = true, unit = "kcal", describe = "Số kcal nhập thẳng")
-            }
-            if ((direct.toIntOrNull() ?: 0) > 0 && meal.main) SwitchLine("Bữa này có món đạm", directProtein) { directProtein = it }
-        }
-        EatTime(model, meal, at) { at = it }
+        if (hide) Choices(listOf(100, 70, 40), share, { if (it == 100) "Ăn đủ suất" else if (it == 70) "Gần đủ" else "Ăn được ít" }, { share = it })
+        else FoodPicker(model, draft, ask)
+        EatTime(model, meal, draft)
         if (!hide && kcal > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Label("${kcal.grouped()} / ${target.grouped()} kcal", Type.Head, Ink.Bright, Modifier.weight(1f))
+                Label("${kcal.grouped()} / ${target.calo()}", Type.Head, Ink.Bright, Modifier.weight(1f))
                 if (meal.main) {
                     val v = mealVerdict(kcal, target)
-                    Tag(if (v == MealVerdict.DAT) "đạt" else if (v == MealVerdict.GAN_DAT) "gần đạt, mốc đạt ${(target * 8 / 10).grouped()}" else "còn ít, mốc đạt ${(target * 8 / 10).grouped()}", if (v == MealVerdict.DAT) Ink.Ok else Ink.Gold)
+                    val goal = (target * 8 / 10).grouped()
+                    Tag(if (v == MealVerdict.DAT) "đạt" else if (v == MealVerdict.GAN_DAT) "gần đạt, mốc đạt $goal" else "còn ít, mốc đạt $goal", if (v == MealVerdict.DAT) Ink.Ok else Ink.Gold)
                 }
             }
         }
-        Key(
-            "Check ${meal.label.lowercase()}",
-            {
-                if (unknown.isNotEmpty()) return@Key
-                val text = when {
-                    hide -> if (share == 100) "ăn đủ suất" else if (share == 70) "ăn gần đủ suất" else "ăn được ít"
-                    else -> (bites.map { it.text } + listOfNotNull(direct.toIntOrNull()?.takeIf { it > 0 }?.let { "tự ước lượng $it kcal" })).joinToString(" + ")
-                }
-                val protein = hide || bites.any { it.protein } || ((direct.toIntOrNull() ?: 0) > 0 && directProtein)
-                val reply = model.act { checkMeal(meal, kcal, text, protein, at) }
-                if (reply.lines.isNotEmpty() && s.record(model.today)?.meals?.get(meal) != model.game.record(model.today)?.meals?.get(meal)) {
-                    bites.forEach { b -> if (model.game.dishes.any { it.name == b.name }) model.change { countDish(b.name) } }
+        Key("Ghi nhận", {
+            if (draft.typed.isNotBlank()) draft.take(s.dishes)
+            if (hide || (draft.unsure.isEmpty() && draft.kcal > 0)) {
+                val total = if (hide) kcal else draft.kcal
+                val text = if (hide) (if (share == 100) "ăn đủ suất" else if (share == 70) "ăn gần đủ suất" else "ăn được ít") else draft.bites.joinToString(" + ") { it.text }
+                model.act { checkMeal(meal, total, text, hide || draft.bites.any { it.protein }, draft.at) }
+                if (model.game.record(model.today)?.meals?.get(meal)?.let { it.text == text && it.kcal == total } == true) {
+                    model.learn(draft, ask)
                     model.sheet = null
                 }
-            },
-            Modifier.fillMaxWidth(), Finish.GOLD, Icon.MEAL, enabled = kcal > 0 && unknown.isEmpty(),
-        )
-        if (unknown.isNotEmpty()) Txt("Điền kcal cho món chưa có trong bảng, hoặc bỏ món đó.", Type.Small, Ink.Gold)
+            }
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MEAL, enabled = if (hide) kcal > 0 else draft.ready && !model.helper.busy)
+        if (draft.unsure.isNotEmpty() && !hide) Txt("Còn món chưa đo. Chụp cho Claude đo hoặc bỏ món đó.", Type.Small, Ink.Gold)
     }
 }
 
-/** Giờ ăn: ngay bây giờ, hoặc ăn trước đó rồi check muộn. */
+/** Ghi xong một bữa: món Claude vừa đo thành món quen, món quen được đếm thêm một lần dùng. Bữa đang ghi dở trống lại. */
+private fun AppModel.learn(draft: MealDraft, from: Sheet) {
+    change {
+        draft.bites.filter { b -> b.measured && Foods.MENU.none { it.name.equals(b.name, ignoreCase = true) } }
+            .forEach { b -> saveDish(b.name, b.each, b.protein, b.unit.ifEmpty { b.fixed?.let { "phần $it" }.orEmpty() }) }
+        draft.bites.filter { b -> s.dishes.any { it.name == b.name } }.forEach { countDish(it.name) }
+    }
+    clearPhotos(from.photos)
+    draft.clear()
+}
+
+/** Giờ ăn: không bật thì lấy đúng lúc bấm Ghi nhận, bật thì tự chọn. */
 @Composable
-private fun EatTime(model: AppModel, meal: Meal, at: Int?, onChange: (Int?) -> Unit) {
+private fun EatTime(model: AppModel, meal: Meal, draft: MealDraft) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SwitchLine("Ăn trước đó, giờ mới ghi", at != null) { on ->
+        val at = draft.at
+        SwitchLine("Giờ ăn", at != null, note = if (at == null) "Không bật thì lấy đúng lúc bấm Ghi nhận" else null) { on ->
             val slot = model.game.plan.slot(meal)
-            onChange(if (on) minOf(slot.start + 20, model.now.minute).let { it - it % 5 } else null)
+            draft.at = if (on) minOf(slot.start + 20, model.now.minute).let { it - it % 5 } else null
         }
         if (at != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt("Ăn lúc", Type.Body, Ink.Soft, Modifier.weight(1f))
-                Stepper(at, { onChange(it) }, 0..model.now.minute, step = 5, text = { clockText(it) }, describe = "5 phút")
+                Stepper(at, { draft.at = it }, 0..model.now.minute, step = 5, text = { clockText(it) }, describe = "5 phút")
             }
         }
     }
@@ -272,16 +356,18 @@ private fun EatTime(model: AppModel, meal: Meal, at: Int?, onChange: (Int?) -> U
 /** Bữa bù trước khi ngủ, sau khi đã tổng kết. */
 @Composable
 fun ExtraSheet(model: AppModel) {
-    val bites = remember { mutableStateListOf<Bite>() }
-    val unknown = remember { mutableStateListOf<String>() }
-    val kcal = bites.sumOf { it.kcal }
+    val draft = remember { model.draft(Sheet.Extra) }
     SheetFrame("Bữa bù trước khi ngủ", "Không phải phạt, không đổi kết quả tổng kết.") {
         Txt("Gợi ý: ${Foods.SNACK_IDEAS.joinToString(", ")}.", Type.Body, Ink.Soft)
-        FoodPicker(model, bites, unknown, snack = true)
-        Key("Ghi bữa bù", {
-            model.act { checkExtra(kcal, bites.joinToString(" + ") { it.text }) }
-            model.sheet = null
-        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MEAL, enabled = kcal > 0 && unknown.isEmpty())
+        FoodPicker(model, draft, Sheet.Extra)
+        Key("Ghi nhận", {
+            if (draft.typed.isNotBlank()) draft.take(model.game.dishes)
+            if (draft.unsure.isEmpty() && draft.kcal > 0) {
+                model.act { checkExtra(draft.kcal, draft.bites.joinToString(" + ") { it.text }) }
+                model.learn(draft, Sheet.Extra)
+                model.sheet = null
+            }
+        }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MEAL, enabled = draft.ready && !model.helper.busy)
     }
 }
 

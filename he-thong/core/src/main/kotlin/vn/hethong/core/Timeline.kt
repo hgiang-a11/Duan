@@ -55,7 +55,7 @@ fun GameState.timeline(date: LocalDate): List<TimeEntry> {
         Meal.entries.forEach { meal ->
             val slot = plan.slot(meal)
             val at = day.mealAt[meal]
-            val detail = listOfNotNull(if (at == null) null else "khung ${slot.text}", if (options.hideKcal) null else "${kcal[meal]} kcal")
+            val detail = listOfNotNull(if (at == null) null else "khung ${slot.text}", if (options.hideKcal) null else "${kcal[meal]} calo")
             add(TimeEntry(at ?: slot.start, if (at == null) slot.end else null, meal.label, detail.joinToString(" · "), TimeEntry.Kind.MEAL))
         }
         day.classes.forEach { add(TimeEntry(it.slot.start, it.slot.end, it.name, it.note, TimeEntry.Kind.CLASS)) }
@@ -73,7 +73,7 @@ fun GameState.timeline(date: LocalDate): List<TimeEntry> {
         // Giờ thể dục ở trường trùng luôn giờ lớp thì không ghi thêm một dòng.
         if (day.classes.none { it.slot == day.move }) add(TimeEntry(day.move.start, day.move.end, "Vận động", day.moveHint, TimeEntry.Kind.MOVE))
         day.notes.forEach { add(TimeEntry(it.at, it.end, it.text, "", TimeEntry.Kind.NOTE)) }
-        add(TimeEntry(day.nightCheck, null, "Check cuối ngày", if (date.dayOfWeek.value == 7) "kèm báo cáo tuần" else "", TimeEntry.Kind.NIGHT))
+        add(TimeEntry(day.nightCheck, null, "Tổng kết cuối ngày", if (date.dayOfWeek.value == 7) "kèm báo cáo tuần" else "", TimeEntry.Kind.NIGHT))
         add(TimeEntry(day.sleep, null, "Ngủ", "", TimeEntry.Kind.SLEEP))
     }.sortedWith(compareBy({ it.at }, { it.kind.ordinal }))
 }
@@ -121,9 +121,9 @@ private fun GameState.dayReminders(date: LocalDate): List<Reminder> {
         if (o.remindMeals) {
             Meal.entries.filter { it.mission in todo }.forEach { meal ->
                 val slot = plan.slot(meal)
-                val amount = if (o.hideKcal) "" else " · ${rec.mealTarget(meal)} kcal"
+                val amount = if (o.hideKcal) "" else " · ${rec.mealTarget(meal)} calo"
                 add(maxOf(day.mealAt[meal] ?: slot.start, day.wake + 5), meal.mission, meal.label, "Khung ${slot.text}$amount")
-                if (meal.main) add(slot.end + 15, meal.mission, "Chưa check ${meal.label.lowercase()}", "Đúng giờ đến ${clockText(slot.end + Rules.MEAL_GRACE)}. Bỏ một bữa chính là mở Vùng trừng phạt.")
+                if (meal.main) add(slot.end + 15, meal.mission, "Chưa ghi ${meal.spoken}", "Đúng giờ đến ${clockText(slot.end + Rules.MEAL_GRACE)}. Bỏ một bữa chính là mở Vùng trừng phạt.")
             }
         }
         if (o.remindStudy) {
@@ -141,7 +141,7 @@ private fun GameState.dayReminders(date: LocalDate): List<Reminder> {
                 val names = cards.joinToString(", ") { it.kind.short.lowercase() }
                 add(Reminder(zero + hm(19, 30) * 60_000L, "PHAT", "Còn ${cards.size} hình phạt hôm nay", "$names. Hạn 23:59, quá hạn là nhân đôi."))
             }
-            add(day.nightCheck, MissionId.CUOI_NGAY, "Check cuối ngày", if (date.dayOfWeek.value == 7) "Tổng kết kèm báo cáo tuần." else "Tổng kết trước 23:59.")
+            add(day.nightCheck, MissionId.CUOI_NGAY, "Tổng kết cuối ngày", if (date.dayOfWeek.value == 7) "Chốt ngày kèm báo cáo tuần." else "Chốt ngày trước 23:59.")
             add(hm(23, 20), MissionId.CUOI_NGAY, "Còn 40 phút để tổng kết", "Quá 23:59 là thêm 1 lỗi.")
         }
     }

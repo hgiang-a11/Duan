@@ -81,7 +81,7 @@ fun KcalGauge(eaten: Int, enough: Int, target: Int, modifier: Modifier = Modifie
     val ink = LocalInk.current
     val top = 1.2f
     val part by animateFloatAsState((eaten.toFloat() / target.coerceAtLeast(1) / top).coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 90f))
-    Canvas(modifier.fillMaxWidth().height(46.dp).semantics { contentDescription = "Đã ăn $eaten trên $target kcal, đủ khi từ $enough" }) {
+    Canvas(modifier.fillMaxWidth().height(46.dp).semantics { contentDescription = "Đã ăn $eaten trên $target calo, đủ khi từ $enough" }) {
         val rail = 18.dp.toPx()
         bar(Offset.Zero, Size(size.width, rail), part, (if (eaten >= enough) Dye.GREEN else Dye.GOLD).fill)
         fun at(share: Float) = size.width * share / top

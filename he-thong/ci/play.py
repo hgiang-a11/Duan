@@ -69,13 +69,27 @@ def booked(mission, state="đã xong"):
         phone.fail(f"{mission.lower()} không chuyển sang \"{state}\"")
 
 
-def eat(mission, button, kcal, clock):
+def menu(*picks, find=None):
+    """Mở Menu, gõ tìm nếu cần, bấm cộng từng món đủ số lượng rồi xác nhận một lần."""
+    phone.tap("Menu", exact=True)
+    must("Tìm món", "bấm Menu mà danh sách món không mở")
+    if find:
+        phone.tap("Tìm món", exact=True)
+        phone.type(find)
+        phone.hide_keyboard()
+    for food, times in picks:
+        for _ in range(times):
+            phone.tap(f"Thêm {food}", exact=True)
+    phone.shot(f"menu-{len(picks)}-mon", 0.5)
+    phone.tap("Xác nhận ", scroll=False)
+    must("Món đã chọn", "xác nhận xong không về lại khung bữa ăn")
+
+
+def eat(mission, clock, *picks, find=None):
     phone.set_clock(DAY, clock)
     quest(mission)
-    phone.tap("Số kcal nhập thẳng")
-    phone.type(str(kcal))
-    phone.hide_keyboard()
-    phone.tap(button, last=True)
+    menu(*picks, find=find)
+    phone.tap("Ghi nhận", exact=True, last=True)
     time.sleep(1)
     booked(mission)
 
@@ -127,14 +141,17 @@ def du_lieu_cu():
     booked("Vận động", "đã hoãn")
 
     tab("Nhiệm vụ")
+    phone.shot("nhiem-vu-co-phat", 2)
+    phone.tap("Phạt ")
+    must("Vùng trừng phạt", "bấm phím Phạt mà khung không có Vùng trừng phạt")
     phone.shot("hinh-phat", 2)
     phone.tap("15 cái squat")
     phone.tap("Hiệp 1: ")
     phone.shot("lam-hinh-phat")
     phone.tap("Đã làm đủ")
-    must("Việc hôm nay", "làm xong hình phạt không về lại màn Nhiệm vụ")
+    must("Vùng trừng phạt", "làm xong hình phạt không về lại khung Phạt")
     if phone.find("15 cái squat", 1) is not None:
-        phone.fail("làm xong mà hình phạt vẫn còn ở màn Nhiệm vụ")
+        phone.fail("làm xong mà hình phạt vẫn còn trong khung Phạt")
 
     tab("Túi")
     phone.tap("Áo vải thô")
@@ -175,19 +192,21 @@ def an_sang():
     tab("Nhiệm vụ")
     phone.shot("nhiem-vu", 2)
     phone.tap("Ăn sáng, ")
+    must("Món đã chọn", "chạm Ăn sáng mà khung ghi bữa không mở")
     phone.shot("an-sang")
-    phone.tap("Xôi · ")
-    phone.tap("Số kcal nhập thẳng")
-    phone.type("250")
-    phone.hide_keyboard()
-    phone.tap("Check ăn sáng", last=True)
+    for other in ("Ăn trưa", "Phụ 1", "Số kcal nhập thẳng"):
+        if phone.find(other, 0) is not None:
+            phone.fail(f"khung ăn sáng vẫn còn \"{other}\"")
+    menu(("1 chén cơm", 1), ("1 ổ bánh mì không", 1), ("1 trứng gà", 2))
+    phone.shot("an-sang-da-chon")
+    phone.tap("Ghi nhận", exact=True, last=True)
     phone.shot("an-sang-xong", 0.8)
     booked("Ăn sáng")
 
 
 @step
 def nhac_gio():
-    """Thoát app, tới giờ ăn trưa phải có thông báo; chạm vào thì mở đúng phần check."""
+    """Thoát app, tới giờ ăn trưa phải có thông báo; chạm vào thì mở đúng khung ghi bữa."""
     phone.sh("input keyevent 3")
     phone.set_clock(DAY, "11:29")
     if not phone.alarms():
@@ -209,7 +228,7 @@ def nhac_gio():
         phone.sh("cmd statusbar collapse")
         return
     phone.tap("Ăn trưa", scroll=False)
-    must("Check ăn trưa", "chạm lời nhắc không mở phần check ăn trưa", 20)
+    must("Món đã chọn", "chạm lời nhắc không mở khung ghi bữa trưa", 20)
 
 
 @step
@@ -219,20 +238,18 @@ def an_trua_go_chu():
     if phone.find("Gõ món đã ăn", 3) is None:
         quest("Ăn trưa")
     phone.tap("Gõ món đã ăn")
-    phone.type("2 chen com, 1 trung chien")
+    phone.type("3 chen com, 2 trung chien")
     phone.tap("Thêm món vừa gõ", scroll=False)
     phone.hide_keyboard()
-    phone.tap("Số kcal nhập thẳng")
-    phone.type("250")
-    phone.hide_keyboard()
+    must("3 chén · 600 calo", "gõ không dấu mà app không đọc ra 3 chén cơm")
     phone.shot("an-trua")
-    phone.tap("Check ăn trưa", last=True)
+    phone.tap("Ghi nhận", exact=True, last=True)
     booked("Ăn trưa")
 
 
 @step
 def hoc_toan():
-    eat("Phụ 1", "Check phụ 1", 330, "13:05")
+    eat("Phụ 1", "13:05", ("1 quả chuối", 3))
     phone.set_clock(DAY, "13:32")
     quest("Học chính")
     phone.shot("bat-dau-hoc")
@@ -308,7 +325,7 @@ def anh_tieng_anh():
     phone.shot("sau-khi-chup")
     if not took or len([n for n in phone.dump() if phone.label(n) == "Ảnh đã chọn"]) < 2:
         phone.fail("chụp xong mà app không nhận được ảnh")
-    phone.tap("Check Tiếng Anh")
+    phone.tap("Ghi nhận", exact=True)
     booked("Tiếng Anh")
 
 
@@ -318,7 +335,7 @@ def take_photo():
     trail = []
     for _ in range(18):
         nodes = phone.dump()
-        if trail and phone.match(nodes, "Check Tiếng Anh") is not None:
+        if trail and phone.match(nodes, "Ghi nhận", True) is not None:
             return True
         for wanted in ("done_button", "btn_done", "permission_allow_foreground_only_button", "permission_allow_button", "confirm_button", "shutter_button"):
             target = next((n for n in nodes if n.get("resource-id", "").endswith("/" + wanted)), None)
@@ -352,20 +369,20 @@ def van_dong():
     phone.shot("buoi-tap", 2)
     phone.back()
     quest("Vận động")
-    phone.tap("Check vận động")
+    phone.tap("Ghi nhận", exact=True)
     booked("Vận động")
 
 
 @step
 def an_toi():
-    eat("Ăn tối", "Check ăn tối", 640, "18:20")
-    eat("Phụ 2", "Check phụ 2", 330, "19:40")
+    eat("Ăn tối", "18:20", ("1 chén cơm", 2), ("1 trứng gà", 2))
+    eat("Phụ 2", "19:40", ("1 hộp sữa tươi 180 ml", 2), find="sua tuoi")
 
 
 @step
 def tong_ket():
     phone.set_clock(DAY, "22:03")
-    quest("Check cuối ngày")
+    quest("Tổng kết cuối ngày")
     phone.shot("tong-ket")
     if phone.find("Trả lời câu hỏi ở trên", 1.5) is not None:
         phone.fail("đã học và nộp bài mà lúc tổng kết còn hỏi có học không")
@@ -381,6 +398,20 @@ def tong_ket():
 
 @step
 def cac_man():
+    home()
+    # Màn chính không cuộn: kéo lên hay kéo xuống thì mọi thứ vẫn đứng nguyên chỗ.
+    def spots():
+        return [phone.box(n) for n in phone.dump() if phone.label(n).startswith(("Ngày 1. ", "Cấp bậc "))]
+    still = spots()
+    for up in (True, False):
+        phone.swipe(up)
+        if len(still) != 2 or spots() != still:
+            phone.fail(f"màn chính vẫn cuộn được: {still} rồi {spots()}")
+            break
+    tab("Nhiệm vụ")
+    phone.tap("Phạt", exact=True)
+    must("Không có hình phạt nào", "ngày hoàn hảo mà khung Phạt không trống")
+    phone.shot("khung-phat")
     home()
     for name in ("Kết bạn", "Xếp hạng", "Túi"):
         phone.tap(name, exact=True, last=True, scroll=False)
@@ -414,7 +445,7 @@ def cac_man():
     phone.shot("ho-so-moi")
     settings()
     phone.shot("cai-dat")
-    for name, inside in (("Lịch", "chơi từ"), ("Lịch theo thứ", "Đổi thời khóa biểu"), ("Luật chơi", "Chạm vào từng mục"), ("Nhật ký", "mới nhất trước")):
+    for name, inside in (("Sức khỏe", "Báo ốm hôm nay"), ("Lịch", "chơi từ"), ("Lịch theo thứ", "Đổi thời khóa biểu"), ("Luật chơi", "Chạm vào từng mục"), ("Nhật ký", "mới nhất trước")):
         phone.tap(name, exact=True)
         must(inside, f"chạm {name} mà trang không mở")
         phone.shot(f"cd-{name}")

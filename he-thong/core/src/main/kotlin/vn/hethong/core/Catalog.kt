@@ -68,7 +68,7 @@ enum class MissionId(val label: String) {
     VAN_DONG("Vận động"),
     MON_PHU("Môn phụ"),
     MEDIA("Media"),
-    CUOI_NGAY("Check cuối ngày");
+    CUOI_NGAY("Tổng kết cuối ngày");
 
     /** Chỉ những việc này được dời bằng Thẻ hoãn (mục 11: không dùng cho bữa ăn). */
     val deferrable: Boolean get() = this == HOC || this == TIENG_ANH || this == VAN_DONG || this == MON_PHU

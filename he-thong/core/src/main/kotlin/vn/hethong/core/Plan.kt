@@ -184,7 +184,7 @@ data class KcalLevel(val sang: Int, val trua: Int, val phu1: Int, val toi: Int, 
 @Serializable
 enum class KcalAdjust(val text: String) {
     THEO_BANG("theo bảng"),
-    CONG_200("cộng 200 kcal/ngày vào 2 bữa phụ"),
+    CONG_200("cộng 200 calo/ngày vào 2 bữa phụ"),
     GIU_NGUYEN("giữ mức tuần này, chưa tăng thêm"),
 }
 

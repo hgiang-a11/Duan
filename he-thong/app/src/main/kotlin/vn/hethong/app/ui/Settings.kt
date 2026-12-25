@@ -78,6 +78,8 @@ fun SettingsPage(model: AppModel) {
         Plate {
             LinkRow(Icon.CALENDAR, "Lịch", "Lịch tháng, cân nặng, báo cáo tuần") { model.open(Page.Calendar) }
             InkLine()
+            LinkRow(Icon.SICK, "Sức khỏe", "Báo ốm, không khỏe, hoặc đã khỏe lại") { model.sheet = Sheet.Sick }
+            InkLine()
             LinkRow(Icon.CLOCK, "Lịch theo thứ", "Giờ dậy, giờ ăn, giờ học, lớp ở trường") { model.open(Page.WeekPlan) }
             InkLine()
             LinkRow(Icon.BOOK, "Luật chơi", "Điểm, hình phạt, vật phẩm, trang bị") { model.open(Page.RulesBook) }
@@ -91,7 +93,7 @@ fun SettingsPage(model: AppModel) {
         ResetPlate(model)
         Plate(title = "Về app") {
             Txt("HỆ THỐNG ${model.device.version}", Type.Strong, Ink.Bright)
-            Txt("Dữ liệu chỉ nằm trên điện thoại này. App chỉ dùng mạng khi bạn nhờ Claude đọc bữa ăn hoặc kiểm tra khóa.", Type.Body)
+            Txt("Dữ liệu chỉ nằm trên điện thoại này. App chỉ dùng mạng khi bạn nhờ Claude đo món ăn hoặc kiểm tra khóa.", Type.Body)
             Spacer(Modifier.height(8.dp))
             Txt("Phông chữ Grenze Gotisch, Alegreya và JetBrains Mono dùng theo giấy phép phông mở SIL OFL 1.1.", Type.Small, Ink.Soft)
         }
@@ -106,13 +108,13 @@ private fun HelperPlate(model: AppModel) {
     fun check() = helper.check { got ->
         model.tell(
             when (got) {
-                is Served.Yes -> Reply(Tone.OK, "Khóa dùng được", "Claude sẽ đọc bữa ăn bằng ${got.value}.")
+                is Served.Yes -> Reply(Tone.OK, "Khóa dùng được", "Claude sẽ đo món ăn bằng ${got.value}.")
                 is Served.No -> Reply(Tone.WARN, "Chưa dùng được khóa", got.why)
             },
         )
     }
     Plate(title = "Khóa AI (trí tuệ nhân tạo) Claude", trailing = { Glyph(Icon.KEY, Ink.Gold, 26.dp) }) {
-        Txt("Có khóa thì lúc check bữa, Claude đọc ảnh hoặc lời kể rồi ước lượng từng món. Ảnh và lời kể được gửi tới máy chủ của Anthropic, tiền dùng tính vào tài khoản của khóa.", Type.Body)
+        Txt("Có khóa thì lúc ghi bữa, bấm Chụp món là Claude đo từng món trong ảnh. Ảnh và tên món được gửi tới máy chủ của Anthropic, tiền dùng tính vào tài khoản của khóa.", Type.Body)
         Spacer(Modifier.height(12.dp))
         val tail = helper.keyTail
         if (tail == null) {
@@ -164,8 +166,8 @@ private fun DishPlate(model: AppModel) {
             if (i > 0) InkLine()
             Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Txt(d.name, Type.Strong, Ink.Bright)
-                    Txt("${d.kcal.grouped()} kcal" + if (d.protein) " · có đạm" else "", Type.Small, Ink.Soft)
+                    Txt(d.one, Type.Strong, Ink.Bright)
+                    Txt("${d.kcal.grouped()} calo" + if (d.protein) " · có đạm" else "", Type.Small, Ink.Soft)
                 }
                 IconKey(Icon.TRASH, "Xóa món ${d.name}", { model.change { removeDish(d.name) } }, size = 42.dp)
             }
@@ -208,7 +210,7 @@ fun WeekPlanPage(model: AppModel) {
         Plate(title = dow.vietnamese()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TimeLine("Dậy", day.wake, 180..720) { v -> day { it.copy(wake = v) } }
-                TimeLine("Check cuối ngày", day.nightCheck, 1080..1435) { v -> day { it.copy(nightCheck = v, sleep = maxOf(it.sleep, v)) } }
+                TimeLine("Tổng kết cuối ngày", day.nightCheck, 1080..1435) { v -> day { it.copy(nightCheck = v, sleep = maxOf(it.sleep, v)) } }
                 TimeLine("Ngủ", day.sleep, day.nightCheck..1435) { v -> day { it.copy(sleep = v) } }
             }
         }

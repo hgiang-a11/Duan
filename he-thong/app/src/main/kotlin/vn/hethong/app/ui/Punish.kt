@@ -22,6 +22,77 @@ import androidx.compose.ui.unit.dp
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
+/** Khung Phạt, mở từ góc phải khung nhiệm vụ: Vùng trừng phạt và các hình phạt đang chờ. */
+@Composable
+fun PunishPage(model: AppModel) {
+    val s = model.game
+    val list = s.waitingPenalties.sortedWith(compareBy({ it.due }, { it.card }))
+    val zone = s.zone
+    PageFrame("Phạt", { model.back() }) {
+        if (zone != null) ZonePlate(model, zone, list.size)
+        PenaltyPlate(model, list)
+        if (zone == null) ZoneShutPlate(s)
+    }
+}
+
+/** Các hình phạt đang chờ. Chạm vào một dòng thì mở ra làm. */
+@Composable
+private fun PenaltyPlate(model: AppModel, list: List<Penalty>) {
+    Plate(title = "Hình phạt", trailing = { if (list.isNotEmpty()) Tag("${list.size}", Ink.Red) }) {
+        list.forEachIndexed { i, p ->
+            if (i > 0) InkLine()
+            val running = model.game.sessions.any { it.penaltyId == p.id }
+            val due = "Hạn ${p.dueText(model.today)}${if (p.debt) " · nợ, đã nhân đôi" else ""}${if (running) " · đang làm" else ""}"
+            TapRow({ model.open(Page.PenaltyWork(p.id)) }, describe = "Hình phạt ${p.kind.text(p.times)}, $due") {
+                Row(Modifier.padding(vertical = 9.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+                    ThingView(p.kind.thing, 42.dp)
+                    Column(Modifier.weight(1f)) {
+                        Txt(p.kind.text(p.times).replaceFirstChar(Char::uppercase), Type.Strong, Ink.Bright)
+                        Txt(due, Type.Small, if (p.debt) Ink.Red else Ink.Soft)
+                    }
+                    Glyph(Icon.NEXT, Ink.Faint, 20.dp)
+                }
+            }
+        }
+        if (list.isEmpty()) Empty("Không có hình phạt nào.")
+    }
+}
+
+/** Vùng trừng phạt đang mở: vì sao, còn gì phải làm mới đóng được. */
+@Composable
+private fun ZonePlate(model: AppModel, zone: Zone, left: Int) {
+    Plate(title = "Vùng trừng phạt", trailing = { Tag("đang mở", Ink.Red) }) {
+        Txt("Mở vì ${zone.reasons.joinToString(", ")}. Chưa giải trí, chưa mạng xã hội cho tới khi xong mọi hình phạt và 30 phút học bù.")
+        Spacer(Modifier.height(12.dp))
+        if (!zone.makeupDone) {
+            Key("Học bù 30 phút", { if (model.game.studySession() != null) model.open(Page.Study) else model.sheet = Sheet.StartStudy(SessionKind.VUNG_PHAT) }, Modifier.fillMaxWidth(), icon = Icon.BOOK, compact = true)
+        } else {
+            Txt("Đã xong 30 phút học bù.", Type.Body, Ink.Ok)
+        }
+        if (left > 0) Txt("Còn $left hình phạt phải làm.", Type.Small, Ink.Soft, Modifier.padding(top = 8.dp))
+        else if (zone.makeupDone) {
+            Spacer(Modifier.height(10.dp))
+            Key("Đóng Vùng trừng phạt", { model.act { closeZone() } }, Modifier.fillMaxWidth(), Finish.GREEN)
+        }
+    }
+}
+
+/** Vùng trừng phạt đang đóng: khi nào thì mở, và nợ đang gần trần tới đâu. */
+@Composable
+private fun ZoneShutPlate(s: GameState) {
+    Plate(title = "Vùng trừng phạt", trailing = { Tag("đang đóng", Ink.Ok) }) {
+        Txt("Mở khi một ngày có từ 4 lỗi, bỏ một bữa chính, cả ngày không học, khai gian, nợ phạt chạm trần, hoặc 3 ngày có lỗi liên tiếp.")
+        val debts = s.debtWarnings()
+        if (debts.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            val full = s.debtFull
+            Label(if (full) "Nợ đã chạm trần" else "Nợ sắp chạm trần", Type.Label, if (full) Ink.Red else Ink.Gold)
+            debts.forEach { Txt(it.replaceFirstChar(Char::uppercase), Type.Body) }
+            if (full) Txt("Làm bớt trước khi tổng kết hôm nay, không thì vùng này mở.", Type.Small, Ink.Soft)
+        }
+    }
+}
+
 /** Làm một hình phạt: mỗi loại có đúng bằng chứng mà luật yêu cầu (mục 12.2). */
 @Composable
 fun PenaltyPage(model: AppModel, id: Int) {
@@ -94,7 +165,8 @@ fun PenaltyPage(model: AppModel, id: Int) {
                     val style = Workouts.task(Workouts.drill("hit_dat"), s.cycle.weekOf(model.today), s.training).style
                     Txt("Kiểu đang tập: ${style.name}. ${style.cue}", Type.Body, Ink.Soft)
                 }
-                Txt("Chóng mặt hoặc đau thì dừng ngay và báo \"Không khỏe\" ở màn Nhiệm vụ, hình phạt được dời chứ không nhân đôi.", Type.Small, Ink.Soft)
+                Txt("Chóng mặt hoặc đau thì dừng ngay rồi bấm phím dưới đây, hình phạt được dời chứ không nhân đôi.", Type.Small, Ink.Soft)
+                Key("Không khỏe", { model.sheet = Sheet.Sick }, Modifier.fillMaxWidth(), Finish.DARK, Icon.SICK, compact = true)
             }
             PenaltyCard.GIAI_BAI -> {
                 if (p.exercises.isEmpty()) {

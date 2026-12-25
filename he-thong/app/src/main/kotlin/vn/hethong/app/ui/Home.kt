@@ -11,14 +11,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,41 +41,108 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import vn.hethong.app.platform.picture
+import vn.hethong.app.platform.safeArea
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
-/** Màn chính: nút ngày ở giữa, việc nên làm ngay ở dưới. */
+/** Màn chính: nút ngày ở giữa, cấp, và đúng một ô cho việc nên làm ngay. Mọi thứ nằm vừa màn hình nên không có phần cuộn. */
 @Composable
 fun HomeScreen(model: AppModel) {
-    val s = model.game
-    val now = model.now
     val today = model.today
     val phase = model.phase
-    TabFrame("${today.weekdayText()} ${today.dayMonth()}", clockText(now.minute)) {
-        DayButton(model, phase)
-        LevelLine(s.xp)
-        if (s.clockTurnedBack(now)) {
-            Notice(Icon.CLOCK, "Giờ điện thoại đang lùi", "Giờ máy sớm hơn lần mở trước. Chỉnh lại giờ tự động trong cài đặt điện thoại để Hệ thống tính đúng.")
-        }
-        StagePlates(model, phase) { NowPlate(model, phase) }
-        if (s.rewardsWaiting > 0) {
-            Plate(title = "Thưởng lên cấp", trailing = { Tag("×${s.rewardsWaiting}", Ink.Gold) }) {
-                Key("Chọn 1 thẻ", { model.sheet = Sheet.Reward }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.GIFT)
-            }
-        }
-        val warnings = s.debtWarnings()
-        if (warnings.isNotEmpty()) Notice(Icon.WARN, "Nợ phạt sắp chạm trần", warnings.joinToString("\n") { it.replaceFirstChar(Char::uppercase) } + "\nChạm trần là mở Vùng trừng phạt.")
+    val title = "${today.weekdayText()} ${today.dayMonth()}"
+    val clock = clockText(model.now.minute)
+    val safe = safeArea()
+    val wide = LocalWide.current > LocalTall.current && LocalWide.current >= 560f
+    // Ít chỗ thì chữ quanh dấu sáp ngắn lại để con dấu còn đủ to mà bấm.
+    val short = wide || LocalTight.current || LocalTall.current < 700f
+    Box(
+        Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = safe.calculateTopPadding() + (if (wide) 8.dp else 12.dp), bottom = safe.calculateBottomPadding() + (if (wide) 78.dp else 104.dp)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        StillLayout(
+            wide, Modifier.widthIn(max = if (wide) 980.dp else WIDE).fillMaxSize(),
+            top = { if (wide) TopRow(title, clock, Type.Title, trailing = {}) else TopRow(title, clock, if (short) Type.Title else Type.Large) },
+            seal = { DayButton(model, phase, short) },
+            level = {
+                if (wide) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                    LevelLine(model.game.xp, Modifier.weight(1f))
+                    ProfileKey()
+                } else LevelLine(model.game.xp)
+            },
+            plate = { StagePlates(model, phase) { NowPlate(model, phase) } },
+        )
     }
 }
 
-/** Nội dung theo giai đoạn của ngày: chưa bắt đầu, cần tổng kết bù, có khoảng trống, hoặc [else] khi chơi bình thường. */
+/**
+ * Xếp màn chính vừa khít chỗ đang có. Dấu sáp nhận phần còn trống nên to nhỏ theo máy, tờ giấy giữ đủ cỡ chữ;
+ * máy quá thấp hoặc chữ phóng quá to thì cả hai cùng nhường nhau. [wide] = xoay ngang: dấu sáp bên trái, việc bên phải.
+ */
+@Composable
+private fun StillLayout(
+    wide: Boolean, modifier: Modifier, top: @Composable () -> Unit, seal: @Composable () -> Unit, level: @Composable () -> Unit, plate: @Composable () -> Unit,
+) = Layout(
+    content = {
+        Box { top() }
+        Box(contentAlignment = Alignment.Center) { seal() }
+        Box { level() }
+        Box(Modifier.shrinkToFit(if (wide) 0.dp else 124.dp)) { plate() }
+    },
+    modifier,
+) { (topItem, sealItem, levelItem, plateItem), limits ->
+    val gap = (if (wide) 10.dp else 16.dp).roundToPx()
+    val high = limits.maxHeight
+    // Xoay ngang thì chừa khoảng giữa cho dấu sáp nhô lên của thanh dưới.
+    val middle = if (wide) 96.dp.roundToPx() else 0
+    val left = if (wide) (limits.maxWidth - middle) * 2 / 5 else limits.maxWidth
+    val right = if (wide) limits.maxWidth - middle - left else limits.maxWidth
+    val head = topItem.measure(Constraints.fixedWidth(left))
+    val rank = levelItem.measure(Constraints.fixedWidth(right))
+    val above = rank.height + gap + if (wide) 0 else head.height + 2 * gap
+    val sheet = plateItem.measure(Constraints(right, right, 0, (high - above).coerceAtLeast(0)))
+    val space = if (wide) high - head.height - gap else high - above - sheet.height
+    val face = sealItem.measure(Constraints.fixed(left, space.coerceAtLeast(0)))
+    layout(limits.maxWidth, high) {
+        head.place(0, 0)
+        // Chỗ còn lại quá hẹp thì để riêng cho tờ giấy.
+        if (space >= 56.dp.roundToPx()) face.place(0, head.height + gap)
+        val x = limits.maxWidth - right
+        val y = if (wide) ((high - rank.height - gap - sheet.height) / 2).coerceAtLeast(0) else head.height + gap + face.height + gap
+        rank.place(x, y)
+        sheet.place(x, y + rank.height + gap)
+    }
+}
+
+/**
+ * Cao quá chỗ cho phép thì thu nhỏ đều cả tờ cho vừa, không cắt và không cuộn. Cố chừa [spare] cho dấu sáp,
+ * nhưng chữ đã phải nhỏ còn 4/5 mà vẫn thiếu chỗ thì lấy tiếp phần của dấu sáp.
+ */
+private fun Modifier.shrinkToFit(spare: Dp) = layout { item, limits ->
+    val face = item.measure(limits.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val whole = if (limits.hasBoundedHeight) limits.maxHeight.toFloat() / face.height.coerceAtLeast(1) else 1f
+    val k = maxOf(whole - spare.toPx() / face.height.coerceAtLeast(1), minOf(0.8f, whole)).coerceIn(0f, 1f)
+    layout(face.width, (face.height * k).roundToInt()) {
+        face.placeWithLayer(0, 0) {
+            scaleX = k
+            scaleY = k
+            transformOrigin = TransformOrigin(0.5f, 0f)
+        }
+    }
+}
+
+/** Tờ giấy theo giai đoạn của ngày: chưa bắt đầu, cần tổng kết bù, có khoảng trống, hoặc [otherwise] khi chơi bình thường. */
 @Composable
 fun StagePlates(model: AppModel, phase: Phase, otherwise: @Composable () -> Unit) = when (phase) {
     is Phase.Waiting -> Plate(title = "Chưa bắt đầu") { Txt("Ngày 1 là ${phase.start.weekdayText()} ${phase.start.dayMonth()}. Tối nay chuẩn bị đồ ăn sáng và ngủ sớm.") }
-    is Phase.CatchUp -> CatchUpPlate(model, phase)
+    is Phase.CatchUp -> Plate(title = phase.head) { CatchUpBody(model, phase) }
     is Phase.Gap -> GapPlate(model, phase)
     else -> otherwise()
 }
@@ -80,7 +154,7 @@ fun StagePlates(model: AppModel, phase: Phase, otherwise: @Composable () -> Unit
 /** Dấu sáp lớn mang số ngày. Vòng ngoài là số việc đã xong. Bấm vào thì làm đúng bước tiếp theo của ngày. */
 @OptIn(ExperimentalTextApi::class)
 @Composable
-private fun DayButton(model: AppModel, phase: Phase) {
+private fun DayButton(model: AppModel, phase: Phase, short: Boolean) {
     val s = model.game
     val today = model.today
     val need = s.missions(today).filter { it.required }
@@ -93,11 +167,14 @@ private fun DayButton(model: AppModel, phase: Phase) {
         phase == Phase.Running -> Dye.GOLD
         else -> Dye.GREY
     }
+    // Giờ máy bị vặn lùi thì mọi mốc giờ đều sai, phải báo trước mọi câu khác.
+    val wrongClock = s.clockTurnedBack(model.now)
     val hint = when {
+        wrongClock -> "Giờ điện thoại đang lùi, bật lại giờ tự động trong cài đặt máy"
         phase == Phase.Unopened -> "Bấm để mở ngày $day"
         phase is Phase.CatchUp -> "Bấm để tổng kết ngày $day"
         phase == Phase.Closed -> if (report?.perfect == true) "Ngày hoàn hảo, bấm để xem lại" else "Đã tổng kết, bấm để xem lại"
-        phase == Phase.Running -> "Xong $done trên ${need.size} việc, bấm để xem nhiệm vụ"
+        phase == Phase.Running -> "Xong $done trên ${need.size} việc" + if (short) "" else ", bấm để xem nhiệm vụ"
         phase is Phase.Waiting -> "Bắt đầu ${phase.start.dayMonth()}"
         else -> "Trả lời câu hỏi bên dưới"
     }
@@ -113,9 +190,9 @@ private fun DayButton(model: AppModel, phase: Phase) {
     val down by source.collectIsPressedAsState()
     val press by animateFloatAsState(if (down) 1f else 0f, tween(if (down) 40 else 170))
     val tap = LocalTap.current
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
         Canvas(
-            Modifier.size(224.dp).clickable(source, null, role = Role.Button) {
+            Modifier.weight(1f, fill = false).sizeIn(maxWidth = 236.dp, maxHeight = 236.dp).aspectRatio(1f, matchHeightConstraintsFirst = true).clickable(source, null, role = Role.Button) {
                 tap()
                 when {
                     phase == Phase.Unopened -> model.act { openDay() }
@@ -125,10 +202,13 @@ private fun DayButton(model: AppModel, phase: Phase) {
                 }
             }.semantics { contentDescription = "Ngày $day. $hint" },
         ) {
-            val r = size.minDimension / 2 - 9.dp.toPx()
-            if (glow.value > 0f) for (i in 1..4) drawCircle(Color(0xFFF2B84B).copy(alpha = 0.09f * glow.value), r + i * 3.2.dp.toPx(), center)
-            ring(center, r - 4.dp.toPx(), 13.dp.toPx(), part, Dye.GREEN, need.size)
-            val inner = (r - 21.dp.toPx()) * (1f - 0.035f * press)
+            // Mọi bề dày co giãn cùng con dấu, lấy cỡ 224 làm chuẩn.
+            val unit = size.minDimension / 224f
+            if (unit * 224f < 24.dp.toPx()) return@Canvas
+            val r = 103f * unit
+            if (glow.value > 0f) for (i in 1..4) drawCircle(Color(0xFFF2B84B).copy(alpha = 0.09f * glow.value), r + i * 3.2f * unit, center)
+            ring(center, r - 4f * unit, 13f * unit, part, Dye.GREEN, need.size)
+            val inner = 82f * unit * (1f - 0.035f * press)
             seal(seals, dye, center, inner)
             // Chữ vẽ theo cỡ con dấu, không theo cỡ chữ của máy, để không tràn ra mép.
             val px = inner / 82f / density / fontScale
@@ -145,7 +225,7 @@ private fun DayButton(model: AppModel, phase: Phase) {
             put(big, 33f)
         }
         Spacer(Modifier.height(6.dp))
-        Label(hint, Type.Label, if (phase == Phase.Unopened || phase is Phase.CatchUp) Ink.Gold else Ink.Soft, maxLines = 2)
+        CapFont(1.12f) { Label(hint, Type.Label, if (wrongClock) Ink.Red else if (phase == Phase.Unopened || phase is Phase.CatchUp) Ink.Gold else Ink.Soft, maxLines = 2, align = TextAlign.Center) }
     }
 }
 
@@ -192,7 +272,6 @@ fun Notice(icon: Icon, title: String, text: String, tone: Tone = Tone.WARN) {
 private fun NowPlate(model: AppModel, phase: Phase) {
     val s = model.game
     val session = s.studySession()
-    val screen = s.session(SessionKind.MAN_HINH)
     val challenge = s.challenge?.takeIf { !it.finished }
     when {
         challenge != null -> Plate(title = "Thử thách ${challenge.type.label}", note = "Ải ${challenge.gate}/${challenge.type.gates}") {
@@ -205,16 +284,9 @@ private fun NowPlate(model: AppModel, phase: Phase) {
             Spacer(Modifier.height(14.dp))
             Key("Mở buổi đang làm", { model.go(if (session.penaltyId != null) Go.PenaltyInfo(session.penaltyId!!) else Go.Study) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.BOOKOPEN)
         }
-        phase == Phase.Unopened -> OpenPlate(model)
+        phase == Phase.Unopened -> Plate(title = "Hôm nay chưa mở hệ thống") { OpenBody(model) }
         phase == Phase.Closed -> ClosedPlate(model)
         else -> NextPlate(model, s.nextUps(model.now))
-    }
-    if (screen != null) {
-        Plate(title = "Đang cắt màn hình") {
-            SessionClock(screen, model.tick)
-            Spacer(Modifier.height(12.dp))
-            Key("Mở hình phạt", { screen.penaltyId?.let { model.open(Page.PenaltyWork(it)) } }, Modifier.fillMaxWidth(), compact = true)
-        }
     }
 }
 
@@ -259,17 +331,16 @@ fun SessionClock(session: Session, tick: Moment) {
     ProgressRail((ms.toFloat() / need).coerceIn(0f, 1f), dye = if (ready) Dye.GREEN else Dye.GOLD)
 }
 
+/** Phần mở ngày, dùng chung cho màn chính và khung việc hôm nay. */
 @Composable
-fun OpenPlate(model: AppModel) {
+fun OpenBody(model: AppModel) {
     val s = model.game
     val now = model.now
     val late = s.overdueMissions(now.date, now.minute)
-    Plate(title = "Hôm nay chưa mở hệ thống") {
-        if (late.isEmpty()) Txt("Mở ngày để nhận nhiệm vụ. Mọi mốc giờ tính theo giờ thật của máy.")
-        else Txt("Mở lúc ${clockText(now.minute)} thì bỏ qua: ${late.joinToString(", ") { it.spoken }}. Các việc này không tính lỗi.")
-        Spacer(Modifier.height(14.dp))
-        Key("Mở ngày ${s.dayNumber(now.date)}", { model.act { openDay() } }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.BOLT)
-    }
+    if (late.isEmpty()) Txt("Mở ngày để nhận nhiệm vụ. Mọi mốc giờ tính theo giờ thật của máy.")
+    else Txt("Mở lúc ${clockText(now.minute)} thì bỏ qua: ${late.joinToString(", ") { it.spoken }}. Các việc này không tính lỗi.")
+    Spacer(Modifier.height(14.dp))
+    Key("Mở ngày ${s.dayNumber(now.date)}", { model.act { openDay() } }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.BOLT)
 }
 
 @Composable
@@ -300,13 +371,15 @@ private val NextUp.icon: Icon
         else -> Icon.MEAL
     }
 
-private fun NextUp.action(s: GameState): String = when {
-    mission == MissionId.HOC || mission == MissionId.MON_PHU -> "Bắt đầu học"
-    mission == MissionId.CAN -> "Ghi cân nặng"
-    mission == MissionId.CUOI_NGAY -> "Tổng kết ngày"
-    mission == null -> "Làm hình phạt"
-    else -> "Check ${title.replaceFirstChar(Char::lowercase)}"
-}
+private val NextUp.action: String
+    get() = when (mission) {
+        null -> "Làm hình phạt"
+        MissionId.HOC, MissionId.MON_PHU -> "Bắt đầu học"
+        MissionId.CAN -> "Ghi cân nặng"
+        MissionId.CUOI_NGAY -> "Tổng kết ngày"
+        MissionId.TIENG_ANH -> "Ghi Tiếng Anh"
+        else -> "Ghi ${mission?.meal?.spoken ?: "vận động"}"
+    }
 
 @Composable
 private fun NextPlate(model: AppModel, list: List<NextUp>) {
@@ -330,9 +403,10 @@ private fun NextPlate(model: AppModel, list: List<NextUp>) {
         if (nightEarly) {
             Txt("Mọi việc đã xong. Tổng kết mở từ ${clockText(model.game.nightOpensAt(model.today))}.", Type.Body)
         } else {
-            Key(first.action(model.game), { model.go(first.go) }, Modifier.fillMaxWidth(), if (first.state == NextUp.State.SOON) Finish.OAK else Finish.GOLD, first.icon)
+            Key(first.action, { model.go(first.go) }, Modifier.fillMaxWidth(), if (first.state == NextUp.State.SOON) Finish.OAK else Finish.GOLD, first.icon)
         }
-        val more = list.drop(1).filter { it.state != NextUp.State.SOON }.take(2)
+        // Việc khác cũng làm được ngay. Hình phạt thì đã có chỗ riêng ở màn Nhiệm vụ. Máy thấp thì để chỗ cho dấu sáp.
+        val more = if (LocalTight.current || LocalTall.current < 700f) emptyList() else list.drop(1).filter { it.state != NextUp.State.SOON && it.mission != null }.take(2)
         if (more.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             KeyRow { more.forEach { up -> Key(up.title, { model.go(up.go) }, compact = true, icon = up.icon) } }
@@ -344,29 +418,28 @@ private fun NextPlate(model: AppModel, list: List<NextUp>) {
 // Ngày cũ chưa tổng kết, khoảng trống
 // ---------------------------------------------------------------------------
 
+internal val Phase.CatchUp.head: String get() = "Chưa tổng kết ${date.weekdayText()} ${date.dayMonth()}"
+
+/** Phần tổng kết bù, dùng chung cho màn chính và khung việc hôm nay. */
 @Composable
-private fun CatchUpPlate(model: AppModel, p: Phase.CatchUp) {
-    Plate(title = "Chưa tổng kết ${p.date.weekdayText()} ${p.date.dayMonth()}") {
-        Txt(
-            (if (p.late) "Đã quá hạn 23:59 nên tính thêm 1 lỗi bỏ check cuối ngày. " else "") +
-                "Tổng kết ngày này trước, rồi mới check được việc hôm nay." + if (p.left > 1) " Còn ${p.left} ngày cần tổng kết." else "",
-        )
-        Spacer(Modifier.height(14.dp))
-        Key("Tổng kết ngày ${p.date.dayMonth()}", { model.open(Page.Night) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MOON)
-    }
+fun CatchUpBody(model: AppModel, p: Phase.CatchUp) {
+    Txt(
+        (if (p.late) "Đã quá hạn 23:59 nên tính thêm 1 lỗi. " else "") +
+            "Tổng kết ngày này trước, rồi mới ghi được việc hôm nay." + if (p.left > 1) " Còn ${p.left} ngày cần tổng kết." else "",
+    )
+    Spacer(Modifier.height(14.dp))
+    Key("Tổng kết ngày ${p.date.dayMonth()}", { model.open(Page.Night) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.MOON)
 }
 
 @Composable
 private fun GapPlate(model: AppModel, p: Phase.Gap) {
     val last = p.from.plusDays(p.days - 1L)
     Plate(title = "${p.days} ngày liền không có ghi nhận") {
-        Txt("Từ ${p.from.dayMonth()} đến ${last.dayMonth()}. Những ngày đó bạn có chơi không?")
+        Txt("Từ ${p.from.dayMonth()} đến ${last.dayMonth()} bạn có chơi không? Không chơi thì hạn phạt dời lại, không tính lỗi. Có chơi mà quên ghi thì tổng kết bù, mỗi ngày thêm 1 lỗi.")
         Spacer(Modifier.height(14.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Key("Không chơi, tạm dừng", { model.act { answerGap(false) } }, Modifier.fillMaxWidth(), Finish.GOLD)
-            Txt("Hạn phạt dời lại ${p.days} ngày, không tính lỗi. Ngày vẫn đếm tiếp.", Type.Small, Ink.Soft)
-            Key("Có chơi, quên ghi", { model.act { answerGap(true) } }, Modifier.fillMaxWidth())
-            Txt("Tổng kết bù từng ngày, mỗi ngày thêm 1 lỗi.", Type.Small, Ink.Soft)
+        KeyRow {
+            Key("Không chơi", { model.act { answerGap(false) } }, finish = Finish.GOLD)
+            Key("Có chơi", { model.act { answerGap(true) } })
         }
     }
 }

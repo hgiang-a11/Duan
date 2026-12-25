@@ -4,19 +4,20 @@ App Android chạy đúng hai file cấu hình `luatvalich.txt` (luật và lị
 Giao diện kiểu trung cổ: khung gỗ, giấy da, túi da, dấu sáp.
 
 - Android 8 trở lên. Dữ liệu chỉ nằm trên điện thoại.
-- App chạy được không cần mạng. Quyền mạng chỉ dùng khi người chơi nhờ Claude đọc bữa ăn hoặc kiểm tra khóa.
-- Cài đè được lên bản 3.0.0, 4.0.0 và 4.1.0, giữ nguyên điểm. Cài song song được với bản HeThong 2.0 cũ (khác tên gói).
+- App chạy được không cần mạng. Quyền mạng chỉ dùng khi người chơi nhờ Claude đo món ăn hoặc kiểm tra khóa.
+- Cài đè được lên mọi bản từ 3.0.0 tới 4.2.0, giữ nguyên điểm. Cài song song được với bản HeThong 2.0 cũ (khác tên gói).
 
 ## Dùng app
 
 1. Mở app, chọn **Bắt đầu chơi**, hoặc **Chơi tiếp từ dự án chat** rồi dán dòng TỔNG KẾT mới nhất để mang XP, chỉ số, vật phẩm sang.
-2. Dấu sáp ở giữa thanh dưới mở màn chính, có nút ngày. Mỗi sáng bấm **Mở ngày**. Ngày đếm mãi từ ngày bắt đầu, không có hạn cuối.
-3. **Nhiệm vụ**: các việc trong ngày và các hình phạt đang chờ. Toán và lập trình nhập đáp số ngay trong app. Các môn khác và Tiếng Anh cần 1 ảnh chụp hôm nay.
-4. **Túi**: ô trang bị, chỉ số, thanh kinh nghiệm và các ô đồ (thẻ, rương thưởng, trang bị), bấm vào thì hiện công dụng và nút dùng. Nút **Hiệu ứng** cho xem hiệu ứng tốt và xấu của món đang mặc.
-5. Tối bấm **Check cuối ngày** để chốt điểm, quay thẻ thưởng hoặc rút hình phạt.
-6. **Xếp hạng**: tấm bảng gắn biển tên của mọi người theo điểm, ba hạng đầu là biển vàng, bạc, đồng. Chạm vào một biển thì hiện hồ sơ của người đó. Người chơi ảo không có ID và không kết bạn được.
-7. **Kết bạn**: nhờ bạn mở Hồ sơ, bấm **Gửi ID**, rồi dán cả tin nhắn đó vào ô tìm. Gõ tên hoặc ID thì tìm trong những bạn đã thêm.
-8. Nút hồ sơ luôn ở góc phải trên: ảnh đại diện (tải từ máy lên hoặc chọn hình có sẵn), tên, tuổi, nghề nghiệp, cấp, ID. Trong đó có Cài đặt: nhắc giờ, lịch, khóa AI, sao lưu và **Reset**.
+2. Dấu sáp ở giữa thanh dưới mở màn chính, có nút ngày và đúng một ô cho việc nên làm ngay, không có phần cuộn. Mỗi sáng bấm **Mở ngày**. Ngày đếm mãi từ ngày bắt đầu, không có hạn cuối.
+3. **Nhiệm vụ**: một khung gồm calo đã ăn và các việc trong ngày. Phím **Phạt** ở góc phải khung mở các hình phạt đang chờ và Vùng trừng phạt. Toán và lập trình nhập đáp số ngay trong app. Các môn khác và Tiếng Anh cần 1 ảnh chụp hôm nay.
+4. **Ghi bữa ăn**: bấm **Menu** để chọn nhiều món một lần kèm số lượng (1 chén cơm, 1 trứng gà…), hoặc gõ món. Món mỗi nơi nấu một khác (phở, bún, xôi, cơm phần…) thì bấm **Chụp món** để Claude đo, đo xong món đó nằm luôn trong Menu ở nhóm Món quen. Không bật **Giờ ăn** thì lấy đúng lúc bấm **Ghi nhận**.
+5. **Túi**: ô trang bị, chỉ số, thanh kinh nghiệm và các ô đồ (thẻ, rương thưởng, trang bị), bấm vào thì hiện công dụng và nút dùng. Nút **Hiệu ứng** cho xem hiệu ứng tốt và xấu của món đang mặc.
+6. Tối bấm **Tổng kết cuối ngày** để chốt điểm, quay thẻ thưởng hoặc rút hình phạt.
+7. **Xếp hạng**: tấm bảng gắn biển tên của mọi người theo điểm, ba hạng đầu là biển vàng, bạc, đồng. Chạm vào một biển thì hiện hồ sơ của người đó. Người chơi ảo không có ID và không kết bạn được.
+8. **Kết bạn**: nhờ bạn mở Hồ sơ, bấm **Gửi ID**, rồi dán cả tin nhắn đó vào ô tìm. Gõ tên hoặc ID thì tìm trong những bạn đã thêm.
+9. Nút hồ sơ luôn ở góc phải trên: ảnh đại diện (tải từ máy lên hoặc chọn hình có sẵn), tên, tuổi, nghề nghiệp, cấp, ID. Trong đó có Cài đặt: nhắc giờ, sức khỏe (báo ốm), lịch và cân nặng, khóa AI, sao lưu và **Reset**.
 
 Mục con nào cũng mở trong một khung giữa màn hình. Chạm ra ngoài khung, bấm dấu X hoặc nút quay lại của máy thì đóng.
 
@@ -35,11 +36,11 @@ Số liệu của luật nằm ở `core/.../Catalog.kt`, lịch theo thứ ở 
 
 ## Những chỗ luật chưa ghi rõ, app hiểu như sau
 
-- Bữa ăn tính theo món đã chọn, món gõ chữ hoặc số kcal nhập thẳng. Có khóa AI thì Claude đọc ảnh hoặc lời kể, người chơi xem lại rồi mới check.
+- Bữa ăn tính theo món đếm được trong Menu, món gõ chữ, hoặc món Claude đo từ ảnh. Người chơi xem lại rồi mới ghi nhận. Chưa có khóa AI hoặc mất mạng thì món chung chung được tạm tính theo bảng.
   Toán và lập trình chấm bằng đáp số nhập trong app, không đòi ảnh bài giải. Bài của lớp thì tự chấm từng bài rồi nộp ảnh.
-- Đúng giờ (+5 XP): bữa ăn trong khung hoặc lệch tối đa 30 phút; học, môn phụ, vận động, check cuối ngày lệch tối đa 60 phút.
+- Đúng giờ (+5 XP): bữa ăn trong khung hoặc lệch tối đa 30 phút; học, môn phụ, vận động, tổng kết cuối ngày lệch tối đa 60 phút.
 - Mở ngày muộn: việc đã qua giờ được bỏ qua, không tính lỗi.
-- Bấm xong học khi chưa đủ 30 phút: lần đầu nhắc, lần hai mới tính là check giả. Ảnh trùng cũng vậy.
+- Bấm xong học khi chưa đủ 30 phút: lần đầu nhắc, lần hai mới tính là khai gian. Ảnh trùng cũng vậy.
 - Tổng kết mở từ 60 phút trước giờ dự kiến tới 23:59; hôm sau mới chốt thì thêm 1 lỗi.
 - Ngày có lỗi: số hình phạt = số lỗi + chuỗi ngày lỗi (tối đa 3).
 - App không bao giờ tự reset. Những lỗi trước đây bắt chơi lại từ đầu nay mở Vùng trừng phạt.

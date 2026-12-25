@@ -209,7 +209,7 @@ class DayTest {
         assertEquals("Mới 10 phút. Làm tiếp, gửi lại sau 08:30.", early.title)
         assertEquals(100, play.state.xp)
         val again = play.at(d, "08:20") { finishStudy(newPhoto()) }
-        assertEquals("CHECK GIẢ", again.title)
+        assertEquals("KHAI GIAN", again.title)
         assertEquals(70, play.state.xp)
         // Lần 3 trong cùng buổi chỉ nhắc, không phạt chồng.
         play.at(d, "08:25") { finishStudy(newPhoto()) }
@@ -222,9 +222,9 @@ class DayTest {
         play.at(d, "19:10") { checkMove(MoveKind.NHE, "đi bộ", 12) }
         play.at(d, "22:03") { closeDay(today) }
         val report = play.state.lastReport!!
-        assertEquals(listOf("check giả", "check giả"), report.faults.map { it.text })
+        assertEquals(listOf("khai gian", "khai gian"), report.faults.map { it.text })
         assertNotNull(play.state.zone)
-        assertEquals(listOf("có check giả"), play.state.zone!!.reasons)
+        assertEquals(listOf("có khai gian"), play.state.zone!!.reasons)
         assertEquals(2, report.cards.size)
     }
 
@@ -237,7 +237,7 @@ class DayTest {
         // Ảnh chụp lại màn hình: mã băm khác nhưng vân nhìn lệch 1 bit.
         assertFalse(play.at(d, "08:41") { finishStudy(listOf("khac|00ff00ff00ff00fe")) }.accepted)
         assertEquals(0, play.record(d).fakeChecks)
-        assertEquals("CHECK GIẢ", play.at(d, "08:42") { finishStudy(listOf("cu|1234")) }.title)
+        assertEquals("KHAI GIAN", play.at(d, "08:42") { finishStudy(listOf("cu|1234")) }.title)
         assertTrue(play.at(d, "08:43") { finishStudy(listOf("moi|0f0f0f0f0f0f0f0f")) }.accepted)
     }
 

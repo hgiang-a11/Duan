@@ -38,7 +38,9 @@ fun GameState.nightText(r: NightReport): String {
         if (card.overCap) "☐ Phạt mới — Hình phạt ${card.number}: vượt trần ngày, đổi thành −${-Rules.XP_OVER_CAP} XP"
         else "☐ Phạt mới — Hình phạt ${card.number}: $text (hạn 23:59 $due)" + if (i == 0) r.drawText()?.let { " · $it" }.orEmpty() else ""
     }
-    val missions = "Nhiệm vụ:\n" + (r.lines.map { Mission(it.id, it.mark, it.title, it.detail, it.required).line } + fresh).joinToString("\n")
+    // Bảng chữ này gửi về dự án chat nên giữ đúng từ của mục 15, khác chữ trên màn hình.
+    fun ReportLine.old() = Mission(id, mark, if (id == MissionId.CUOI_NGAY) "Check cuối ngày" else title, detail.replace(" calo", " kcal"), required).line
+    val missions = "Nhiệm vụ:\n" + (r.lines.map { it.old() } + fresh).joinToString("\n")
     val faults = if (r.faults.isEmpty()) "0 lỗi" else "${r.faults.size} lỗi (${r.faults.joinToString(", ") { it.text }})"
     val result = buildList {
         add("Kết quả: $faults · chuỗi lỗi ${r.faultStreak} · chuỗi hoàn hảo ${r.perfectStreak} · hạng ${r.place}/${r.players}")

@@ -67,7 +67,7 @@ fun MoveSheet(model: AppModel, ask: Sheet.Move) {
             Txt("Số phút", Type.Body, Ink.Text, Modifier.weight(1f))
             Stepper(minutes, { minutes = it }, 5..300, step = 5, text = { "$it phút" }, describe = "5 phút")
         }
-        Key("Check vận động", {
+        Key("Ghi nhận", {
             val reply = model.act { checkMove(kind, text, minutes) }
             if (reply.lines.isNotEmpty()) model.sheet = null
         }, Modifier.fillMaxWidth(), if (day.workout != null) Finish.OAK else Finish.GOLD, Icon.CHECK)
@@ -136,7 +136,7 @@ fun WorkoutPage(model: AppModel) {
         },
     ) {
         val rec = s.recordOrPreview(model.today)
-        if (rec.sick != null || rec.unwell) Notice(Icon.SICK, "Hôm nay nghỉ tập", "Đã báo ốm hoặc không khỏe. Khỏe lại rồi tập tiếp.", Tone.BAD)
+        if (rec.sick != null || rec.unwell) Notice(Icon.SICK, "Hôm nay nghỉ tập", "Đã báo ốm hoặc không khỏe. Khỏe lại thì vào Cài đặt, mục Sức khỏe.", Tone.BAD)
         s.eatingAdvice(model.now)?.let { Notice(Icon.MEAL, "Trước khi tập", it) }
         if (done == 0) Choices(WorkoutPlan.entries, plan, { it.title }, { run.reset(it) })
         Plate(title = "Khởi động 5 phút") {
@@ -245,7 +245,7 @@ fun DeferSheet(model: AppModel, ask: Sheet.Defer) {
     SheetFrame("Thẻ hoãn", if (cards > 0) "Đang có $cards" else "Đã dùng hết", lead = { ThingLead(Item.HOAN.thing) }) {
         Txt("Dời 1 việc sang mai, không tính lỗi hôm nay. Mai phải làm, không hoãn tiếp được.", Type.Body, Ink.Text)
         if (list.isEmpty()) {
-            Empty("Không còn việc nào hoãn được. Bữa ăn và check cuối ngày không hoãn được.")
+            Empty("Không còn việc nào hoãn được. Bữa ăn và tổng kết cuối ngày không hoãn được.")
             return@SheetFrame
         }
         Choices(list.map { it.id }, pick, { id -> list.first { it.id == id }.title }, { pick = it })
@@ -263,15 +263,18 @@ fun DeferSheet(model: AppModel, ask: Sheet.Defer) {
 @Composable
 fun SickSheet(model: AppModel) {
     var text by remember { mutableStateOf("") }
-    SheetFrame("Hôm nay không khỏe") {
-        Plate(title = "Ốm") {
+    val rec = model.game.recordOrPreview(model.today)
+    val down = rec.sick != null || rec.unwell
+    SheetFrame("Sức khỏe", if (rec.sick != null) "Hôm nay đang nghỉ ốm" else if (down) "Hôm nay đang dừng việc thể lực" else "Hôm nay không khỏe thì báo ở đây") {
+        if (down) Key("Đã khỏe lại", { model.act { recover() }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.GREEN, Icon.CHECK)
+        if (rec.sick == null) Plate(title = "Ốm") {
             Txt("Chỉ giữ ăn uống với 80% mục tiêu, còn lại nghỉ và không tính lỗi. Hình phạt dời sang mai, không nhân đôi.")
             Spacer(Modifier.height(12.dp))
             Field(text, { text = it.take(80) }, Modifier.fillMaxWidth(), "sốt, đau bụng...")
             Spacer(Modifier.height(12.dp))
             Key("Báo ốm hôm nay", { model.act { reportSick(text) }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.SICK)
         }
-        Plate(title = "Chóng mặt hoặc đau khớp") {
+        if (!down) Plate(title = "Chóng mặt hoặc đau khớp") {
             Txt("Dừng mọi việc thể lực hôm nay, các việc khác vẫn tính như thường.")
             Spacer(Modifier.height(12.dp))
             Key("Dừng việc thể lực", { model.act { reportUnwell() }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.OAK, Icon.WARN)

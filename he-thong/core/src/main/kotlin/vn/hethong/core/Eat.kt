@@ -3,7 +3,7 @@ package vn.hethong.core
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** Bữa gần giờ nhất trong lịch hôm nay mà chưa check: dùng khi gõ "check ăn" không nói bữa. */
+/** Bữa gần giờ nhất trong lịch hôm nay mà chưa ghi. */
 fun GameState.nearestMeal(now: Moment): Meal {
     val rec = recordOrPreview(now.date)
     fun gap(m: Meal): Int {
@@ -25,13 +25,13 @@ fun mealVerdict(kcal: Int, target: Int): MealVerdict = when {
 }
 
 /**
- * Check ăn (mục 7.3). [at] là giờ đã ăn nếu báo muộn. Check lại cùng một bữa thì thay số cũ,
+ * Ghi một bữa (mục 7.3). [at] là giờ ăn do người chơi chọn, null là ăn đúng lúc này. Ghi lại cùng một bữa thì thay số cũ,
  * XP và chỉ số được tính lại chứ không cộng thêm lần nữa.
  */
 fun Game.checkMeal(meal: Meal, kcal: Int, text: String, protein: Boolean, at: Int? = null): Reply {
     refuse()?.let { return it }
-    if (kcal <= 0) return Reply(Tone.WARN, "Chưa có món nào", "Chọn món hoặc nhập số calo ước lượng.")
-    if (at != null && at > now.minute) return Reply(Tone.WARN, "Giờ ăn ${clockText(at)} chưa tới", "Ăn xong rồi check.")
+    if (kcal <= 0) return Reply(Tone.WARN, "Chưa có món nào", "Chọn món trong Menu, gõ tên món, hoặc chụp cho Claude đo.")
+    if (at != null && at > now.minute) return Reply(Tone.WARN, "Giờ ăn ${clockText(at)} chưa tới", "Ăn xong rồi hãy ghi.")
     val before = rec
     val old = before.meals[meal]
     val target = before.mealTarget(meal)
@@ -77,28 +77,28 @@ fun Game.checkMeal(meal: Meal, kcal: Int, text: String, protein: Boolean, at: In
     val missing = target - kcal
     val head = when {
         hide -> "${meal.spoken.replaceFirstChar { it.uppercase() }}: ${verdict?.label ?: "ĐÃ GHI"}"
-        else -> "${meal.spoken.replaceFirstChar { it.uppercase() }}: ${verdict?.label ?: "ĐÃ GHI"} — ~${kcal.grouped()} kcal (${Foods.rangeText(kcal)}) / $target"
+        else -> "${meal.spoken.replaceFirstChar { it.uppercase() }}: ${verdict?.label ?: "ĐÃ GHI"} — ~${kcal.grouped()} calo (${Foods.rangeText(kcal)}) / $target"
     }
     return Reply(
         if (verdict == MealVerdict.CHUA_DAT) Tone.WARN else Tone.OK, head,
         text,
         gainLine(xp, Stats(strength = strength)),
         if (verdict == MealVerdict.DAT || verdict == null || hide) null
-        else "Còn thiếu khoảng ${missing.grouped()} kcal, bù ở ${left.firstOrNull()?.spoken ?: "bữa sau"}.",
+        else "Còn thiếu khoảng ${missing.grouped()} calo, bù ở ${left.firstOrNull()?.spoken ?: "bữa sau"}.",
         if (meal.main && !protein) "Bữa này chưa có món đạm. Bữa sau thêm trứng, thịt, cá, đậu phụ hoặc sữa." else null,
-        (if (hide) "" else "Hôm nay: ${after.eaten.grouped()}/${after.kcalTarget.grouped()} kcal · ") +
+        (if (hide) "" else "Hôm nay: ${after.eaten.grouped()}/${after.kcalTarget.grouped()} calo · ") +
             if (left.isEmpty()) "Đã đủ các bữa" else "Còn: ${left.joinToString(", ") { it.shortLabel }}",
     )
 }
 
-/** Xóa một lần check ăn ghi nhầm. */
+/** Xóa một bữa ghi nhầm. */
 fun Game.undoMeal(meal: Meal): Reply {
     refuse()?.let { return it }
-    val old = rec.meals[meal] ?: return Reply(Tone.INFO, "Bữa này chưa check")
+    val old = rec.meals[meal] ?: return Reply(Tone.INFO, "Bữa này chưa ghi")
     edit(today) { it.copy(meals = it.meals - meal) }
     gain(-old.xp, Stats(strength = -old.strength))
     log("xóa check ${meal.label.lowercase()} | ghi nhầm")
-    return Reply(Tone.INFO, "Đã xóa check ${meal.spoken}")
+    return Reply(Tone.INFO, "Đã xóa lần ghi ${meal.spoken}")
 }
 
 /** Bữa bù trước khi ngủ cho ngày thiếu năng lượng (mục 12.5): không phải hình phạt, không đổi kết quả tổng kết. */
@@ -107,17 +107,17 @@ fun Game.checkExtra(kcal: Int, text: String): Reply {
     if (record?.report == null || !record.report.underfed) return Reply(Tone.INFO, "Hôm nay không có nhiệm vụ bù")
     edit(today) { it.copy(extraKcal = it.extraKcal + kcal) }
     log("bữa bù trước khi ngủ | $text ~$kcal kcal")
-    return Reply(Tone.OK, "Đã ghi bữa bù ~${kcal.grouped()} kcal", "Ngủ đúng giờ. Mai ăn sáng trong khung ${s.plan.slot(Meal.SANG).text}.")
+    return Reply(Tone.OK, "Đã ghi bữa bù ~${kcal.grouped()} calo", "Ngủ đúng giờ. Mai ăn sáng trong khung ${s.plan.slot(Meal.SANG).text}.")
 }
 
-/** Lưu món quen, hoặc cập nhật số calo của món đã có. */
-fun Game.saveDish(name: String, kcal: Int, protein: Boolean): Reply {
+/** Lưu món quen, hoặc cập nhật số calo của món đã có. [unit] = số calo này tính cho 1 gì: "tô", "đĩa". */
+fun Game.saveDish(name: String, kcal: Int, protein: Boolean, unit: String = ""): Reply {
     val clean = name.trim()
     if (clean.isEmpty() || kcal <= 0) return Reply(Tone.WARN, "Cần tên món và số calo")
     val others = s.dishes.filter { it.name.lowercase() != clean.lowercase() }
     val used = s.dishes.firstOrNull { it.name.lowercase() == clean.lowercase() }?.used ?: 0
-    s = s.copy(dishes = (others + SavedDish(clean, kcal, protein, used)).sortedByDescending { it.used })
-    return Reply(Tone.OK, "Đã lưu món quen: $clean", "$kcal kcal")
+    s = s.copy(dishes = (others + SavedDish(clean, kcal, protein, used, unit.trim())).sortedByDescending { it.used })
+    return Reply(Tone.OK, "Đã lưu món quen: $clean", "$kcal calo")
 }
 
 fun Game.removeDish(name: String) {
@@ -162,7 +162,7 @@ fun Game.weigh(kg: Double): Reply {
         s = s.copy(kcalPlan = s.kcalPlan.copy(pending = adjust))
         advice = when (adjust) {
             KcalAdjust.THEO_BANG -> "Tăng đúng nhịp. Tuần kế tiếp ăn theo bảng."
-            KcalAdjust.CONG_200 -> "Tăng chưa đủ 0,2 kg. Tuần kế tiếp cộng 200 kcal/ngày vào 2 bữa phụ."
+            KcalAdjust.CONG_200 -> "Tăng chưa đủ 0,2 kg. Tuần kế tiếp cộng 200 calo/ngày vào 2 bữa phụ."
             KcalAdjust.GIU_NGUYEN -> "Tăng nhanh hơn 0,7 kg. Tuần kế tiếp giữ mức ăn hiện tại."
         }
     }

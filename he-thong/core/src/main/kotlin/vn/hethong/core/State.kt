@@ -46,7 +46,7 @@ data class MealLog(
     val text: String,
     /** Giờ ăn (phút trong ngày). */
     val at: Int,
-    /** Giờ do người chơi tự ghi, không phải giờ thật lúc check. */
+    /** Giờ do người chơi tự ghi, không phải giờ thật lúc bấm. */
     val selfTimed: Boolean = false,
     val onTime: Boolean = false,
     /** null với bữa phụ. */
@@ -54,7 +54,7 @@ data class MealLog(
     val protein: Boolean = true,
     val xp: Int = 0,
     val strength: Int = 0,
-    /** Có ăn nhưng quên check, khai lại lúc tổng kết: chỉ cộng calo. */
+    /** Có ăn nhưng quên ghi, khai lại lúc tổng kết: chỉ cộng calo. */
     val recalled: Boolean = false,
 )
 
@@ -352,7 +352,14 @@ data class KcalPlan(
 )
 
 @Serializable
-data class SavedDish(val name: String, val kcal: Int, val protein: Boolean = false, val used: Int = 0)
+data class SavedDish(
+    val name: String, val kcal: Int, val protein: Boolean = false, val used: Int = 0,
+    /** Số calo tính cho 1 "tô", "đĩa", "phần 150 g"… Rỗng ở những món lưu từ bản cũ. */
+    val unit: String = "",
+) {
+    /** Cách gọi 1 phần, giống bảng chung: "1 tô phở bò". */
+    val one: String get() = if (unit.isEmpty()) name else "1 $unit ${name.replaceFirstChar(Char::lowercase)}"
+}
 
 @Serializable
 data class Training(

@@ -137,7 +137,7 @@ fun Game.answer(kind: SessionKind, index: Int, text: String?, penaltyId: Int? = 
 fun Game.cancelSession(session: Session): Reply {
     dropSession(session)
     log("hủy buổi | ${session.title}")
-    return Reply(Tone.INFO, "Đã hủy buổi", "Chưa tính lỗi. Còn làm lại được trước khi check cuối ngày.")
+    return Reply(Tone.INFO, "Đã hủy buổi", "Chưa tính lỗi. Còn làm lại được trước khi tổng kết ngày.")
 }
 
 /** Cần ảnh khi nộp không: môn không cố định đáp án, bài của lớp tự chấm, bài sắp đến hạn. */
@@ -162,7 +162,7 @@ fun Game.finishStudy(photos: List<String> = emptyList()): Reply {
         if (session.earlyTries == 0) putSession(session.copy(earlyTries = 1))
         return Reply(
             Tone.WARN, "Mới $minutes phút. Làm tiếp, gửi lại sau $ready.",
-            if (session.earlyTries == 0) "Lần này chưa tính lỗi. Đòi xong sớm lần nữa là check giả." else null,
+            if (session.earlyTries == 0) "Lần này chưa tính lỗi. Đòi xong sớm lần nữa là khai gian." else null,
         )
     }
     if (s.needsPhoto(session)) {
@@ -170,7 +170,7 @@ fun Game.finishStudy(photos: List<String> = emptyList()): Reply {
         if (photos.any { isKnownPhoto(it) }) {
             if (session.photoTries > 0) return fakeCheck("ảnh trùng ảnh cũ trong buổi ${session.title}", "Chụp ảnh mới rồi nộp lại.")
             putSession(session.copy(photoTries = 1))
-            return Reply(Tone.WARN, "Ảnh này đã gửi trước đây", listOf("Chụp 1 ảnh khác của buổi hôm nay. Gửi ảnh trùng lần nữa là check giả."), needsPhoto = true)
+            return Reply(Tone.WARN, "Ảnh này đã gửi trước đây", listOf("Chụp 1 ảnh khác của buổi hôm nay. Gửi ảnh trùng lần nữa là khai gian."), needsPhoto = true)
         }
     }
     val graded = session.exercises.isNotEmpty()
@@ -273,7 +273,7 @@ fun Game.answerQuick(mission: MissionId, answer: String): Reply {
     else Reply(Tone.INFO, "Chưa đúng", "Không mất gì. Xem lại phần này trong giáo trình.")
 }
 
-/** Check Tiếng Anh: 15 phút trên app, hoặc lớp trực tuyến Thứ 2, Thứ 3 (mục 8.1). */
+/** Ghi Tiếng Anh: 15 phút trên app, hoặc lớp trực tuyến Thứ 2, Thứ 3 (mục 8.1). */
 fun Game.checkEnglish(photos: List<String>, online: Boolean = false): Reply {
     refuse()?.let { return it }
     val day = s.plan.day(today)
@@ -323,7 +323,7 @@ fun Game.setDeadline(subject: Subject?): Reply {
 }
 
 // ---------------------------------------------------------------------------
-// Ảnh và check giả (mục 10)
+// Ảnh và khai gian (mục 10)
 // ---------------------------------------------------------------------------
 
 /**
@@ -347,7 +347,7 @@ internal fun Game.rememberPhotos(photos: List<String>) {
     s = s.copy(photoPrints = s.photoPrints + photos)
 }
 
-/** Kiểm tra ảnh cho các check không có buổi bấm giờ. null nghĩa là dùng được (và đã ghi nhớ dấu vân). */
+/** Kiểm tra ảnh cho các việc không có buổi bấm giờ. null nghĩa là dùng được (và đã ghi nhớ dấu vân). */
 internal fun Game.checkPhotos(photos: List<String>, what: String): Reply? {
     if (!s.options.requirePhoto && photos.isEmpty()) return null
     if (photos.isEmpty()) return Reply(Tone.WARN, "Cần 1 ảnh", listOf(what.replaceFirstChar { it.uppercase() } + "."), needsPhoto = true)
@@ -356,13 +356,13 @@ internal fun Game.checkPhotos(photos: List<String>, what: String): Reply? {
     return null
 }
 
-/** Check giả = 2 lỗi, −30 XP, mở Vùng trừng phạt. */
+/** Khai gian = 2 lỗi, −30 XP, mở Vùng trừng phạt. */
 internal fun Game.fakeCheck(why: String, next: String): Reply {
     edit(today) { it.copy(fakeChecks = it.fakeChecks + 1) }
     lose(-Rules.XP_FAKE)
     log("check giả | $why | 2 lỗi | −${-Rules.XP_FAKE} XP | mở Vùng trừng phạt")
     return Reply(
-        Tone.BAD, "CHECK GIẢ", "Lý do: $why.",
+        Tone.BAD, "KHAI GIAN", "Lý do: $why.",
         "2 lỗi · −${-Rules.XP_FAKE} XP · mở Vùng trừng phạt khi tổng kết",
         if (s.xp == 0) "XP đã về 0: mở Vùng trừng phạt khi tổng kết." else null,
         next,

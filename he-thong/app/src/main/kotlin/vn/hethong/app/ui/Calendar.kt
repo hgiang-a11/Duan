@@ -262,7 +262,7 @@ private fun DayDetails(s: GameState, date: LocalDate) {
     val rec = s.record(date) ?: return
     Pocket(Modifier.fillMaxWidth()) {
         rec.meals.toSortedMap().forEach { (meal, log) ->
-            Txt("${meal.label}: ${log.text}" + if (s.options.hideKcal) "" else " · ~${log.kcal.grouped()} kcal", Type.Body)
+            Txt("${meal.label}: ${log.text}" + if (s.options.hideKcal) "" else " · ~${log.kcal.grouped()} calo", Type.Body)
         }
         listOfNotNull(rec.study, rec.english, rec.side, rec.media).forEach { l ->
             Txt("Học ${l.subject.label}${if (l.topic.isNotEmpty() && l.subject.label != l.topic) " – ${l.topic}" else ""}" + if (l.minutes > 0) " · ${l.minutes} phút" else "", Type.Body)

@@ -38,6 +38,8 @@ sealed interface Page {
     data object LessonResult : Page
     data object Workout : Page
     data class PenaltyWork(val id: Int) : Page
+    /** Các hình phạt đang chờ và Vùng trừng phạt, mở từ góc phải khung nhiệm vụ. */
+    data object Punish : Page
     data object Night : Page
     /** [fresh] = vừa chốt xong: chạy đủ hiệu ứng dập dấu, quay số, lật thẻ. */
     data class Report(val report: NightReport, val fresh: Boolean = false) : Page
@@ -60,7 +62,9 @@ sealed interface Page {
 
 /** Mục con mở trong khung giữa màn hình, nằm trên mọi trang. */
 sealed interface Sheet {
-    data class Eat(val meal: Meal, val text: String = "", val at: Int? = null) : Sheet
+    data class Eat(val meal: Meal) : Sheet
+    /** Mọi món đếm được, chọn nhiều món một lần. [from] là bữa đang ghi, đóng lại thì về đó. */
+    data class FoodMenu(val from: Sheet) : Sheet
     /** Ăn bù trước khi ngủ, sau khi đã tổng kết. */
     data object Extra : Sheet
     data class StartStudy(val kind: SessionKind, val mission: MissionId? = null) : Sheet
@@ -106,6 +110,7 @@ class AppModel(
     private var nextNews = 0
     val photos = mutableStateMapOf<String, List<Photo>>()
     val workout = WorkoutRun()
+    private val drafts = HashMap<String, MealDraft>()
 
     /** Cấp vừa đạt, để hiện màn lên cấp. */
     var levelUp: Int? by mutableStateOf(null)
@@ -194,6 +199,7 @@ class AppModel(
         tab = Tab.HOME
         pages.clear()
         sheet = null
+        drafts.clear()
         wake()
     }
 
@@ -237,7 +243,7 @@ class AppModel(
 
     fun back() {
         if (levelUp != null) levelUp = null
-        else if (sheet != null) sheet = null
+        else if (sheet != null) closeSheet()
         else if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
         else tab = Tab.HOME
     }
@@ -247,6 +253,9 @@ class AppModel(
     fun close(page: Page) {
         pages.remove(page)
     }
+
+    /** Đóng mục con đang mở. Đang ở Menu thì về bữa đang ghi. */
+    fun closeSheet() { sheet = (sheet as? Sheet.FoodMenu)?.from }
 
     /** Đóng khung đang mở cùng mọi trang nằm dưới nó. */
     fun closePages() {
@@ -260,7 +269,7 @@ class AppModel(
     /** Mở đúng màn cho một việc. */
     fun go(to: Go) {
         when (to) {
-            is Go.Eat -> sheet = Sheet.Eat(to.meal, to.text, to.at)
+            is Go.Eat -> sheet = Sheet.Eat(to.meal)
             Go.Study -> if (game.studySession() != null) open(Page.Study) else sheet = Sheet.StartStudy(SessionKind.HOC)
             Go.Side -> if (game.studySession() != null) open(Page.Study) else sheet = Sheet.StartStudy(SessionKind.MON_PHU)
             is Go.Carried -> if (game.studySession() != null) open(Page.Study) else sheet = Sheet.StartStudy(SessionKind.HOAN, to.mission)
@@ -282,6 +291,9 @@ class AppModel(
         pages.clear()
         tab = next
     }
+
+    /** Bữa đang ghi dở của [from] trong hôm nay: đóng khung rồi mở lại vẫn còn. */
+    fun draft(from: Sheet): MealDraft = drafts.getOrPut("$today ${(from as? Sheet.Eat)?.meal ?: "BU"}") { MealDraft() }
 
     // --- ảnh, file -----------------------------------------------------------
 

@@ -84,13 +84,13 @@ fun GameState.waitTargets(now: Moment): List<Pair<WaitTarget, String>> = buildLi
         }
         if (rec.moveXp == 0) frame(MissionId.VAN_DONG, day.move.end + Rules.ON_TIME_MINUTES, "Khung đúng giờ vận động")
         if (hasSide(now.date) && rec.side == null && session(SessionKind.MON_PHU) == null) frame(MissionId.MON_PHU, day.side!!.start + Rules.ON_TIME_MINUTES, "Khung đúng giờ môn phụ")
-        add(WaitTarget.NightCheck to "Hạn check cuối ngày (${clockText(1439 + (rec.grace[MissionId.CUOI_NGAY] ?: 0))})")
+        add(WaitTarget.NightCheck to "Hạn tổng kết cuối ngày (${clockText(1439 + (rec.grace[MissionId.CUOI_NGAY] ?: 0))})")
     }
-    // Sau nửa đêm chưa quá 5 phút: vẫn cứu được check cuối ngày hôm qua.
+    // Sau nửa đêm chưa quá 5 phút: vẫn cứu được hạn tổng kết hôm qua.
     val yesterday = now.date.minusDays(1)
     val old = record(yesterday)
     if (yesterday >= cycle.startDate && old != null && !old.closed && now.epochMs < nightDeadline(yesterday) + late) {
-        add(WaitTarget.NightCheck to "Hạn check cuối ngày ${yesterday.dayMonth()}")
+        add(WaitTarget.NightCheck to "Hạn tổng kết ngày ${yesterday.dayMonth()}")
     }
 }
 
@@ -117,7 +117,7 @@ fun Game.useWait(target: WaitTarget): Reply {
         WaitTarget.NightCheck -> {
             val date = if (s.record(today)?.openedAt != null) today else today.minusDays(1)
             edit(date) { it.copy(grace = it.grace + (MissionId.CUOI_NGAY to (it.grace[MissionId.CUOI_NGAY] ?: 0) + 5)) }
-            "hạn check cuối ngày ${date.dayMonth()} lùi đến ${clockText(1439 + (s.record(date)!!.grace[MissionId.CUOI_NGAY] ?: 0))}"
+            "hạn tổng kết ngày ${date.dayMonth()} lùi đến ${clockText(1439 + (s.record(date)!!.grace[MissionId.CUOI_NGAY] ?: 0))}"
         }
     }
     log("dùng vật phẩm | Thẻ chờ đợi: $result | còn: ${s.itemsLogText()}")

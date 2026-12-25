@@ -2,13 +2,13 @@ package vn.hethong.core
 
 import java.time.LocalDate
 
-/** Bữa chính chưa check: có ăn mà quên check, hay không ăn. */
+/** Bữa chính chưa ghi: có ăn mà quên ghi, hay không ăn. */
 data class MealAnswer(val ate: Boolean, val kcal: Int = 0, val text: String = "", val protein: Boolean = true)
 
 /** Câu trả lời lúc tổng kết cho các việc chưa rõ (mục 12.7). */
 data class NightAnswers(
     val meals: Map<Meal, MealAnswer> = emptyMap(),
-    /** Học chính chưa check: thật ra có học không. */
+    /** Học chính chưa ghi: thật ra có học không. */
     val studied: Boolean? = null,
     val studyText: String = "",
 )
@@ -26,7 +26,7 @@ fun GameState.nightQuestions(date: LocalDate): NightQuestions {
     return NightQuestions(meals, study)
 }
 
-/** Giờ sớm nhất được check cuối ngày: 60 phút trước giờ dự kiến. */
+/** Giờ sớm nhất được tổng kết ngày: 60 phút trước giờ dự kiến. */
 fun GameState.nightOpensAt(date: LocalDate): Int = plan.day(date).nightCheck - Rules.ON_TIME_MINUTES
 
 /** Chưa đến lúc hoặc không phải lúc tổng kết ngày này. null = được. */
@@ -47,13 +47,13 @@ fun GameState.previewNight(date: LocalDate, answers: NightAnswers, now: Moment):
     return game.s.lastReport?.takeIf { it.date == date.toString() }
 }
 
-/** Check cuối ngày: tổng kết, phạt, thưởng (mục 12). */
+/** Tổng kết cuối ngày: chốt điểm, phạt, thưởng (mục 12). */
 fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Reply {
     s.nightBlock(date, now)?.let { return Reply(Tone.INFO, "Chưa tổng kết được", it) }
     val late = phase.let { it is Phase.CatchUp && it.late }
     if (phase is Phase.Unopened) notices += openDay()
     if (s.record(date)?.openedAt == null) {
-        // Cả ngày không có check nào: không có gì được bỏ qua.
+        // Cả ngày không ghi gì: không có gì được bỏ qua.
         if (s.kcalPlan.week != s.cycle.weekOf(date) || s.kcalPlan.cycle != s.cycle.number) syncKcal(date)
         edit(date) { it.copy(kcal = s.kcalPlan.current ?: it.kcal) }
     }
@@ -120,7 +120,7 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
     if (pardoned != null) waive(pardoned.id)
     val zoneReasons = buildList {
         if (faults.size >= 4) add("${faults.size} lỗi trong 1 ngày")
-        if (before.fakeChecks > 0) add("có check giả")
+        if (before.fakeChecks > 0) add("có khai gian")
         if (faults.isNotEmpty() && faultStreak >= 3) add("$faultStreak ngày có lỗi liên tiếp")
         if (s.recordOrPreview(date).wiped) add("XP bị trừ về 0")
         addAll(heavy)
@@ -145,7 +145,7 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
         perfectStreak = perfectStreak, faultStreak = faultStreak, place = s.place, players = s.players,
         underfed = !record.fed && record.kcalTarget > 0,
         lines = lines.map { ReportLine(it.id, it.mark, it.title, it.detail, it.required, carried = it.carried != null) } +
-            ReportLine(MissionId.CUOI_NGAY, if (late) Mark.MISSED else Mark.DONE, "Check cuối ngày", if (late) "tổng kết bù" else ""),
+            ReportLine(MissionId.CUOI_NGAY, if (late) Mark.MISSED else Mark.DONE, "Tổng kết cuối ngày", if (late) "tổng kết bù" else ""),
         perfect = perfect, health = nightHealth(date),
         rightStreak = s.rightStreak, items = s.items, rewardsWaiting = s.rewardsWaiting,
         cardsDue = if (fresh.isEmpty()) null else due.toString(),
@@ -163,7 +163,7 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
     )
 }
 
-/** Bữa có ăn nhưng quên check: chỉ cộng calo, vẫn 1 lỗi. */
+/** Bữa có ăn nhưng quên ghi: chỉ cộng calo, vẫn 1 lỗi. */
 private fun Game.recallMeals(date: LocalDate, answers: NightAnswers) {
     answers.meals.filterValues { it.ate }.forEach { (meal, answer) ->
         if (meal in s.recordOrPreview(date).meals) return@forEach
@@ -189,14 +189,14 @@ private fun Game.findFaults(date: LocalDate, lines: List<Mission>, late: Boolean
         val text = when {
             line.carried != null -> "chưa làm ${line.title.replace("(", "").replace(")", "")}"
             line.id == MissionId.DU_CALO -> "thiếu năng lượng"
-            line.id.meal != null && rec.meals[line.id.meal]?.recalled == true -> "quên check ${line.id.meal!!.spoken}"
+            line.id.meal != null && rec.meals[line.id.meal]?.recalled == true -> "quên ghi ${line.id.meal!!.spoken}"
             line.id.meal != null -> "thiếu ${line.id.meal!!.spoken}"
             else -> "thiếu ${line.title.lowercase().replace("tiếng anh", "Tiếng Anh")}"
         }
         add(Fault(line.id, text))
     }
-    repeat(rec.fakeChecks) { add(Fault(null, "check giả")); add(Fault(null, "check giả")) }
-    if (late) add(Fault(MissionId.CUOI_NGAY, "bỏ check cuối ngày"))
+    repeat(rec.fakeChecks) { add(Fault(null, "khai gian")); add(Fault(null, "khai gian")) }
+    if (late) add(Fault(MissionId.CUOI_NGAY, "bỏ tổng kết cuối ngày"))
 }
 
 private fun Game.nightHealth(date: LocalDate): String? {

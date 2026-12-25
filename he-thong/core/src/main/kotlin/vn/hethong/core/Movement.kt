@@ -3,7 +3,7 @@ package vn.hethong.core
 import java.time.LocalDate
 
 /**
- * Check vận động (mục 9.1): vận động bất kỳ, cộng dồn từ 10 phút là đạt.
+ * Ghi vận động (mục 9.1): vận động bất kỳ, cộng dồn từ 10 phút là đạt.
  * XP và Thể lực lấy mức cao nhất trong ngày chứ không cộng dồn, để không ai bị thưởng vì tập quá sức.
  */
 fun Game.checkMove(kind: MoveKind, text: String, minutes: Int, exercises: Int = 0): Reply {
@@ -105,7 +105,7 @@ fun Game.reportSick(text: String): Reply {
     log("ốm | ${text.trim().ifEmpty { "không khỏe" }} | mục tiêu calo hôm nay ${rec.kcalTarget.grouped()}")
     val days = s.sickDays(today)
     return Reply(
-        Tone.OK, "Đã ghi ốm. Hôm nay nghỉ", "Chỉ giữ ăn uống" + (if (s.options.hideKcal) "" else ", mục tiêu còn ${rec.kcalTarget.grouped()} kcal") + ". Các việc khác không tính lỗi.",
+        Tone.OK, "Đã ghi ốm. Hôm nay nghỉ", "Chỉ giữ ăn uống" + (if (s.options.hideKcal) "" else ", mục tiêu còn ${rec.kcalTarget.grouped()} calo") + ". Các việc khác không tính lỗi.",
         "Hình phạt đến hạn hôm nay được dời sang mai, không nhân đôi.",
         if (days > 2) "Đã ốm $days ngày liền. Nên đi khám." else null,
     )

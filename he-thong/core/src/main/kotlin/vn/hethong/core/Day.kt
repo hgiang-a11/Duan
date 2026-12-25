@@ -19,7 +19,7 @@ sealed interface Phase {
     data object Closed : Phase
 }
 
-/** Hạn check cuối ngày: hết 23:59, cộng thêm Thẻ chờ đợi. */
+/** Hạn tổng kết ngày: hết 23:59, cộng thêm Thẻ chờ đợi. */
 internal fun GameState.nightDeadline(date: LocalDate): Long =
     Moment.at(date.plusDays(1), "00:00").epochMs + (record(date)?.grace?.get(MissionId.CUOI_NGAY) ?: 0) * 60_000L
 
@@ -109,17 +109,17 @@ internal fun Game.syncKcal(date: LocalDate) {
 
 internal fun Game.blockedReply(p: Phase): Reply? = when (p) {
     is Phase.Waiting -> Reply(
-        Tone.INFO, "Bắt đầu chơi từ ${p.start.weekdayText()} ${p.start.dayMonth()}", "Chưa tới ngày bắt đầu nên chưa nhận check.",
+        Tone.INFO, "Bắt đầu chơi từ ${p.start.weekdayText()} ${p.start.dayMonth()}", "Chưa tới ngày bắt đầu nên chưa ghi được việc nào.",
     )
     is Phase.CatchUp -> Reply(
-        Tone.WARN, "Chưa tổng kết ngày ${p.date.dayMonth()}", "Tổng kết ngày đó trước, rồi mới check được việc hôm nay.",
+        Tone.WARN, "Chưa tổng kết ngày ${p.date.dayMonth()}", "Tổng kết ngày đó trước, rồi mới ghi được việc hôm nay.",
     )
     is Phase.Gap -> Reply(Tone.WARN, "${p.days} ngày liền không có ghi nhận", "Trả lời câu hỏi ở màn Hôm nay trước.")
     Phase.Closed -> Reply(Tone.INFO, "Hôm nay đã tổng kết", "Việc mới sẽ tính vào ngày mai.")
     Phase.Unopened, Phase.Running -> null
 }
 
-/** Gọi đầu mọi check trong ngày: trả về lý do từ chối, hoặc null nếu nhận. Chưa mở hệ thống thì tự mở lúc này. */
+/** Gọi đầu mọi lần ghi việc trong ngày: trả về lý do từ chối, hoặc null nếu nhận. Chưa mở hệ thống thì tự mở lúc này. */
 internal fun Game.refuse(): Reply? {
     val current = phase
     blockedReply(current)?.let { return it }
@@ -133,7 +133,7 @@ fun Game.answerGap(played: Boolean): Reply {
     val last = gap.from.plusDays(gap.days - 1L)
     if (played) {
         s = s.copy(gapAnswered = last.toString())
-        return Reply(Tone.INFO, "Tổng kết bù từng ngày", "Bắt đầu từ ngày ${gap.from.dayMonth()}. Mỗi ngày bù tính thêm 1 lỗi vì bỏ check cuối ngày.")
+        return Reply(Tone.INFO, "Tổng kết bù từng ngày", "Bắt đầu từ ngày ${gap.from.dayMonth()}. Mỗi ngày bù tính thêm 1 lỗi vì bỏ tổng kết cuối ngày.")
     }
     // Tạm dừng: ngày vẫn đếm tiếp, chỉ dời mọi hạn đang chờ, không phạt, không nhân nợ.
     val shift = gap.days.toLong()
