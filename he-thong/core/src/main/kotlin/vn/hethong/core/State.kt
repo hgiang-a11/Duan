@@ -117,12 +117,14 @@ data class DayRecord(
     val moveXp: Int = 0,
     val moveStrength: Int = 0,
     val moveOnTime: Boolean = false,
+    /** Buổi tập của ngày, chốt lúc mở ngày. null là ngày trống. */
+    val train: TrainDay? = null,
     val weight: Double? = null,
     val weightXp: Int = 0,
     val sick: String? = null,
     /** Chóng mặt, đau khớp: cấm hình phạt thể lực. */
     val unwell: Boolean = false,
-    /** Số cái camera đã đếm hôm nay cho từng việc. */
+    /** Số cái camera đã đếm hôm nay cho từng bài. */
     val cam: Map<String, CamTally> = emptyMap(),
     val deadline: Subject? = null,
     val fakeChecks: Int = 0,
@@ -337,7 +339,7 @@ data class WeekReport(
 )
 
 // ---------------------------------------------------------------------------
-// Sức khỏe, món quen, mức tập: giữ lại khi reset
+// Sức khỏe, món quen: giữ lại khi reset
 // ---------------------------------------------------------------------------
 
 @Serializable
@@ -363,6 +365,7 @@ data class SavedDish(
     val one: String get() = if (unit.isEmpty()) name else "1 $unit ${name.replaceFirstChar(Char::lowercase)}"
 }
 
+/** Số liệu của lịch tập A, B, C trong các bản trước 4.5. Không dùng nữa nhưng vẫn giữ trong file dữ liệu. */
 @Serializable
 data class Training(
     /** Số hiệp cao nhất đang tập, không giảm khi reset. */
@@ -404,6 +407,8 @@ data class Options(
     val camSound: Boolean = true,
     /** Dùng camera sau khi tập. Mặc định là camera trước để nhìn được màn hình. */
     val camBack: Boolean = false,
+    /** Máy này không đếm được bằng camera (Android cũ hơn 9): không giao buổi tập, ghi vận động bằng tay như trước. */
+    val handTrain: Boolean = false,
 )
 
 @Serializable
@@ -440,6 +445,7 @@ data class GameState(
     val weights: List<Weight> = emptyList(),
     val kcalPlan: KcalPlan = KcalPlan(),
     val training: Training = Training(),
+    val stageMark: StageMark = StageMark(),
     val dishes: List<SavedDish> = emptyList(),
     val race: RaceState,
     val log: List<LogEntry> = emptyList(),
@@ -471,6 +477,9 @@ data class GameState(
     val level: Int get() = levelForXp(xp)
     val rank: Rank get() = Rank.ofLevel(level)
 
+    /** Giai đoạn của lịch tập. */
+    val stage: Stage get() = stageMark.stage
+
     fun item(item: Item): Int = items[item] ?: 0
     fun record(date: LocalDate): DayRecord? = days[date.toString()]
     fun session(vararg kinds: SessionKind): Session? = sessions.firstOrNull { it.kind in kinds }
@@ -484,8 +493,12 @@ data class GameState(
     companion object {
         val START_ITEMS: Map<Item, Int> = mapOf(Item.HOAN to 2)
 
+        /** Dữ liệu ghi theo luật của bản nào: 1 là trước 4.5, 2 là đã có lịch tập đếm bằng camera. */
+        const val VERSION = 2
+
         /** Bắt đầu từ con số 0: Ngày 1 và mùa giải mới cùng ngày. */
         fun fresh(start: LocalDate, weight: Double? = null, weighedOn: LocalDate = start): GameState = GameState(
+            version = VERSION,
             cycle = Cycle(1, start.toString()),
             race = RaceState.newSeason(1, start),
             weights = weight?.let { listOf(Weight(weighedOn.toString(), it)) } ?: emptyList(),

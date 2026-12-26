@@ -304,6 +304,10 @@ class Phone:
             # Cỡ 360 x 600 dp nhưng ít điểm ảnh, vì từng điểm đều do bộ xử lý thường tính.
             self.sh("wm size 480x800")
             self.sh("wm density 213")
+        elif self.api >= 28:
+            # Còn phải chừa sức cho phần đo dáng người. Cỡ 411 x 914 dp như điện thoại thật, chỉ bớt điểm ảnh.
+            self.sh("wm size 540x1200")
+            self.sh("wm density 210")
         self.adb("logcat", "-G", "8M")
         # Vừa bật máy thì Android còn bận nạp dịch vụ: chờ rảnh bớt rồi mới bấm.
         load = "?"

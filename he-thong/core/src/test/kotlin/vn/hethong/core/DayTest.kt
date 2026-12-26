@@ -10,9 +10,12 @@ import org.junit.Test
 
 /** Luật trong ngày: các ví dụ của luatvalich.txt. */
 class DayTest {
-    /** Trạng thái đầu ngày 5 (Thứ 4, 02/12): bốn ngày trước đã chốt, chưa có điểm. */
-    private fun dayFive(): GameState {
-        val base = cycleTwo()
+    /**
+     * Trạng thái đầu ngày 5 (Thứ 4, 02/12): bốn ngày trước đã chốt, chưa có điểm. [camera] = false là máy không đếm được
+     * bằng camera nên vận động ghi tay, đúng như ví dụ trong luật.
+     */
+    private fun dayFive(camera: Boolean = true): GameState {
+        val base = cycleTwo().let { it.copy(options = it.options.copy(handTrain = !camera)) }
         val closed = (0..3).associate {
             val date = LocalDate.parse("2026-11-28").plusDays(it.toLong()).toString()
             date to DayRecord(date = date, paused = true)
@@ -26,7 +29,7 @@ class DayTest {
         at(d, "06:55") { checkMeal(Meal.SANG, 500, "bánh mì trứng", true) }
         at(d, "08:02") { startStudy(StudyRequest(SessionKind.HOC, Subject.VE, "phối cảnh 1 điểm")) }
         at(d, "08:51") { finishStudy(newPhoto()) }
-        at(d, "10:41") { finishWorkout(mapOf("keo_balo" to listOf(12, 12), "sieu_nhan" to listOf(12, 12), "cuon_tay" to listOf(10, 10)), 30) }
+        at(d, "10:41") { checkMove(MoveKind.BUOI_TAP, "kéo balo cúi người 2×12, siêu nhân 2×12, cuốn tay 2×10", 30, exercises = 3) }
         at(d, "11:40") { checkMeal(Meal.TRUA, 650, "cơm tấm sườn + trứng", true) }
         at(d, "12:50") { checkMeal(Meal.PHU1, 250, "sữa + chuối", true) }
         at(d, "18:30") { checkMeal(Meal.TOI, 500, "cơm, thịt kho", true) }
@@ -34,7 +37,7 @@ class DayTest {
 
     @Test
     fun `vi du ngay 5 - tong ket 110 XP va rut the 7`() {
-        val play = Play(dayFive())
+        val play = Play(dayFive(camera = false))
         play.exampleDayFive()
         play.at("2026-12-02", "22:06") { closeDay(today) }
         val report = play.state.lastReport!!
@@ -56,7 +59,7 @@ class DayTest {
 
     @Test
     fun `bang tong ket dung mau muc 15`() {
-        val play = Play(dayFive())
+        val play = Play(dayFive(camera = false))
         play.exampleDayFive()
         play.at("2026-12-02", "22:06") { closeDay(today) }
         val text = play.state.nightText(play.state.lastReport!!)
@@ -96,7 +99,7 @@ class DayTest {
 
     @Test
     fun `dong nhat ky dung mau muc 13`() {
-        val play = Play(dayFive())
+        val play = Play(dayFive(camera = false))
         play.exampleDayFive()
         play.at("2026-12-02", "22:06") { closeDay(today) }
         val lines = play.state.log.map { it.line }
@@ -125,8 +128,8 @@ class DayTest {
         // Việc đã bỏ qua không tính lỗi, không mở vùng phạt; vẫn làm thì vẫn có XP nhưng không có +5.
         play.at("2026-12-02", "11:30") { checkMeal(Meal.TRUA, 600, "cơm", true) }
         play.at("2026-12-02", "18:30") { checkMeal(Meal.TOI, 650, "cơm", true) }
-        play.at("2026-12-02", "20:00") { checkMove(MoveKind.NHE, "đi bộ", 15) }
-        assertEquals(10, play.record("2026-12-02").moveXp)
+        play.train("2026-12-02", "20:00")
+        assertEquals(20, play.record("2026-12-02").moveXp)
         play.at("2026-12-02", "22:00") { closeDay(today) }
         assertEquals(emptyList<Fault>(), play.state.lastReport!!.faults)
         assertTrue(play.state.lastReport!!.zoneOpened.isEmpty())
@@ -151,14 +154,12 @@ class DayTest {
         val state = cycleTwo()
         val expected = "Triết,Vẽ,Triết,Toán,Vẽ,Toán,Vẽ,Triết,Vẽ,Triết,Toán,Vẽ,Toán,Vẽ,Triết,Vẽ,Triết,Toán,Vẽ,Toán,Vẽ".split(',')
         val side = setOf(8, 12, 14, 15, 19, 21)
-        val workout = mapOf(4 to WorkoutPlan.A, 5 to WorkoutPlan.B, 7 to WorkoutPlan.C, 11 to WorkoutPlan.A, 12 to WorkoutPlan.B, 14 to WorkoutPlan.C, 18 to WorkoutPlan.A, 19 to WorkoutPlan.B, 21 to WorkoutPlan.C)
         for (n in 1..21) {
             val date = LocalDate.parse("2026-11-28").plusDays(n - 1L)
             val day = state.plan.day(date)
             assertEquals("ngày $n", n, state.cycle.dayOf(date))
             assertEquals("ngày $n", expected[n - 1], day.subject.label)
             assertEquals("ngày $n", n in side, state.hasSide(date))
-            assertEquals("ngày $n", workout[n], day.workout)
             assertEquals("ngày $n", date.dayOfWeek.value != 7, day.english)
             assertEquals("ngày $n", if (date.dayOfWeek.value == 7) 30 else 45, day.studyMinutes)
         }
@@ -219,7 +220,7 @@ class DayTest {
         play.at(d, "09:00") { checkEnglish(newPhoto()) }
         play.at(d, "11:10") { checkMeal(Meal.TRUA, 900, "cơm", true) }
         play.at(d, "18:10") { checkMeal(Meal.TOI, 900, "cơm", true) }
-        play.at(d, "19:10") { checkMove(MoveKind.NHE, "đi bộ", 12) }
+        play.train(d, "19:10")
         play.at(d, "22:03") { closeDay(today) }
         val report = play.state.lastReport!!
         assertEquals(listOf("khai gian", "khai gian"), report.faults.map { it.text })
@@ -287,7 +288,7 @@ class DayTest {
 
     @Test
     fun `van dong cong don tu 10 phut, khong cong XP hai lan`() {
-        val play = Play(dayFive())
+        val play = Play(dayFive(camera = false))
         val d = "2026-12-02"
         play.at(d, "05:00") { openDay() }
         assertEquals(Tone.INFO, play.at(d, "10:00") { checkMove(MoveKind.NHE, "đi bộ", 6) }.tone)
@@ -298,7 +299,7 @@ class DayTest {
         play.at(d, "17:30") { checkMove(MoveKind.DOI_THUONG, "đá bóng", 30) }
         assertEquals(15, play.state.xp)
         assertEquals(3, play.state.stats.strength)
-        play.at(d, "18:30") { finishWorkout(mapOf("squat" to listOf(12, 12), "plank" to listOf(20)), 20) }
+        play.at(d, "18:30") { checkMove(MoveKind.BUOI_TAP, "squat, plank", 20, exercises = 2) }
         assertEquals(25, play.state.xp)
         assertEquals(3, play.state.stats.strength)
     }
@@ -333,7 +334,7 @@ class DayTest {
         play.at(d, "06:30") { checkMeal(Meal.SANG, 500, "xôi", true) }
         play.at(d, "08:00") { startStudy(StudyRequest(SessionKind.HOC, Subject.VE)) }
         play.at(d, "08:45") { finishStudy(newPhoto()) }
-        play.at(d, "10:00") { checkMove(MoveKind.NHE, "đi bộ", 15) }
+        play.train(d, "10:00")
         play.at(d, "11:30") { checkMeal(Meal.TRUA, 700, "cơm", true) }
         play.at(d, "18:30") { checkMeal(Meal.TOI, 700, "cơm", true) }
         play.at(d, "22:00") { closeDay(today) }

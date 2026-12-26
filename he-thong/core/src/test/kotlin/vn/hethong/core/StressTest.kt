@@ -34,7 +34,13 @@ class StressTest {
             15 -> { g.answerQuick(any(MissionId.entries), any(listOf("A", "đúng", "", "0"))); "câu hỏi nhanh" }
             16 -> { g.setDeadline(if (r.nextBoolean()) any(Subject.entries) else null); "deadline" }
             17, 18 -> { g.checkMove(any(MoveKind.entries), "vận động", r.nextInt(0, 200), r.nextInt(0, 9)); "vận động" }
-            19 -> { val plan = any(WorkoutPlan.entries); g.finishWorkout(Workouts.DRILLS.filter { it.plan == plan }.associate { d -> d.id to List(r.nextInt(0, 5)) { r.nextInt(0, 40) } }, r.nextInt(0, 90)); "buổi tập $plan" }
+            19 -> {
+                val fine = s.penalties.lastOrNull { it.waiting && it.camDrill != null }
+                val drill = s.workouts(g.today).firstOrNull()?.next ?: any(CamDrill.entries)
+                val job = if (fine != null && r.nextBoolean()) CamJob.Fine(fine.id, fine.camDrill!!) else if (r.nextInt(8) == 0) CamJob.Trial(drill) else CamJob.Train(drill)
+                if (g.startCamera(job).accepted) repeat(r.nextInt(1, 90)) { g.countRep(job, any(listOf(null, Leg.TRAI, Leg.PHAI))) }
+                "đếm $job"
+            }
             20 -> { val m = any(MissionId.entries); g.defer(m, any(listOf("", "ôn thi"))); "hoãn $m" }
             21 -> { if (r.nextInt(3) == 0) g.reportSick("sốt") else if (r.nextBoolean()) g.recover() else g.reportUnwell(); "ốm" }
             22, 23 -> {
@@ -106,9 +112,14 @@ class StressTest {
         learn(SessionKind.HOC, state.mainSubject(day), plan.study.start)
         if (plan.english) at(plan.study.end + 30) { checkEnglish(listOf("anh${r.nextInt()}")) }
         if (state.hasSide(day)) learn(SessionKind.MON_PHU, Subject.LAP_TRINH, plan.side!!.start + 60)
-        at(plan.move.start + 90) { checkMove(MoveKind.DOI_THUONG, "đá bóng", 30) }
-        at(plan.nightCheck + 6) { closing(this, today) }
-        while (state.rewardsWaiting > 0) at(plan.nightCheck + 8) { chooseReward(listOf(Item.HOAN, Item.THU_THACH, Item.CHO_DOI, Item.GOI_Y)[r.nextInt(4)]) }
+        val move = state.moveSlot(day).start
+        state.workouts(day).flatMap { it.drills }.distinct().map { CamJob.Train(it) }.forEach { job ->
+            at(move + 10) { if (startCamera(job).accepted) repeat(s.camGoal(job)!!.total) { i -> countRep(job, Leg.entries[i % 2]) } }
+        }
+        if (state.trainOf(day) == null) at(move + 90) { checkMove(MoveKind.DOI_THUONG, "đá bóng", 30) }
+        val night = state.nightAt(day)
+        at(night + 6) { closing(this, today) }
+        while (state.rewardsWaiting > 0) at(night + 8) { chooseReward(listOf(Item.HOAN, Item.THU_THACH, Item.CHO_DOI, Item.GOI_Y)[r.nextInt(4)]) }
         return state
     }
 
@@ -122,6 +133,7 @@ class StressTest {
         (-40L..10L).forEach { s.face(today.plusDays(it), today) }; s.nightQuestions(today); s.nightBlock(today, now); s.waitTargets(now); s.debtWarnings(); s.healthNote()
         s.eatingAdvice(now); s.physicalChallengeBlock(now); s.rollChallenge(now)
         s.waitingPenalties.forEach { s.penaltyBlock(it, now) }
+        (-8L..15L).forEach { s.trainOf(today.plusDays(it)); s.moveHint(today.plusDays(it)); s.nightAt(today.plusDays(it)); s.workouts(today.plusDays(it)) }; s.stageScore(today)
         s.lastReport?.let { r -> s.nightText(r) }
     }
 
@@ -137,6 +149,8 @@ class StressTest {
         assertTrue("mặc món chưa mở", s.worn == null || s.worn in s.gears)
         assertTrue("quá nhiều buổi cùng lúc", s.sessions.size <= 2)
         assertTrue("người chơi ảo âm điểm", s.race.racers.size == 8 && s.race.racers.all { it.xp >= 0 })
+        assertTrue("số cái đếm bằng camera sai", s.days.values.all { d -> d.cam.values.all { t -> t.reps.all { it in 1..45 } && t.reps.dropLast(1).distinct().size <= 1 && t.left in 0..t.reps.last() } })
+        assertTrue("buổi xong mà vận động chưa đạt", s.days.values.none { it.train?.done == true && it.moveXp == 0 && MissionId.VAN_DONG !in it.deferred })
     }
 
     private fun play(seed: Int, steps: Int): GameState {
@@ -192,6 +206,7 @@ class StressTest {
         assertTrue("không ai lên cấp", ends.any { it.topLevel >= 4 })
         assertTrue("không hình phạt nào làm xong", ends.any { s -> s.penalties.any { it.status == PenaltyStatus.DONE } })
         assertTrue("không ngày nào được tổng kết", ends.any { s -> s.days.values.any { it.closed } })
+        assertTrue("không buổi tập nào xong", ends.any { s -> s.days.values.any { it.train?.done == true } })
         println("cấp cao nhất ${ends.maxOf { it.topLevel }}, reset ${ends.sumOf { it.resets }} lần, tổng kết ${ends.sumOf { s -> s.days.values.count { it.closed } }} ngày, " +
             "phạt xong ${ends.sumOf { s -> s.penalties.count { it.status == PenaltyStatus.DONE } }}, thử thách ${ends.count { it.challenge != null }}")
     }

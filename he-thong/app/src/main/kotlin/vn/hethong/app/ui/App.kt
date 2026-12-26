@@ -154,7 +154,6 @@ private fun Below(covered: Boolean, hidden: Boolean = false, content: @Composabl
 private fun PageOf(model: AppModel, page: Page) = when (page) {
     Page.Study -> StudyPage(model)
     Page.LessonResult -> LessonResultPage(model)
-    Page.Workout -> WorkoutPage(model)
     is Page.PenaltyWork -> PenaltyPage(model, page.id)
     is Page.CamGuide -> CamGuidePage(model, page)
     Page.Punish -> PunishPage(model)
@@ -348,7 +347,7 @@ private fun PageHost(model: AppModel) {
 
 /** Đang làm hoặc đang nhập dở: lỡ chạm ra ngoài khung thì không đóng, phải bấm X hoặc nút quay lại của máy. */
 private fun busy(item: Any): Boolean = when (item) {
-    Page.Study, Page.Workout, is Page.PenaltyWork, Page.Night, Page.ChallengePlay, is Page.Crop, is Sheet.Eat, is Sheet.FoodMenu, Sheet.Extra -> true
+    Page.Study, is Page.PenaltyWork, Page.Night, Page.ChallengePlay, is Page.Crop, is Sheet.Eat, is Sheet.FoodMenu, Sheet.Extra -> true
     is Page.Report -> item.fresh
     else -> false
 }

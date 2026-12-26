@@ -159,9 +159,10 @@ class ItemsTest {
         }
         val d = "2026-11-29"
         card(1)
-        assertTrue(play.at(d, "10:00") { finishPenalty(1) }.accepted)
+        assertFalse(play.at(d, "10:00") { finishPenalty(1) }.accepted)
+        assertTrue(play.at(d, "10:00") { finishPenalty(1, counted = true) }.accepted)
         card(1)
-        assertFalse(play.at(d, "22:31") { finishPenalty(1) }.accepted)
+        assertFalse(play.at(d, "22:31") { finishPenalty(1, counted = true) }.accepted)
         card(4)
         assertFalse(play.at(d, "10:00") { finishPenalty(1) }.accepted)
         play.at(d, "10:01") { startPenalty(1) }
@@ -190,23 +191,6 @@ class ItemsTest {
         card(10)
         assertFalse(play.at(d, "21:00") { finishPenalty(1, text = "Quên giờ học") }.accepted)
         assertTrue(play.at(d, "21:00") { finishPenalty(1, text = "Quên giờ học vì xem phim\nMai để máy xa bàn\nĐặt chuông trước 10 phút") }.accepted)
-    }
-
-    @Test
-    fun `tap du so lan thi len muc`() {
-        var t = Training()
-        t = Workouts.record(t, 1, mapOf("hit_dat" to listOf(12, 12)))
-        assertEquals(2, t.bonus["hit_dat"])
-        assertEquals("2 hiệp × 10–14 lần", Workouts.task(Workouts.drill("hit_dat"), 1, t).goal)
-        t = Workouts.record(t, 2, mapOf("hit_dat" to listOf(14, 14, 14)))
-        assertEquals("chống gối", Workouts.task(Workouts.drill("hit_dat"), 2, t).style.name)
-        assertEquals("3 hiệp × 8–12 lần", Workouts.task(Workouts.drill("hit_dat"), 2, t).goal)
-        // Thiếu một hiệp thì giữ nguyên mức.
-        t = Workouts.record(t, 2, mapOf("hit_dat" to listOf(12, 12, 9)))
-        assertEquals("chống gối", Workouts.task(Workouts.drill("hit_dat"), 2, t).style.name)
-        // Reset về tuần 1 vẫn giữ 3 hiệp.
-        assertEquals(3, Workouts.setsFor(1, t))
-        assertEquals("đeo balo", Workouts.task(Workouts.drill("squat"), 2, t).style.name)
     }
 
     @Test

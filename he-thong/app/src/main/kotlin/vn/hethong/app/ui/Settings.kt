@@ -141,7 +141,7 @@ private fun HelperPlate(model: AppModel) {
 private fun ResetPlate(model: AppModel) {
     var start by remember { mutableStateOf(model.today) }
     Plate(title = "Reset") {
-        Txt("Về Ngày 1. Xóa XP, cấp, chỉ số, vật phẩm, hình phạt và mở mùa xếp hạng mới. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè. App lưu một bản sao trước khi xóa.", Type.Body)
+        Txt("Về Ngày 1. Xóa XP, cấp, chỉ số, vật phẩm, hình phạt và mở mùa xếp hạng mới. Lịch tập về tuần 1. Giữ hồ sơ, mức ăn, cân nặng, món quen, lịch, bạn bè. App lưu một bản sao trước khi xóa.", Type.Body)
         Spacer(Modifier.height(12.dp))
         Txt("Ngày 1 mới", Type.Small, Ink.Soft)
         Spacer(Modifier.height(6.dp))
@@ -191,10 +191,10 @@ private fun TimeLine(label: String, at: Int, range: IntRange = 0..1435, onChange
 
 /** Sửa một khung giờ: dời giờ bắt đầu thì giờ kết thúc dời theo. */
 @Composable
-private fun SlotLines(slot: Slot, onChange: (Slot) -> Unit) {
+private fun SlotLines(slot: Slot, latest: Int = 1435, onChange: (Slot) -> Unit) {
     val length = slot.end - slot.start
-    TimeLine("Từ", slot.start, 0..(1435 - length)) { onChange(Slot(it, it + length)) }
-    TimeLine("Đến", slot.end, (slot.start + STEP)..1435) { onChange(slot.copy(end = it)) }
+    TimeLine("Từ", slot.start, 0..(latest - length)) { onChange(Slot(it, it + length)) }
+    TimeLine("Đến", slot.end, (slot.start + STEP)..latest) { onChange(slot.copy(end = it)) }
 }
 
 @Composable
@@ -227,8 +227,15 @@ fun WeekPlanPage(model: AppModel) {
         }
         Plate(title = "Vận động") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Choices(listOf(null) + WorkoutPlan.entries, day.workout, { it?.title ?: "Vận động nhẹ" }, { v -> day { it.copy(workout = v, moveHint = v?.title ?: "đi bộ nhẹ 10–15 phút") } })
-                Field(day.moveHint, { v -> day { it.copy(moveHint = v.take(60)) } }, Modifier.fillMaxWidth(), "Gợi ý vận động")
+                if (!model.options.handTrain) {
+                    val routines = Stage.entries.joinToString(". ") { stage -> "${stage.label.replaceFirstChar(Char::uppercase)}: ${CamPlan.WEEK.getValue(stage)[dow]?.let { "buổi ${it.label}" } ?: "ngày trống"}" }
+                    Txt("$routines.", Type.Body)
+                    Label("Giờ tập, hôm có buổi", Type.Label, Ink.Gold)
+                    SlotLines(plan.trainSlot(dow), latest = Rules.PHYSICAL_LATEST) { v -> day { it.copy(train = v) } }
+                    InkLine()
+                    Label("Vận động nhẹ, hôm trống", Type.Label, Ink.Gold)
+                }
+                Field(day.hint, { v -> day { it.copy(moveHint = v.take(60)) } }, Modifier.fillMaxWidth(), "Gợi ý vận động")
                 SlotLines(day.move) { v -> day { it.copy(move = v) } }
             }
         }

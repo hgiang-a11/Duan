@@ -82,7 +82,9 @@ fun GameState.waitTargets(now: Moment): List<Pair<WaitTarget, String>> = buildLi
             val ends = listOfNotNull(day.study, day.englishClass).map { it.end + Rules.ON_TIME_MINUTES }
             frame(MissionId.TIENG_ANH, ends.firstOrNull { now.minute <= it + extra + 5 } ?: ends.last(), "Khung đúng giờ Tiếng Anh")
         }
-        if (rec.moveXp == 0) frame(MissionId.VAN_DONG, day.move.end + Rules.ON_TIME_MINUTES, "Khung đúng giờ vận động")
+        // Buổi tập đúng giờ tới tận giờ muộn nhất được tập thì thêm phút cũng không tập được nữa.
+        val moveEnd = moveFrame(now.date).last
+        if (rec.moveXp == 0 && (trainOf(now.date) == null || moveEnd < Rules.PHYSICAL_LATEST)) frame(MissionId.VAN_DONG, moveEnd, "Khung đúng giờ vận động")
         if (hasSide(now.date) && rec.side == null && session(SessionKind.MON_PHU) == null) frame(MissionId.MON_PHU, day.side!!.start + Rules.ON_TIME_MINUTES, "Khung đúng giờ môn phụ")
         add(WaitTarget.NightCheck to "Hạn tổng kết cuối ngày (${clockText(1439 + (rec.grace[MissionId.CUOI_NGAY] ?: 0))})")
     }

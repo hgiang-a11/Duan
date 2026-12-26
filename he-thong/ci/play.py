@@ -1,10 +1,12 @@
 """Chơi thử trên máy ảo với bản APK đã đóng gói, chụp lại từng màn.
 
-Mở dữ liệu của bản 3.0.0, rồi chơi mới trọn một ngày (Thứ 3, 22/12/2026), mở camera đếm số cái, kết bạn, thử khóa AI, sao lưu, bấm bừa, reset.
+Mở dữ liệu của bản 3.0.0, rồi chơi mới trọn một ngày (Thứ 3, 22/12/2026, không có buổi tập), mở camera, kết bạn, thử khóa AI, sao lưu,
+sang Thứ 4 có buổi Chân, bấm bừa, reset.
 Dùng: play.py <mức API> <thư mục ảnh> <file APK>. Mã thoát 0 khi mọi bước đều chạy đúng.
 """
 import base64
 import datetime
+import json
 import re
 import sys
 import time
@@ -18,6 +20,8 @@ NEXT = "2026-12-23"
 OLD_DAY = "2026-12-11"
 OLD_FILE = "he-thong/core/src/test/resources/ban-3-dang-hoc.json"
 phone = Phone(int(sys.argv[1]), sys.argv[2], sys.argv[3])
+# Thư viện đo dáng người cần Android 9. Máy cũ hơn thì không mời dùng camera, việc tập ghi tay như cũ.
+CAMERA = phone.api >= 28
 STEPS = []
 
 
@@ -29,6 +33,12 @@ def step(fn):
 def must(text, why, seconds=10):
     if not phone.has(text, seconds):
         phone.fail(f"{why}: không thấy \"{text}\". Đang có: {' | '.join(phone.texts())[:500]}")
+
+
+def below(text, why):
+    """Như [must], nhưng chữ có thể nằm khuất phía dưới nên phải cuộn tới."""
+    if phone.scroll_to(text) is None:
+        must(text, why, 0)
 
 
 def home():
@@ -112,8 +122,11 @@ def du_lieu_cu():
     phone.open_app()
     must("Bắt đầu chơi", "màn chào không hiện", 30)
     phone.shot("chao", 3)
-    with open(OLD_FILE, "rb") as f:
-        phone.put_state(f.read())
+    with open(OLD_FILE, encoding="utf-8") as f:
+        old = json.load(f)
+    # Thêm 1 Thẻ miễn phạt để thử được cả thẻ này.
+    old["items"]["MIEN_PHAT"] = 1
+    phone.put_state(json.dumps(old, ensure_ascii=False).encode())
     phone.open_app()
     must("Mở buổi đang làm", "dữ liệu bản 3.0.0 mất buổi học đang làm", 30)
     must("Ngày 14. ", "dữ liệu bản 3.0.0 mở ra sai ngày")
@@ -146,12 +159,21 @@ def du_lieu_cu():
     must("Vùng trừng phạt", "bấm phím Phạt mà khung không có Vùng trừng phạt")
     phone.shot("hinh-phat", 2)
     phone.tap("15 cái squat")
-    phone.tap("Hiệp 1: ")
-    phone.shot("lam-hinh-phat")
-    phone.tap("Đã làm đủ")
-    must("Vùng trừng phạt", "làm xong hình phạt không về lại khung Phạt")
-    if phone.find("15 cái squat", 1) is not None:
-        phone.fail("làm xong mà hình phạt vẫn còn trong khung Phạt")
+    if CAMERA:
+        must("Đếm bằng camera", "hình phạt squat không mời đếm bằng camera")
+        phone.shot("lam-hinh-phat")
+        if phone.find("Đã làm đủ", 0) is not None:
+            phone.fail("máy đếm được bằng camera mà hình phạt squat vẫn xác nhận tay")
+        phone.tap("Dùng Thẻ miễn phạt")
+        phone.tap("Đồng ý", exact=True)
+    else:
+        phone.tap("Hiệp 1: ")
+        phone.shot("lam-hinh-phat")
+        phone.tap("Đã làm đủ")
+    must("Vùng trừng phạt", "xong hình phạt không về lại khung Phạt")
+    # Chỉ dòng trong khung mới có chữ "Hạn", lời báo "Đã xóa hình phạt" thì không.
+    if phone.find("15 cái squat, Hạn", 1) is not None:
+        phone.fail("xong rồi mà hình phạt vẫn còn trong khung Phạt")
 
     tab("Túi")
     phone.tap("Áo vải thô")
@@ -391,25 +413,27 @@ def lens_off(why):
 @step
 def dem_bang_camera():
     """Từ chối quyền camera thì báo rõ, cấp lại thì có hình và phần đo dáng người chạy được. Ra khỏi màn là camera phải tắt."""
-    if phone.api < 28:
-        # Thư viện đo dáng người cần Android 9. Máy cũ hơn không được mời dùng camera, việc vẫn ghi tay như thường.
-        phone.set_clock(DAY, "14:32")
+    phone.set_clock(DAY, "14:32")
+    if not CAMERA:
         quest("Vận động")
-        must("Hoặc ghi việc đã làm", "khung Vận động không mở")
-        if phone.has("Đếm bằng camera"):
+        must("Ghi việc đã làm", "khung Vận động không mở")
+        if phone.has("bằng camera"):
             phone.fail("Android dưới 9 mà vẫn hiện phím đếm bằng camera")
         phone.shot("van-dong-khong-camera")
         phone.back()
         return
     phone.sh(f"pm revoke {PKG} android.permission.CAMERA")
-    phone.set_clock(DAY, "14:32")
     quest("Vận động")
-    phone.tap("Đếm bằng camera")
-    must("Thế nào là 1 cái", "bấm Đếm bằng camera mà khung hướng dẫn không mở")
+    must("Hoặc ghi việc đã làm", "ngày trống mà khung Vận động không ghi tay được")
+    phone.shot("van-dong-ngay-trong")
+    phone.tap("Tập 1 bài bằng camera")
+    must("Đếm bằng camera", "bấm tập bằng camera mà khung hướng dẫn không mở")
+    below("Thế nào là 1 cái", "khung hướng dẫn hít đất không có hình một cái")
     phone.shot("huong-dan-hit-dat", 2)
-    phone.tap("Squat", exact=True)
-    must("2 hiệp × 10 cái", "chọn Squat mà mức tập không đổi")
-    phone.shot("huong-dan-squat", 2)
+    phone.tap("Bụng", exact=True)
+    phone.tap("Plank", exact=True)
+    must("2 hiệp × 20 giây", "chọn Plank mà mức tập không đổi")
+    phone.shot("huong-dan-plank", 2)
     phone.tap("Bắt đầu", exact=True, scroll=False)
     answer(False)
     must("Chưa có quyền camera", "từ chối quyền mà app không báo")
@@ -444,18 +468,14 @@ def dem_bang_camera():
     must("Hình từ camera", "mở lại app mà camera không lên hình", 45)
     phone.shot("man-camera-mo-lai", 2)
     phone.tap("Đóng camera", exact=True, scroll=False, sure=False)
-    must("Thế nào là 1 cái", "đóng camera mà không về lại khung hướng dẫn")
+    must("Đếm bằng camera", "đóng camera mà không về lại khung hướng dẫn")
     lens_off("đóng màn tập")
 
 
 @step
 def van_dong():
+    """Ngày trống: đi bộ 15 phút, ghi tay là đạt."""
     phone.set_clock(DAY, "14:40")
-    quest("Vận động")
-    phone.shot("van-dong")
-    phone.tap("Tập theo bài")
-    phone.shot("buoi-tap", 2)
-    phone.back()
     quest("Vận động")
     phone.tap("Ghi nhận", exact=True)
     booked("Vận động")
@@ -658,6 +678,38 @@ def ngay_hom_sau():
     must("Mở ngày 2", "sang ngày mới không hiện phím mở ngày 2")
     phone.tap("Mở ngày 2", exact=True)
     phone.shot("ngay-2", 2)
+
+
+@step
+def buoi_tap():
+    """Thứ 4 của tuần 1 có buổi Chân: camera đếm đủ mới đạt nên không ghi tay được. Đau thì dời buổi, không tính lỗi, khỏe lại thì tập tiếp."""
+    phone.set_clock(NEXT, "10:05")
+    quest("Vận động")
+    if not CAMERA:
+        must("Ghi việc đã làm", "Android dưới 9 mà không ghi tay được")
+        phone.shot("buoi-tap-ghi-tay")
+        return
+    must("Hôm nay có buổi Chân", "Thứ 4 tuần 1 mà khung Vận động không có buổi Chân")
+    below("Squat, 2 hiệp × 10 cái", "buổi Chân thiếu bài Squat")
+    below("Lunge, 2 hiệp × 6 cái mỗi chân", "buổi Chân thiếu bài Lunge")
+    if phone.find("Ghi nhận", 0, exact=True) is not None:
+        phone.fail("ngày có buổi tập mà vẫn ghi tay được")
+    phone.shot("buoi-chan")
+    phone.tap("Bắt đầu: Squat")
+    below("Đủ 2 bài của buổi", "khung hướng dẫn không nói rõ cả buổi có mấy bài")
+    phone.shot("huong-dan-squat", 2)
+    quest("Vận động")
+    phone.tap("Không khỏe", exact=True)
+    phone.shot("suc-khoe")
+    phone.tap("Dừng việc thể lực", exact=True)
+    booked("Vận động", "bỏ qua")
+    phone.shot("doi-buoi")
+    quest("Vận động")
+    must("Hôm nay nghỉ tập", "báo đau mà khung Vận động không nói buổi tập được dời")
+    phone.tap("Sức khỏe", exact=True)
+    phone.tap("Đã khỏe lại", exact=True)
+    quest("Vận động")
+    below("Bắt đầu: Squat", "khỏe lại mà không tập tiếp được")
 
 
 @step

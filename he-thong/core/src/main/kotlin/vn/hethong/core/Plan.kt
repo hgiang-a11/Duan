@@ -39,8 +39,10 @@ data class DayPlan(
     val english: Boolean = true,
     val move: Slot,
     val moveHint: String,
-    /** Buổi kháng lực gợi ý: A, B, C hoặc null. */
+    /** Buổi A, B, C của lịch cũ. Chỉ để đọc lịch đã lưu. */
     val workout: WorkoutPlan? = null,
+    /** Giờ tập khi thứ này có buổi, null là theo bảng [CamPlan.HOURS]. */
+    val train: Slot? = null,
     /** Giờ môn phụ (từ Ngày 8), null nếu thứ này không có. */
     val side: Slot? = null,
     val classes: List<ClassSlot> = emptyList(),
@@ -52,9 +54,14 @@ data class DayPlan(
 ) {
     val light: Boolean get() = studyMinutes < 45
     val englishMinutes: Int get() = if (english) 15 else 0
+
+    /** Gợi ý vận động của ngày trống. Lịch lưu từ bản cũ còn ghi "Tập A – Đẩy" thì đổi thành đi bộ. */
+    val hint: String get() = if (workout != null) LIGHT_MOVE else moveHint
 }
 
-/** Buổi tập kháng lực gợi ý (mục 9). */
+const val LIGHT_MOVE = "đi bộ nhẹ 10–15 phút"
+
+/** Buổi tập của lịch cũ. */
 @Serializable
 enum class WorkoutPlan(val title: String, val focus: String) {
     A("Tập A – Đẩy", "ngực, vai, tay sau"),
@@ -74,7 +81,7 @@ val DEFAULT_WEEK: Map<Int, DayPlan> = mapOf(
     1 to DayPlan(
         wake = hm(5, 15), sleep = hm(22, 45), nightCheck = hm(22),
         study = Slot(hm(11, 30), hm(12, 30)), subject = Subject.TRIET,
-        move = Slot(hm(10, 40), hm(10, 55)), moveHint = "đi bộ nhẹ 10–15 phút",
+        move = Slot(hm(10, 40), hm(10, 55)), moveHint = LIGHT_MOVE,
         classes = listOf(
             ClassSlot("Triết học Mác-Lênin", Slot(hm(7), hm(10, 35))),
             ClassSlot("Nhập môn Công nghệ số và Ứng dụng AI", Slot(hm(13), hm(16, 35))),
@@ -87,7 +94,7 @@ val DEFAULT_WEEK: Map<Int, DayPlan> = mapOf(
     2 to DayPlan(
         wake = hm(5, 15), sleep = hm(22, 45), nightCheck = hm(22),
         study = Slot(hm(13, 30), hm(14, 30)), subject = Subject.TOAN,
-        move = Slot(hm(14, 30), hm(15, 10)), moveHint = "Tập A – Đẩy", workout = WorkoutPlan.A,
+        move = Slot(hm(14, 30), hm(15, 10)), moveHint = LIGHT_MOVE,
         classes = listOf(
             ClassSlot("Nhập môn Đa phương tiện", Slot(hm(7), hm(10, 35))),
             ClassSlot("Tiếng Anh bổ trợ", Slot(hm(18), hm(21, 35)), "trực tuyến, ở nhà"),
@@ -103,7 +110,7 @@ val DEFAULT_WEEK: Map<Int, DayPlan> = mapOf(
     3 to DayPlan(
         wake = hm(6, 45), sleep = hm(22, 30), nightCheck = hm(22),
         study = Slot(hm(8), hm(9)), subject = Subject.VE,
-        move = Slot(hm(10), hm(10, 40)), moveHint = "Tập B – Kéo", workout = WorkoutPlan.B,
+        move = Slot(hm(10), hm(10, 40)), moveHint = LIGHT_MOVE,
         side = Slot(hm(9, 15), hm(9, 45)),
         classes = listOf(ClassSlot("Toán cao cấp 1", Slot(hm(13), hm(16, 35)))),
         mealAt = mapOf(Meal.SANG to hm(6, 50), Meal.TRUA to hm(11), Meal.PHU1 to hm(12, 45)),
@@ -123,7 +130,7 @@ val DEFAULT_WEEK: Map<Int, DayPlan> = mapOf(
     5 to DayPlan(
         wake = hm(7), sleep = hm(23), nightCheck = hm(22),
         study = Slot(hm(8, 30), hm(9, 30)), subject = Subject.VE,
-        move = Slot(hm(10, 30), hm(11, 10)), moveHint = "Tập C – Chân", workout = WorkoutPlan.C,
+        move = Slot(hm(10, 30), hm(11, 10)), moveHint = LIGHT_MOVE,
         side = Slot(hm(9, 45), hm(10, 15)),
         mealAt = mapOf(Meal.SANG to hm(7), Meal.TRUA to hm(11, 15), Meal.PHU1 to hm(13)),
         notes = listOf(PlanNote(hm(14), "Làm dự án lớp nếu có hạn nộp, không thì nghỉ")),

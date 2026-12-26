@@ -71,9 +71,10 @@ fun GameState.timeline(date: LocalDate): List<TimeEntry> {
         }
         if (hasMedia(date)) add(TimeEntry(day.study.end, null, "Media", "30 phút, không bắt buộc", TimeEntry.Kind.STUDY))
         // Giờ thể dục ở trường trùng luôn giờ lớp thì không ghi thêm một dòng.
-        if (day.classes.none { it.slot == day.move }) add(TimeEntry(day.move.start, day.move.end, "Vận động", day.moveHint, TimeEntry.Kind.MOVE))
+        val move = moveSlot(date)
+        if (day.classes.none { it.slot == move }) add(TimeEntry(move.start, move.end, "Vận động", moveHint(date), TimeEntry.Kind.MOVE))
         day.notes.forEach { add(TimeEntry(it.at, it.end, it.text, "", TimeEntry.Kind.NOTE)) }
-        add(TimeEntry(day.nightCheck, null, "Tổng kết cuối ngày", if (date.dayOfWeek.value == 7) "kèm báo cáo tuần" else "", TimeEntry.Kind.NIGHT))
+        add(TimeEntry(nightAt(date), null, "Tổng kết cuối ngày", if (date.dayOfWeek.value == 7) "kèm báo cáo tuần" else "", TimeEntry.Kind.NIGHT))
         add(TimeEntry(day.sleep, null, "Ngủ", "", TimeEntry.Kind.SLEEP))
     }.sortedWith(compareBy({ it.at }, { it.kind.ordinal }))
 }
@@ -134,14 +135,19 @@ private fun GameState.dayReminders(date: LocalDate): List<Reminder> {
             }
             if (MissionId.MON_PHU in todo) add(day.side!!.start, MissionId.MON_PHU, "Môn phụ 30 phút", "Lập trình hoặc Đồ họa.")
         }
-        if (o.remindMove && MissionId.VAN_DONG in todo) add(day.move.start, MissionId.VAN_DONG, "Vận động", "Gợi ý: ${day.moveHint}. Vận động bất kỳ 10 phút cũng đạt.")
+        if (o.remindMove && MissionId.VAN_DONG in todo) {
+            val train = trainOf(date)
+            val start = moveSlot(date).start
+            if (train == null) add(start, MissionId.VAN_DONG, "Vận động", "Gợi ý: ${day.hint}. Vận động bất kỳ 10 phút cũng đạt.")
+            else add(start, MissionId.VAN_DONG, "Tập ${train.text}", workouts(date).first().run { drills - done }.joinToString(", ") { it.label } + ". Camera đếm đủ mới đạt.")
+        }
         if (o.remindNight) {
             val cards = waitingPenalties.filter { it.dueDate == date }
             if (cards.isNotEmpty()) {
                 val names = cards.joinToString(", ") { it.kind.short.lowercase() }
                 add(Reminder(zero + hm(19, 30) * 60_000L, "PHAT", "Còn ${cards.size} hình phạt hôm nay", "$names. Hạn 23:59, quá hạn là nhân đôi."))
             }
-            add(day.nightCheck, MissionId.CUOI_NGAY, "Tổng kết cuối ngày", if (date.dayOfWeek.value == 7) "Chốt ngày kèm báo cáo tuần." else "Chốt ngày trước 23:59.")
+            add(nightAt(date), MissionId.CUOI_NGAY, "Tổng kết cuối ngày", if (date.dayOfWeek.value == 7) "Chốt ngày kèm báo cáo tuần." else "Chốt ngày trước 23:59.")
             add(hm(23, 20), MissionId.CUOI_NGAY, "Còn 40 phút để tổng kết", "Quá 23:59 là thêm 1 lỗi.")
         }
     }

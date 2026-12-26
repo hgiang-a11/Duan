@@ -21,8 +21,8 @@ android {
         applicationId = "vn.hethong.kimloai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 440
-        versionName = "4.4.0"
+        versionCode = 450
+        versionName = "4.5.0"
         // App chỉ có tiếng Việt, bỏ bản dịch của thư viện cho nhẹ.
         resourceConfigurations += "vi"
         // Phần đo dáng người có mã riêng cho từng loại chip. Điện thoại thật chỉ dùng 2 loại đầu; máy ảo thì thêm -PmayAo.

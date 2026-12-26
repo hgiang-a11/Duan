@@ -27,7 +27,7 @@ fun GameState.nightQuestions(date: LocalDate): NightQuestions {
 }
 
 /** Giờ sớm nhất được tổng kết ngày: 60 phút trước giờ dự kiến. */
-fun GameState.nightOpensAt(date: LocalDate): Int = plan.day(date).nightCheck - Rules.ON_TIME_MINUTES
+fun GameState.nightOpensAt(date: LocalDate): Int = nightAt(date) - Rules.ON_TIME_MINUTES
 
 /** Chưa đến lúc hoặc không phải lúc tổng kết ngày này. null = được. */
 fun GameState.nightBlock(date: LocalDate, now: Moment): String? = when (val p = phase(now)) {
@@ -55,7 +55,9 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
     if (s.record(date)?.openedAt == null) {
         // Cả ngày không ghi gì: không có gì được bỏ qua.
         if (s.kcalPlan.week != s.cycle.weekOf(date) || s.kcalPlan.cycle != s.cycle.number) syncKcal(date)
-        edit(date) { it.copy(kcal = s.kcalPlan.current ?: it.kcal) }
+        syncStage(date)
+        val train = s.trainDue(date)
+        edit(date) { it.copy(kcal = s.kcalPlan.current ?: it.kcal, train = train) }
     }
     s.challenge?.takeIf { !it.finished && it.date == date.toString() }?.let { stopChallenge() }
     rollPenalties(date)
@@ -77,10 +79,10 @@ fun Game.closeDay(date: LocalDate, answers: NightAnswers = NightAnswers()): Repl
     }
 
     // XP và chỉ số lúc tổng kết.
-    val plan = s.plan.day(date)
+    val nightAt = s.nightAt(date)
     val grace = before.grace[MissionId.CUOI_NGAY] ?: 0
     val nightOnTime = !late && date == today &&
-        now.minute in (plan.nightCheck - Rules.ON_TIME_MINUTES)..(plan.nightCheck + Rules.ON_TIME_MINUTES + grace)
+        now.minute in (nightAt - Rules.ON_TIME_MINUTES)..(nightAt + Rules.ON_TIME_MINUTES + grace)
     if (nightOnTime) gain(Rules.XP_ON_TIME, date = date)
     if (before.kcalTarget > 0 && before.eaten >= before.kcalTarget) gain(0, Stats(strength = 2), date)
     val worked = lines.any { it.required && it.mark == Mark.DONE }
@@ -226,7 +228,7 @@ private fun Game.summaryLine(r: NightReport, fresh: List<Penalty>): String {
 
 /**
  * Chơi lại từ Ngày 1, chỉ khi người chơi tự bấm. Xóa XP, chỉ số, vật phẩm, hình phạt, lịch sử ngày; mở mùa giải mới.
- * Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè, cài đặt.
+ * Giữ hồ sơ, mức ăn, cân nặng, món quen, lịch, bạn bè, cài đặt. Lịch tập về lại tuần 1.
  */
 fun Game.fullReset(start: LocalDate): Reply {
     if (start < today) return Reply(Tone.WARN, "Ngày bắt đầu phải từ hôm nay")
@@ -235,6 +237,7 @@ fun Game.fullReset(start: LocalDate): Reply {
     val line = "RESET lần ${before.resets + 1} | lý do: người chơi yêu cầu | Ngày 1 = ${start.dayMonth()} | giữ: " +
         (kcal?.let { "calo ${it.total.grouped()}, " } ?: "") + "cân, món quen"
     s = GameState(
+        version = before.version,
         playerName = before.playerName,
         cycle = Cycle(before.cycle.number + 1, start.toString()),
         typingBase = before.typingBase,

@@ -82,8 +82,8 @@ fun Game.answerPenalty(id: Int, index: Int, text: String?) {
     )
 }
 
-/** "xong phạt [số]" + bằng chứng (mục 12.2). */
-fun Game.finishPenalty(id: Int, photos: List<String> = emptyList(), text: String = ""): Reply {
+/** "xong phạt [số]" + bằng chứng (mục 12.2). [counted] = camera đã đếm đủ hình phạt thể lực. */
+fun Game.finishPenalty(id: Int, photos: List<String> = emptyList(), text: String = "", counted: Boolean = false): Reply {
     settle()
     val penalty = s.penalty(id)?.takeIf { it.waiting } ?: return Reply(Tone.INFO, "Hình phạt này đã xong")
     s.penaltyBlock(penalty, now)?.let { return Reply(Tone.WARN, "Chưa làm được lúc này", it) }
@@ -91,7 +91,8 @@ fun Game.finishPenalty(id: Int, photos: List<String> = emptyList(), text: String
     val session = s.sessions.firstOrNull { it.penaltyId == id }
     var note = penalty.kind.text(k)
     when (penalty.kind) {
-        PenaltyCard.HIT_DAT, PenaltyCard.SQUAT, PenaltyCard.PLANK -> Unit
+        PenaltyCard.HIT_DAT, PenaltyCard.SQUAT, PenaltyCard.PLANK ->
+            if (!counted && !s.options.handTrain) return Reply(Tone.WARN, "Camera đếm đủ mới xong", "Hình phạt thể lực không xác nhận tay. Mở camera để đếm.")
         PenaltyCard.GIAI_BAI -> {
             val left = penalty.exercises.count { !it.answered }
             if (penalty.exercises.isEmpty() || left > 0) return Reply(Tone.WARN, "Còn ${if (penalty.exercises.isEmpty()) 3 * k else left} bài chưa trả lời")

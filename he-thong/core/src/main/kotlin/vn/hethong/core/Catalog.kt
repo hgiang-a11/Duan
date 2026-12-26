@@ -238,7 +238,7 @@ enum class PenaltyCard(
     private val describe: (Int) -> String,
 ) {
     HIT_DAT(1, PenaltyGroup.THE_LUC, "Hít đất", PenaltyLoad(sets = 1), { k ->
-        "$k hiệp × 10 cái hít đất (kiểu đang tập)"
+        "$k hiệp × 10 cái hít đất"
     }),
     SQUAT(2, PenaltyGroup.THE_LUC, "Squat", PenaltyLoad(sets = 1), { k -> "$k hiệp × 15 cái squat" }),
     PLANK(3, PenaltyGroup.THE_LUC, "Plank", PenaltyLoad(sets = 1), { k -> "plank ${3 * k} lần × 30 giây" }),

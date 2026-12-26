@@ -110,6 +110,8 @@ fun PenaltyPage(model: AppModel, id: Int) {
     val written = lines.lines().count { it.trim().length >= 8 }
     val sets = remember(id) { mutableStateListOf<Int>() }
     val need = penaltySets(p)
+    // Máy đếm được bằng camera thì hít đất, squat và plank chỉ tính khi camera đếm đủ.
+    val count = p.camDrill?.takeIf { model.device.canCount }?.let { CamJob.Fine(id, it) }
     val ready = session != null && session.minutesAt(model.tick) >= session.minMinutes
     val left = p.exercises.count { !it.answered }
 
@@ -127,6 +129,7 @@ fun PenaltyPage(model: AppModel, id: Int) {
         bottom = {
             when {
                 block != null -> Txt(block, Type.Body, Ink.Gold)
+                count != null -> Key("Đếm bằng camera", { model.open(Page.CamGuide(count)) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CAMERA)
                 p.kind.physical -> Key("Đã làm đủ", ::finish, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = sets.size >= need.size)
                 p.kind == PenaltyCard.GIAI_BAI && p.exercises.isEmpty() -> Txt("Chọn môn để nhận bài.", Type.Body, Ink.Soft)
                 p.kind == PenaltyCard.GIAI_BAI -> Key(if (left > 0) "Còn $left bài chưa trả lời" else "Nộp bài", ::finish, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = left == 0)
@@ -150,8 +153,8 @@ fun PenaltyPage(model: AppModel, id: Int) {
         when (p.kind) {
             PenaltyCard.HIT_DAT, PenaltyCard.SQUAT, PenaltyCard.PLANK -> {
                 s.eatingAdvice(model.now)?.let { Notice(Icon.MEAL, "Trước khi tập", it) }
-                p.camDrill?.takeIf { model.device.canCount }?.let { Key("Đếm bằng camera", { model.open(Page.CamGuide(CamJob.Fine(id, it))) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CAMERA, enabled = block == null) }
-                Plate(title = "Từng hiệp", note = if (p.kind == PenaltyCard.PLANK) "Nghỉ 30–60 giây giữa các lần." else "Nghỉ 60–90 giây giữa các hiệp.") {
+                if (count != null) CountedPlate(model, count)
+                else Plate(title = "Từng hiệp", note = if (p.kind == PenaltyCard.PLANK) "Nghỉ 30–60 giây giữa các lần." else "Nghỉ 60–90 giây giữa các hiệp.") {
                     need.forEachIndexed { i, text ->
                         TapRow({ if (i in sets) sets.remove(i) else sets.add(i) }) {
                             Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -161,10 +164,6 @@ fun PenaltyPage(model: AppModel, id: Int) {
                             }
                         }
                     }
-                }
-                if (p.kind == PenaltyCard.HIT_DAT) {
-                    val style = Workouts.task(Workouts.drill("hit_dat"), s.cycle.weekOf(model.today), s.training).style
-                    Txt("Kiểu đang tập: ${style.name}. ${style.cue}", Type.Body, Ink.Soft)
                 }
                 Txt("Chóng mặt hoặc đau thì dừng ngay rồi bấm phím dưới đây, hình phạt được dời chứ không nhân đôi.", Type.Small, Ink.Soft)
                 Key("Không khỏe", { model.sheet = Sheet.Sick }, Modifier.fillMaxWidth(), Finish.DARK, Icon.SICK, compact = true)
@@ -205,6 +204,20 @@ fun PenaltyPage(model: AppModel, id: Int) {
             )
         }
         Spacer(Modifier.height(1.dp))
+    }
+}
+
+/** Hình phạt đếm bằng camera: phải làm bao nhiêu, hôm nay đã đếm tới đâu. */
+@Composable
+private fun CountedPlate(model: AppModel, job: CamJob.Fine) {
+    val goal = model.game.camGoal(job) ?: return
+    val reps = model.game.camTally(job, model.today).reps.sum()
+    Plate(title = "${job.drill.label}: ${goal.text}") {
+        Txt("Camera đếm đủ mới xong, không xác nhận tay. Nghỉ ${CamPlan.REST.first}–${CamPlan.REST.last} giây giữa hiệp.", Type.Body)
+        if (reps > 0) {
+            ProgressRail(reps / goal.total.toFloat(), Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 4.dp), marks = goal.sets)
+            Txt("Hôm nay đã đếm $reps/${goal.total} ${if (job.drill.timed) "giây" else "cái"}.", Type.Small, Ink.Soft)
+        }
     }
 }
 

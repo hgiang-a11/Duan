@@ -30,6 +30,7 @@ data class Mission(
 
 private const val PASSED = "đã qua giờ lúc mở hệ thống"
 private const val MOVED = "dời sang ngày mai"
+private const val NEXT_FREE = "dời sang ngày trống kế tiếp"
 
 /** Mức ăn của một ngày: mức đang áp dụng, hoặc mức sẽ áp dụng khi sang tuần mới. */
 fun GameState.kcalFor(date: LocalDate): KcalLevel {
@@ -124,19 +125,34 @@ fun GameState.missions(date: LocalDate, closing: Boolean = false): List<Mission>
         )
         if (day.english) add(work(MissionId.TIENG_ANH, "Tiếng Anh", rec.english, "${day.englishMinutes}'", day.study))
         val moved = rec.moveXp > 0
-        val moveMark = if (sick && !moved) Mark.SKIPPED else mark(MissionId.VAN_DONG, moved)
+        val train = trainOf(date)
+        // Đau, chóng mặt thì buổi tập được dời. Ngày trống thì vẫn đi bộ nhẹ được nên giữ nguyên.
+        val away = sick || rec.unwell && train != null
+        val moveMark = if (away && !moved) Mark.SKIPPED else mark(MissionId.VAN_DONG, moved)
         add(
             Mission(
                 MissionId.VAN_DONG, moveMark, "Vận động",
                 when {
-                    rec.moves.isNotEmpty() -> rec.moves.joinToString(", ") { it.text } + if (moved) "" else " (${rec.moveMinutes}/${Rules.MOVE_MINUTES} phút)"
-                    sick -> "nghỉ ốm"
+                    moved -> rec.moves.joinToString(", ") { it.text }
+                    away && train != null -> "${if (sick) "nghỉ ốm" else "không khỏe"}, buổi ${train.routine.label} $NEXT_FREE"
+                    away && rec.moves.isEmpty() -> "nghỉ ốm"
+                    moveMark == Mark.SKIPPED && train != null -> PASSED
+                    moveMark == Mark.DEFERRED && train != null -> MOVED
+                    train != null -> {
+                        val work = workouts(date).first()
+                        when {
+                            work.done.isNotEmpty() -> "${train.text}: xong ${work.done.size}/${work.drills.size} bài"
+                            closing -> ""
+                            else -> "${hourText(moveSlot(date).start)}, ${moveHint(date)}"
+                        }
+                    }
+                    rec.moves.isNotEmpty() -> rec.moves.joinToString(", ") { it.text } + " (${rec.moveMinutes}/${Rules.MOVE_MINUTES} phút)"
                     moveMark == Mark.SKIPPED -> PASSED
                     moveMark == Mark.DEFERRED -> MOVED
                     closing -> ""
-                    else -> "gợi ý: ${day.moveHint} (vận động bất kỳ 10–15' cũng đạt)"
+                    else -> "gợi ý: ${day.hint} (vận động bất kỳ 10–15' cũng đạt)"
                 },
-                required = moveMark != Mark.SKIPPED && moveMark != Mark.DEFERRED, slot = day.move,
+                required = moveMark != Mark.SKIPPED && moveMark != Mark.DEFERRED, slot = moveSlot(date),
             ),
         )
         if (hasSide(date)) {
@@ -146,9 +162,11 @@ fun GameState.missions(date: LocalDate, closing: Boolean = false): List<Mission>
             add(Mission(MissionId.MEDIA, if (rec.media != null) Mark.DONE else Mark.TODO, "Media", rec.media?.resultText ?: "30' buổi sáng, không bắt buộc", required = false))
         }
         carriedTo(date).forEach { work ->
+            val owed = trainIn(work)
+            val rest = sick || rec.unwell && owed != null
             val carriedMark = when {
                 work.done -> Mark.DONE
-                sick -> Mark.SKIPPED
+                rest -> Mark.SKIPPED
                 closing -> Mark.MISSED
                 else -> Mark.TODO
             }
@@ -157,9 +175,9 @@ fun GameState.missions(date: LocalDate, closing: Boolean = false): List<Mission>
                     work.mission, carriedMark, "${work.mission.label} (hoãn từ ${LocalDate.parse(work.from).dayMonth()})",
                     when {
                         work.done -> work.doneText.orEmpty()
-                        sick -> "nghỉ ốm"
+                        rest -> if (sick) "nghỉ ốm" else "không khỏe"
                         closing -> ""
-                        else -> "phải làm hôm nay, không hoãn tiếp"
+                        else -> (if (owed != null) "buổi ${owed.routine.label}, " else "") + "phải làm hôm nay, không hoãn tiếp"
                     },
                     required = carriedMark != Mark.SKIPPED, carried = work,
                 ),
@@ -168,7 +186,7 @@ fun GameState.missions(date: LocalDate, closing: Boolean = false): List<Mission>
         add(
             Mission(
                 MissionId.CUOI_NGAY, if (rec.report != null) (if (rec.report.late) Mark.MISSED else Mark.DONE) else Mark.TODO,
-                "Tổng kết cuối ngày", if (closing) "" else hourText(day.nightCheck), slot = Slot(day.nightCheck, day.nightCheck),
+                "Tổng kết cuối ngày", if (closing) "" else hourText(nightAt(date)), slot = Slot(nightAt(date), nightAt(date)),
             ),
         )
     }

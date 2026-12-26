@@ -101,11 +101,10 @@ jobs:
       - if: always()
         run: cat he-thong/app/build/reports/lint-results-release.txt || true
 
-  # Chỉ chạy khi lời nhắn commit có [may-ao]. Đúng một máy: Android 8 là đời thấp nhất app chạy được,
-  # thư viện nào gọi hàm quá mới thì hỏng ngay ở đây. Riêng phần đếm bằng camera cần Android 9 trở lên:
-  # bản nào sửa phần đó thì đổi api-level (và số 26 ở dòng script) thành 30 trước khi chạy.
+  # Chỉ chạy khi lời nhắn commit có [may-ao]. Đúng một máy: Android 11, vì phần đếm bằng camera cần Android 9 trở lên.
+  # Muốn soi đời thấp nhất app chạy được (Android 8) thì đổi api-level và số ở dòng script thành 26.
   emulator:
-    name: Chơi thử trên máy ảo Android 8
+    name: Chơi thử trên máy ảo Android 11
     needs: build
     if: contains(github.event.head_commit.message, '[may-ao]')
     runs-on: ubuntu-latest
@@ -123,14 +122,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 26
+          api-level: 30
           arch: x86_64
           target: default
           profile: pixel_6
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated -no-snapshot
           disable-animations: false
-          script: bash he-thong/ci/emulator.sh 26 artifacts/he-thong-may-ao.apk
+          script: bash he-thong/ci/emulator.sh 30 artifacts/he-thong-may-ao.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

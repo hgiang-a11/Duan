@@ -81,7 +81,7 @@ fun NightPage(model: AppModel) {
             )
         },
     ) {
-        val todo = if (late) emptyList() else s.missions(date).filter { it.required && it.mark == Mark.TODO && it.id != MissionId.CUOI_NGAY && it.id != MissionId.DU_CALO }
+        val todo = if (late) emptyList() else s.missions(date).filter { it.required && it.mark == Mark.TODO && it.id != MissionId.CUOI_NGAY && it.id != MissionId.DU_CALO && s.inTime(it, model.now) }
         if (todo.isNotEmpty()) {
             Plate(title = "Còn làm kịp trước 23:59", note = "Làm xong rồi chốt thì không tính lỗi.") {
                 todo.forEach { m ->
@@ -89,7 +89,8 @@ fun NightPage(model: AppModel) {
                     Row(Modifier.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Tick(m.mark)
                         Spacer(Modifier.width(12.dp))
-                        Txt(m.title, Type.Strong, Ink.Bright, Modifier.weight(1f))
+                        val train = m.id == MissionId.VAN_DONG && s.workouts(date).isNotEmpty()
+                        Txt(if (train) "${m.title}, tập trước ${clockText(Rules.PHYSICAL_LATEST)}" else m.title, Type.Strong, Ink.Bright, Modifier.weight(1f))
                     }
                 }
                 Spacer(Modifier.height(6.dp))

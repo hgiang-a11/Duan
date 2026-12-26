@@ -21,6 +21,7 @@ import vn.hethong.app.ui.Helper
 import vn.hethong.app.ui.Page
 import vn.hethong.app.ui.Photo
 import vn.hethong.app.ui.ReadDish
+import vn.hethong.app.ui.Sheet
 import vn.hethong.app.ui.Vault
 import vn.hethong.core.Account
 import vn.hethong.core.AccountDesk
@@ -32,20 +33,23 @@ import vn.hethong.core.CamPause
 import vn.hethong.core.CamPhase
 import vn.hethong.core.GameState
 import vn.hethong.core.Joint
+import vn.hethong.core.Leg
 import vn.hethong.core.Moment
 import vn.hethong.core.Part
 import vn.hethong.core.Served
+import vn.hethong.core.Spot
+import vn.hethong.core.camGoal
 import vn.hethong.core.camTally
 import vn.hethong.core.posture
 import vn.hethong.core.reportSick
+import vn.hethong.core.text
+import vn.hethong.core.trainOf
 
-/** Màn tập nối bộ đếm với luật chơi: hình vào thì đếm, đang nghỉ thì không, đủ bài thì tự xác nhận. */
+/** Màn tập nối bộ đếm với luật chơi: hình vào thì đếm, đang nghỉ thì không, đủ bài thì sang bài kế, đủ buổi thì tự xác nhận. */
 class CamRunTest {
     private val pushUps = CamJob.Train(CamDrill.HIT_DAT)
-    private val today = LocalDate.parse("2026-11-30")
 
-    private class Phone : Device {
-        override val canCount = true
+    private class Phone(override val canCount: Boolean = true) : Device {
         val beeps = mutableListOf<Beep>()
         override val version = "thử"
         override val calm = true
@@ -100,29 +104,40 @@ class CamRunTest {
         override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
     }
 
-    /** Người chơi đứng trước camera từ 10:41 Thứ 2, Ngày 1. Hình tới mỗi 1/15 giây, đồng hồ của app chạy cùng. */
-    private inner class Gym(val job: CamJob, before: AppModel.() -> Unit = {}) {
-        var at = Moment.at("2026-11-30", "10:41").epochMs
+    /** Người chơi đứng trước camera từ 10:41 của Ngày 1. Hình tới mỗi 1/15 giây, đồng hồ của app chạy cùng. */
+    private inner class Gym(job: CamJob, day: String = "2026-11-30", before: AppModel.() -> Unit = {}) {
+        val today: LocalDate = LocalDate.parse(day)
+        var at = Moment.at(day, "10:41").epochMs
         val phone = Phone()
+        var job = job
+            private set
         val model = AppModel(GameState.fresh(today), NoVault, phone, NoHelper, AccountDesk(NoAccount)) { Moment(at) }.also {
             it.wake()
             it.before()
-            it.open(Page.CamGuide(job))
-            it.openCamera(job)
         }
         val run get() = model.camera!!
+        /** Chân bước lên trước, chỉ dùng ở Lunge. */
+        var front = Leg.TRAI
+
+        init { enter(job) }
+
+        fun enter(next: CamJob) {
+            job = next
+            model.open(Page.CamGuide(next))
+            model.openCamera(next)
+        }
 
         private fun show(depth: Float) {
             at += 66
             model.pulse()
             val pose = posture(job.drill, depth)
+            val middle = when (job.drill) { CamDrill.PLANK -> 80; CamDrill.HIT_MONG -> 60; else -> 0 }
             val joints = Array(33) { Joint(0.5f, 0.5f, 0.1f) }
-            Part.entries.forEach { p ->
-                val x = (pose[p].x - 80) / (186 * 4 / 3f) + 0.5f
-                val y = 1 - (pose[p].y + 20) / 186
-                joints[p.left] = Joint(x, y, 0.95f)
-                joints[p.right] = Joint(x, y, 0.6f)
-            }
+            fun put(i: Int, s: Spot) { joints[i] = Joint((s.x - middle) / (215 * 4 / 3f) + 0.5f, 1 - (s.y + 20) / 215, 0.95f) }
+            val (left, right) = if (front == Leg.TRAI) pose.near to pose.far else pose.far to pose.near
+            Part.entries.forEach { p -> put(p.left, left.getValue(p)); put(p.right, right.getValue(p)) }
+            val (leftFoot, rightFoot) = if (front == Leg.TRAI) pose.feet else pose.feet.second to pose.feet.first
+            put(29, leftFoot.first); put(31, leftFoot.second); put(30, rightFoot.first); put(32, rightFoot.second)
             model.camera?.see(model, CamShot(Blank, BodyFrame(at, joints.toList(), 4 / 3f), true))
         }
 
@@ -133,10 +148,20 @@ class CamRunTest {
         }
         fun wait(seconds: Int) { at += seconds * 1000L; model.pulse() }
         fun kept() = model.game.camTally(job, today).reps
+
+        /** Tập trọn một bài đếm số cái. */
+        fun finish() {
+            val goal = model.game.camGoal(job)!!
+            hold()
+            repeat(goal.sets) { i ->
+                if (i > 0) { wait(60); hold() }
+                reps(goal.reps)
+            }
+        }
     }
 
     @Test
-    fun `đếm đủ 2 hiệp thì tự xác nhận, đang nghỉ thì không đếm`() {
+    fun `đủ 2 hiệp thì xong bài và chỉ bài kế, đang nghỉ thì không đếm`() {
         val gym = Gym(pushUps)
         gym.hold()
         assertEquals(CamPhase.READY, gym.run.phase)
@@ -151,13 +176,37 @@ class CamRunTest {
         assertEquals(CamPause.GO, gym.run.pause(gym.model))
         gym.hold()
         gym.reps(5)
-        assertEquals("Vận động: ĐẠT", gym.run.done?.title)
         assertTrue(gym.run.over)
+        // Buổi Đẩy còn 2 bài nên việc Vận động chưa xong.
+        assertNull(gym.run.done!!.reply)
+        assertEquals(CamDrill.BAY_VAI, gym.run.done!!.next)
         assertEquals(List(4) { Beep.REP } + Beep.SET + List(4) { Beep.REP } + Beep.SET, gym.phone.beeps)
-        // Xong bài thì đóng luôn khung hướng dẫn.
+        // Đóng lại thì về danh sách bài, không còn khung hướng dẫn.
         gym.model.closeCamera()
         assertNull(gym.model.camera)
         assertTrue(gym.model.pages.isEmpty())
+        assertTrue(gym.model.sheet is Sheet.Move)
+    }
+
+    @Test
+    fun `đủ mọi bài của buổi thì việc Vận động tự xác nhận`() {
+        val gym = Gym(CamJob.Train(CamDrill.BAY_VAI))
+        gym.finish()
+        assertEquals(CamDrill.HIT_DAT, gym.run.done!!.next)
+        gym.model.nextDrill(CamDrill.HIT_DAT)
+        // Sang bài kế thì phải xem chỗ đặt máy trước, camera đã tắt.
+        assertEquals(listOf<Page>(Page.CamGuide(pushUps)), gym.model.pages.toList())
+        assertNull(gym.model.camera)
+        gym.enter(pushUps)
+        gym.finish()
+        gym.enter(CamJob.Train(CamDrill.HIT_RONG))
+        gym.finish()
+        assertEquals("Vận động: ĐẠT", gym.run.done!!.reply!!.title)
+        assertNull(gym.run.done!!.next)
+        assertTrue(gym.model.game.trainOf(gym.today)!!.done)
+        gym.model.closeCamera()
+        assertTrue(gym.model.pages.isEmpty())
+        assertNull(gym.model.sheet)
     }
 
     @Test
@@ -173,6 +222,33 @@ class CamRunTest {
         gym.reps(1)
         assertEquals(listOf(4), gym.kept())
         assertTrue(gym.phone.beeps.isEmpty())
+    }
+
+    @Test
+    fun `lunge đếm riêng từng chân, đủ một chân thì nhắc đổi`() {
+        // Ngày 1 là Thứ 4: buổi Chân.
+        val gym = Gym(CamJob.Train(CamDrill.LUNGE), "2026-12-02")
+        gym.hold()
+        gym.reps(6)
+        assertEquals("Đổi sang chân phải", gym.run.hint)
+        // Chân đã đủ mà vẫn làm tiếp thì không tính.
+        gym.reps(1)
+        assertEquals(6 to 0, gym.model.game.let { it.camTally(gym.job, gym.today).legs(it.camGoal(gym.job)!!) })
+        gym.front = Leg.PHAI
+        gym.hold()
+        gym.reps(6)
+        assertEquals(listOf(12), gym.kept())
+        assertEquals(CamPause.REST, gym.run.pause(gym.model))
+    }
+
+    @Test
+    fun `plank đếm giây, chỉ báo mỗi 10 giây và 3 giây cuối`() {
+        // Ngày 1 là Thứ 6: buổi Bụng.
+        val gym = Gym(CamJob.Train(CamDrill.PLANK), "2026-12-04")
+        gym.hold(15 * 22)
+        assertEquals(listOf(20), gym.kept())
+        assertEquals(CamPause.REST, gym.run.pause(gym.model))
+        assertEquals(List(4) { Beep.REP } + Beep.SET, gym.phone.beeps)
     }
 
     @Test
@@ -194,5 +270,18 @@ class CamRunTest {
         gym.hold()
         gym.reps(1)
         assertEquals(1, gym.run.count)
+    }
+
+    @Test
+    fun `máy không đo được dáng người thì buổi tập ghi tay như cũ`() {
+        val monday = LocalDate.parse("2026-11-30")
+        fun open(phone: Phone, state: GameState) = AppModel(state, NoVault, phone, NoHelper, AccountDesk(NoAccount)) { Moment.at("2026-11-30", "10:41") }.also { it.wake() }.game
+        val old = open(Phone(canCount = false), GameState.fresh(monday))
+        assertTrue(old.options.handTrain)
+        assertNull(old.trainOf(monday))
+        // Đổi sang máy mới, mở lại dữ liệu đó thì camera đếm lại.
+        val new = open(Phone(), old)
+        assertFalse(new.options.handTrain)
+        assertEquals("buổi Đẩy", new.trainOf(monday)!!.text)
     }
 }

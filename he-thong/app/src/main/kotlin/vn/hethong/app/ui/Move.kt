@@ -1,240 +1,151 @@
 package vn.hethong.app.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
+/**
+ * Khung Vận động. Ngày có buổi tập thì là danh sách bài, camera đếm đủ mới đạt. Ngày trống thì ghi tay việc đã làm, hoặc
+ * tập một bài bằng camera.
+ */
 @Composable
 fun MoveSheet(model: AppModel, ask: Sheet.Move) {
     val s = model.game
     val rec = s.recordOrPreview(model.today)
-    val day = s.plan.day(model.today)
-    // Bài đếm bằng camera đúng với thứ hôm nay.
-    val camera = s.camDrill(model.today).takeIf { model.device.canCount }
-    var text by remember { mutableStateOf(ask.text) }
-    var kind by remember { mutableStateOf(if (ask.text.isNotBlank()) guessMove(ask.text).first.takeIf { it != MoveKind.BUOI_TAP } ?: MoveKind.NHE else MoveKind.NHE) }
-    var chosen by remember { mutableStateOf(false) }
-    var minutes by remember { mutableIntStateOf(15) }
-    val total = rec.moveMinutes
-    SheetFrame("Vận động", "Vận động bất kỳ, cộng dồn từ ${Rules.MOVE_MINUTES} phút là đạt.") {
+    val train = s.trainOf(model.today)
+    val works = s.workouts(model.today)
+    val resting = rec.sick != null || rec.unwell
+    val note = when {
+        train == null -> "Vận động bất kỳ, cộng dồn từ ${Rules.MOVE_MINUTES} phút là đạt."
+        train.done -> "Đã xong ${train.text}."
+        else -> "Hôm nay có ${train.text}, camera đếm đủ mới đạt."
+    }
+    SheetFrame("Vận động", note) {
         if (rec.moves.isNotEmpty()) {
             Pocket(Modifier.fillMaxWidth()) {
                 rec.moves.forEach { m -> Txt("${clockText(m.at)}  ${m.text}", Type.Body) }
-                Txt(if (rec.moveXp > 0) "Đã đạt. Ghi thêm thì chỉ lấy mức XP cao nhất." else "Cộng dồn $total/${Rules.MOVE_MINUTES} phút", Type.Small, if (rec.moveXp > 0) Ink.Ok else Ink.Soft)
-            }
-        }
-        if (model.device.canCount) Key(
-            if (camera != null) "Đếm bằng camera: ${camera.label}" else "Đếm bằng camera", { model.open(Page.CamGuide(CamJob.Train(camera ?: CamDrill.HIT_DAT))) },
-            Modifier.fillMaxWidth(), if (camera != null) Finish.GOLD else Finish.OAK, Icon.CAMERA, compact = camera == null,
-        )
-        Key(
-            day.workout?.let { "Tập theo bài: ${it.title}" } ?: "Tập theo bài gợi ý", { model.open(Page.Workout) },
-            Modifier.fillMaxWidth(), if (day.workout != null && camera == null) Finish.GOLD else Finish.OAK, Icon.BARBELL, compact = day.workout == null || camera != null,
-        )
-        InkLine()
-        Label("Hoặc ghi việc đã làm", Type.Label, Ink.Soft)
-        Field(text, { next ->
-            text = next.take(80)
-            if (!chosen && next.isNotBlank()) kind = guessMove(next).first.takeIf { it != MoveKind.BUOI_TAP } ?: MoveKind.NHE
-        }, Modifier.fillMaxWidth(), "đi bộ, khiêng đồ, đá cầu...")
-        Choices(listOf(MoveKind.NHE, MoveKind.DOI_THUONG, MoveKind.O_TRUONG), kind, { it.label }, { kind = it; chosen = true })
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt("Số phút", Type.Body, Ink.Text, Modifier.weight(1f))
-            Stepper(minutes, { minutes = it }, 5..300, step = 5, text = { "$it phút" }, describe = "5 phút")
-        }
-        Key("Ghi nhận", {
-            val reply = model.act { checkMove(kind, text, minutes) }
-            if (reply.lines.isNotEmpty()) model.sheet = null
-        }, Modifier.fillMaxWidth(), if (day.workout != null || camera != null) Finish.OAK else Finish.GOLD, Icon.CHECK)
-        Txt(
-            when (kind) {
-                MoveKind.NHE -> "Đi bộ, giãn cơ: Thể lực +1."
-                MoveKind.O_TRUONG -> "Giờ thể dục ở trường: Thể lực +3."
-                else -> "Khiêng đồ, chạy nhảy, thể thao: Thể lực +3."
-            },
-            Type.Small, Ink.Soft,
-        )
-    }
-}
-
-/** Buổi tập đang làm dở: số lần từng hiệp, giờ bắt đầu, giờ hết nghỉ. */
-@Stable
-class WorkoutRun {
-    var plan: WorkoutPlan? by mutableStateOf(null)
-    val reps = mutableStateMapOf<String, List<Int>>()
-    val warm = mutableStateListOf<Int>()
-    var startedMs by mutableStateOf(0L)
-    var restUntilMs by mutableStateOf(0L)
-    var picked by mutableStateOf<Pair<String, Int>?>(null)
-
-    fun reset(next: WorkoutPlan?) {
-        plan = next
-        reps.clear()
-        warm.clear()
-        startedMs = 0
-        restUntilMs = 0
-        picked = null
-    }
-
-    companion object {
-        /** Giữa khoảng 60–90 giây của tài liệu gốc. */
-        const val REST_MS = 75_000L
-    }
-}
-
-@Composable
-fun WorkoutPage(model: AppModel) {
-    val s = model.game
-    val run = model.workout
-    val suggested = s.plan.day(model.today).workout
-    val plan = run.plan ?: suggested ?: WorkoutPlan.A
-    val tasks = Workouts.session(plan, s.cycle.weekOf(model.today), s.training)
-    val done = run.reps.values.sumOf { r -> r.count { it > 0 } }
-    val total = tasks.sumOf { it.sets }
-    KeepAwake(model)
-    PageFrame(
-        plan.title, { model.back() }, note = plan.focus,
-        bottom = {
-            RestBar(model, run)
-            ConfirmKey(
-                "Xong buổi tập", if (done in 1 until total) "Mới $done/$total hiệp. Làm ít hiệp hơn vẫn đạt. Chốt buổi tập?" else null,
-                {
-                    val minutes = if (run.startedMs > 0) ((model.now.epochMs - run.startedMs) / 60_000).toInt().coerceIn(Rules.MOVE_MINUTES, 180) else Rules.MOVE_MINUTES
-                    val reply = model.act { finishWorkout(run.reps.toMap(), minutes) }
-                    if (reply.accepted) {
-                        run.reset(null)
-                        model.show(Tab.QUESTS)
-                    }
-                },
-                Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK, enabled = done > 0,
-            )
-        },
-    ) {
-        val rec = s.recordOrPreview(model.today)
-        if (rec.sick != null || rec.unwell) Notice(Icon.SICK, "Hôm nay nghỉ tập", "Đã báo ốm hoặc không khỏe. Khỏe lại thì vào Cài đặt, mục Sức khỏe.", Tone.BAD)
-        s.eatingAdvice(model.now)?.let { Notice(Icon.MEAL, "Trước khi tập", it) }
-        if (done == 0) Choices(WorkoutPlan.entries, plan, { it.title }, { run.reset(it) })
-        Plate(title = "Khởi động 5 phút") {
-            Workouts.WARM_UP.forEachIndexed { i, text ->
-                TapRow({ if (i in run.warm) run.warm.remove(i) else run.warm.add(i); if (run.startedMs == 0L) run.startedMs = model.tick.epochMs }) {
-                    Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Tick(if (i in run.warm) Mark.DONE else Mark.TODO)
-                        Spacer(Modifier.width(12.dp))
-                        Txt(text, Type.Body)
-                    }
-                }
-            }
-        }
-        Txt(Workouts.EFFORT, Type.Body, Ink.Soft)
-        tasks.forEach { DrillPlate(model, run, it) }
-        Txt("Cuối buổi: ${Workouts.COOL_DOWN.replaceFirstChar(Char::lowercase)}.", Type.Body, Ink.Soft)
-    }
-}
-
-@Composable
-private fun DrillPlate(model: AppModel, run: WorkoutRun, t: DrillTask) {
-    val id = t.drill.id
-    val reps = run.reps[id] ?: List(t.sets) { 0 }
-    Plate(title = t.drill.name, note = t.style.name, trailing = { Tag("${t.from}–${t.to} ${t.drill.unit}", Ink.Text) }) {
-        Txt(t.style.cue, Type.Body, Ink.Soft)
-        t.last?.let { Txt("Lần trước: ${it.filter { n -> n > 0 }.joinToString(" / ")} ${t.drill.unit}", Type.Small, Ink.Soft) }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            reps.forEachIndexed { i, n ->
-                SetSlot("Hiệp ${i + 1}", n, run.picked == id to i, Modifier.weight(1f)) {
-                    if (n == 0) {
-                        // Hiệp mới: điền số đã làm được ở hiệp trước, chưa có thì lấy mốc thấp.
-                        val guess = reps.take(i).lastOrNull { it > 0 } ?: t.last?.getOrNull(i)?.takeIf { it > 0 } ?: t.from
-                        run.reps[id] = reps.mapIndexed { k, v -> if (k == i) guess else v }
-                        run.restUntilMs = model.tick.epochMs + WorkoutRun.REST_MS
-                        if (run.startedMs == 0L) run.startedMs = model.tick.epochMs
-                        run.picked = id to i
-                    } else {
-                        run.picked = if (run.picked == id to i) null else id to i
-                    }
-                }
-            }
-        }
-        val picked = run.picked?.takeIf { it.first == id }?.second
-        if (picked != null) {
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt("Hiệp ${picked + 1} làm được", Type.Body, Ink.Soft, Modifier.weight(1f))
-                Stepper(
-                    reps[picked], { n -> run.reps[id] = reps.mapIndexed { k, v -> if (k == picked) n else v }; if (n == 0) run.picked = null },
-                    0..300, step = if (t.drill.unit == "giây") 5 else 1, describe = t.drill.unit,
+                val done = rec.moveXp > 0
+                Txt(
+                    if (done && train != null) "Đã đạt." else if (done) "Đã đạt. Ghi thêm thì chỉ lấy mức XP cao nhất." else "Cộng dồn ${rec.moveMinutes}/${Rules.MOVE_MINUTES} phút",
+                    Type.Small, if (done) Ink.Ok else Ink.Soft,
                 )
             }
         }
+        if (resting && works.any { it.next != null }) Notice(Icon.SICK, "Hôm nay nghỉ tập", "Buổi tập dời sang ngày trống kế tiếp, không tính lỗi. Khỏe lại thì bấm Sức khỏe bên dưới.")
+        works.forEach { WorkPlate(model, it) }
+        if (works.isNotEmpty()) TrainKeys(model, works, resting)
+        if (train == null) HandMove(model, ask, works.isEmpty())
+        StageLine(s, model.today)
     }
 }
 
+/** Các bài của một buổi, theo thứ tự từ dễ đến khó, kèm số đã đếm được. */
 @Composable
-private fun SetSlot(label: String, n: Int, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val tap = LocalTap.current
-    val mark = if (n > 0) Finish.GREEN.ink else Ink.Gold
-    Column(
-        modifier.heightIn(min = 72.dp).then(if (n > 0) Modifier.keyFace(Picture.KEY_GREEN, { 0f }) else Modifier.slip())
-            .drawBehind { if (picked) drawRect(mark, Offset(size.width * 0.28f, size.height - 6.dp.toPx()), Size(size.width * 0.44f, 2.dp.toPx())) }
-            .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { tap(); onClick() }
-            .semantics { contentDescription = if (n > 0) "$label: $n" else "$label chưa làm" }
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+private fun WorkPlate(model: AppModel, work: Workout) {
+    val s = model.game
+    val owed = work.owed
+    Plate(
+        title = "Buổi ${work.routine.label}", note = if (owed == null) "Làm lần lượt từ dễ đến khó." else "Hoãn từ ${LocalDate.parse(owed.from).dayMonth()}, hôm nay phải làm.",
+        trailing = { Tag("${work.done.size}/${work.drills.size} bài", if (work.next == null) Ink.Ok else Ink.Soft) },
     ) {
-        Label(label, Type.Tiny, if (n > 0) Finish.GREEN.ink else Ink.Soft)
-        Label(if (n > 0) "$n" else "–", Type.Title, if (n > 0) Finish.GREEN.ink else Ink.Faint)
+        work.drills.forEachIndexed { i, drill ->
+            val job = CamJob.Train(drill)
+            val goal = s.camGoal(job) ?: return@forEachIndexed
+            val done = drill in work.done
+            val reps = s.camTally(job, model.today).reps.sum()
+            val state = if (done) "đã đủ" else if (reps > 0) "đã đếm $reps/${goal.total} ${if (drill.timed) "giây" else "cái"}" else null
+            if (i > 0) InkLine()
+            TapRow({ model.open(Page.CamGuide(job)) }, describe = listOfNotNull(drill.label, goal.text, state).joinToString(", ")) {
+                Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+                    Tick(if (done) Mark.DONE else Mark.TODO)
+                    Column(Modifier.weight(1f)) {
+                        Txt(drill.label, Type.Strong, Ink.Bright)
+                        Txt(listOfNotNull(goal.short, state).joinToString(", "), Type.Small, if (done) Ink.Ok else Ink.Soft)
+                    }
+                    Glyph(Icon.NEXT, Ink.Faint, 20.dp)
+                }
+            }
+        }
     }
 }
 
-/** Thanh nghỉ giữa hiệp. Hết giờ thì rung. */
 @Composable
-private fun RestBar(model: AppModel, run: WorkoutRun) {
-    val left = run.restUntilMs - model.tick.epochMs
-    LaunchedEffect(run.restUntilMs, left <= 0) {
-        if (run.restUntilMs > 0 && left <= 0) {
-            model.buzz(Buzz.STAMP)
-            run.restUntilMs = 0
-        }
+private fun TrainKeys(model: AppModel, works: List<Workout>, resting: Boolean) {
+    val s = model.game
+    val next = works.firstNotNullOfOrNull { it.next }
+    if (next == null) Txt("Đủ buổi hôm nay. Muốn tập thêm thì bấm vào bài, chọn Đếm thử.", Type.Body, Ink.Ok)
+    else {
+        val job = CamJob.Train(next)
+        val block = s.camBlock(job, model.now)
+        val fresh = works.all { it.done.isEmpty() } && s.camTally(job, model.today).reps.isEmpty()
+        if (block == null) {
+            if (fresh) Txt(CamPlan.WARM_UP, Type.Body)
+            Key("${if (fresh) "Bắt đầu" else "Tập tiếp"}: ${next.label}", { model.open(Page.CamGuide(job)) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CAMERA)
+        } else if (!resting) Txt(block, Type.Body, Ink.Gold)
+        Key(if (resting) "Sức khỏe" else "Không khỏe", { model.sheet = Sheet.Sick }, Modifier.fillMaxWidth(), Finish.DARK, Icon.SICK, compact = true)
     }
-    if (left > 0) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Label("Nghỉ", Type.Label, Ink.Soft)
-            Digits(countdown(left), Type.Title, Ink.Bright)
-            Box(Modifier.weight(1f)) { ProgressRail((left.toFloat() / WorkoutRun.REST_MS).coerceIn(0f, 1f)) }
-            Key("Bỏ qua", { run.restUntilMs = 0 }, compact = true)
-        }
+}
+
+/** Đang ở giai đoạn nào, còn bao nhiêu buổi thì lên. */
+@Composable
+private fun StageLine(s: GameState, today: LocalDate) {
+    if (s.options.handTrain) return
+    val higher = Stage.entries.getOrNull(s.stage.ordinal + 1)
+    val coming = if (s.trainOf(today) != null) null else (1L..6L).map { today.plusDays(it) }.firstOrNull { s.trainOf(it) != null }
+    if (coming != null) Txt("Buổi tập kế tiếp: ${s.trainOf(coming)!!.text}, ${coming.weekdayText()} ${coming.dayMonth()}, ${clockText(s.moveSlot(coming).start)}.", Type.Body, Ink.Text)
+    if (higher == null) return
+    val score = s.stageScore(today.plusDays(1))
+    Txt("Giai đoạn ${s.stage.label}: ${CamPlan.STAGE_WEEKS} tuần gần nhất xong ${score.done}/${score.whole} buổi. Xong từ ${score.need} buổi thì lên giai đoạn ${higher.label}.", Type.Small, Ink.Soft)
+}
+
+/** Ngày trống: ghi tay việc đã làm. [gold] là việc chính của khung, không có buổi hoãn nào phải làm trước. */
+@Composable
+private fun HandMove(model: AppModel, ask: Sheet.Move, gold: Boolean) {
+    var text by remember { mutableStateOf(ask.text) }
+    fun guess(line: String) = guessMove(line).takeIf { it != MoveKind.BUOI_TAP } ?: MoveKind.NHE
+    var kind by remember { mutableStateOf(guess(ask.text)) }
+    var chosen by remember { mutableStateOf(false) }
+    var minutes by remember { mutableIntStateOf(15) }
+    if (gold && model.device.canCount) Key("Tập 1 bài bằng camera", { model.open(Page.CamGuide(CamJob.Train(CamDrill.HIT_DAT))) }, Modifier.fillMaxWidth(), Finish.OAK, Icon.CAMERA, compact = true)
+    if (model.device.canCount || !gold) InkLine()
+    Label(if (model.device.canCount) "Hoặc ghi việc đã làm" else "Ghi việc đã làm", Type.Label, Ink.Soft)
+    Field(text, { next ->
+        text = next.take(80)
+        if (!chosen && next.isNotBlank()) kind = guess(next)
+    }, Modifier.fillMaxWidth(), "đi bộ, khiêng đồ, đá cầu...")
+    Choices(listOf(MoveKind.NHE, MoveKind.DOI_THUONG, MoveKind.O_TRUONG), kind, { it.label }, { kind = it; chosen = true })
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Txt("Số phút", Type.Body, Ink.Text, Modifier.weight(1f))
+        Stepper(minutes, { minutes = it }, 5..300, step = 5, text = { "$it phút" }, describe = "5 phút")
     }
+    Key("Ghi nhận", {
+        val reply = model.act { checkMove(kind, text, minutes) }
+        if (reply.lines.isNotEmpty()) model.sheet = null
+    }, Modifier.fillMaxWidth(), if (gold) Finish.GOLD else Finish.OAK, Icon.CHECK)
+    Txt(
+        when (kind) {
+            MoveKind.NHE -> "Đi bộ, giãn cơ: Thể lực +1."
+            MoveKind.O_TRUONG -> "Giờ thể dục ở trường: Thể lực +3."
+            else -> "Khiêng đồ, chạy nhảy, thể thao: Thể lực +3."
+        },
+        Type.Small, Ink.Soft,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -274,14 +185,14 @@ fun SickSheet(model: AppModel) {
     SheetFrame("Sức khỏe", if (rec.sick != null) "Hôm nay đang nghỉ ốm" else if (down) "Hôm nay đang dừng việc thể lực" else "Hôm nay không khỏe thì báo ở đây") {
         if (down) Key("Đã khỏe lại", { model.act { recover() }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.GREEN, Icon.CHECK)
         if (rec.sick == null) Plate(title = "Ốm") {
-            Txt("Chỉ giữ ăn uống với 80% mục tiêu, còn lại nghỉ và không tính lỗi. Hình phạt dời sang mai, không nhân đôi.")
+            Txt("Chỉ giữ ăn uống với 80% mục tiêu, còn lại nghỉ và không tính lỗi. Buổi tập dời sang ngày trống kế tiếp. Hình phạt dời sang mai, không nhân đôi.")
             Spacer(Modifier.height(12.dp))
             Field(text, { text = it.take(80) }, Modifier.fillMaxWidth(), "sốt, đau bụng...")
             Spacer(Modifier.height(12.dp))
             Key("Báo ốm hôm nay", { model.act { reportSick(text) }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.SICK)
         }
         if (!down) Plate(title = "Chóng mặt hoặc đau khớp") {
-            Txt("Dừng mọi việc thể lực hôm nay, các việc khác vẫn tính như thường.")
+            Txt("Dừng mọi việc thể lực hôm nay, các việc khác vẫn tính như thường. Buổi tập dời sang ngày trống kế tiếp, không tính lỗi.")
             Spacer(Modifier.height(12.dp))
             Key("Dừng việc thể lực", { model.act { reportUnwell() }; model.sheet = null }, Modifier.fillMaxWidth(), Finish.OAK, Icon.WARN)
         }

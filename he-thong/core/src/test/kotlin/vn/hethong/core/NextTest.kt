@@ -25,11 +25,11 @@ class NextTest {
         assertEquals(MissionId.AN_SANG, play.next(monday, "06:10").first().mission)
         assertEquals(NextUp.State.LIVE, play.next(monday, "06:10").first().state)
         play.at(monday, "06:30") { checkMeal(Meal.SANG, 450, "xôi", true) }
-        // 9:00 chưa có gì tới giờ: việc gần nhất là vận động 10:40.
-        val nine = play.next(monday, "09:00").first()
-        assertEquals(MissionId.VAN_DONG, nine.mission)
-        assertEquals(NextUp.State.SOON, nine.state)
-        assertTrue(nine.detail, "còn 1 giờ 25 phút" in nine.detail)
+        // 9:00 chưa có gì tới giờ: việc gần nhất là ăn trưa. Buổi tập Thứ 2 mãi 21:40 mới tới.
+        val nine = play.next(monday, "09:00")
+        assertEquals(MissionId.AN_TRUA to NextUp.State.SOON, nine.first().mission to nine.first().state)
+        assertTrue(nine.first().detail, "còn 1 giờ 30 phút" in nine.first().detail)
+        assertTrue(nine.indexOfFirst { it.mission == MissionId.VAN_DONG } > nine.indexOfFirst { it.mission == MissionId.HOC })
         // 11:40 vừa trưa vừa giờ học: học hết hạn đúng giờ sớm hơn hoặc bằng bữa trưa thì vẫn thấy cả hai.
         val noon = play.next(monday, "11:40").filter { it.state == NextUp.State.LIVE }.map { it.mission }
         assertTrue("$noon", MissionId.AN_TRUA in noon && MissionId.HOC in noon)
@@ -39,7 +39,7 @@ class NextTest {
     fun `bữa chính bị lỡ được nhắc trước khi mời tổng kết`() {
         val play = day(monday)
         play.at(monday, "06:30") { checkMeal(Meal.SANG, 450, "xôi", true) }
-        play.at(monday, "10:45") { checkMove(MoveKind.NHE, "đi bộ", 15) }
+        play.train(monday, "10:45")
         play.at(monday, "18:20") { checkMeal(Meal.TOI, 550, "cơm", true) }
         val night = play.next(monday, "21:45")
         assertEquals(MissionId.AN_TRUA, night.first().mission)
@@ -75,6 +75,21 @@ class NextTest {
         fun cards(time: String) = play.next(monday, time).mapNotNull { (it.go as? Go.PenaltyInfo)?.id }
         assertEquals(listOf(1, 2), cards("15:00"))
         assertEquals(listOf(2), cards("22:40"))
+    }
+
+    @Test
+    fun `buổi tập chỉ mời tới 22 giờ 30, ngày trống thì vẫn ghi được`() {
+        val play = day(monday)
+        fun asked(date: String, time: String) = play.next(date, time).count { it.mission == MissionId.VAN_DONG }
+        fun open(date: String, time: String) = play.state.missions(java.time.LocalDate.parse(date)).filter { it.id == MissionId.VAN_DONG }.count { play.state.inTime(it, Moment.at(date, time)) }
+        assertEquals(1 to 1, asked(monday, "22:30") to open(monday, "22:30"))
+        assertEquals(0 to 0, asked(monday, "22:31") to open(monday, "22:31"))
+        // Dời sang Thứ 3 là ngày trống: có việc của chính hôm đó và buổi Đẩy phải trả.
+        assertTrue(play.at(monday, "21:00") { defer(MissionId.VAN_DONG, "họp nhóm") }.accepted)
+        play.at(monday, "22:40") { closeDay(java.time.LocalDate.parse(monday), NightAnswers(Meal.entries.associateWith { MealAnswer(true, 700, "cơm") }, true, "ôn")) }
+        play.at(tuesday, "05:20") { openDay() }
+        assertEquals(2 to 2, asked(tuesday, "22:30") to open(tuesday, "22:30"))
+        assertEquals(1 to 1, asked(tuesday, "22:31") to open(tuesday, "22:31"))
     }
 
     @Test

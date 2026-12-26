@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.time.DayOfWeek
 import vn.hethong.app.ui.craft.*
 import vn.hethong.core.*
 
@@ -50,11 +51,17 @@ fun RulesPage(model: AppModel) {
             Line("Có bài trên lớp sắp nộp thì được học môn đó thay môn chính.")
         }
         Chapter("Vận động", Icon.BARBELL) {
-            Line("Vận động bất kỳ từ ${Rules.MOVE_MINUTES} phút trở lên là đạt, cộng dồn trong ngày được. Bài A, B, C chỉ là gợi ý.")
-            Line("Dừng mỗi hiệp khi còn sức làm thêm 2–3 lần. Nghỉ 60–90 giây giữa các hiệp.")
-            Line("Hít đất và squat đếm được bằng camera (máy Android 9 trở lên), bấm Đếm bằng camera trong khung Vận động. Tuần tính từ Ngày 1 của hệ thống, đúng thứ nào thì chọn sẵn bài của thứ đó.")
-            Table(listOf("Bài", "Tính 1 cái"), CamDrill.entries.map { listOf(it.label, "${it.jointLabel} xuống dưới ${it.deep}° rồi duỗi lại trên ${it.open}°") }, first = 0.24f)
-            Line("Đủ hiệp và số cái thì việc Vận động tự xác nhận. Thoát giữa chừng thì số đã đếm giữ tới hết ngày. Hình từ camera chỉ xử lý trong máy, không lưu, không gửi đi đâu.")
+            Line("Ngày có buổi tập thì camera đếm đủ mọi bài mới đạt, không ghi tay. Ngày trống thì vận động bất kỳ từ ${Rules.MOVE_MINUTES} phút là đạt, cộng dồn trong ngày được.")
+            Line("Tuần 1 bắt đầu từ Ngày 1 của hệ thống, thứ nào thì tập buổi của thứ đó:")
+            Table(listOf("Thứ") + Stage.entries.map { it.label }, DayOfWeek.entries.map { dow -> listOf(dow.shortVietnamese()) + Stage.entries.map { CamPlan.WEEK.getValue(it)[dow]?.label ?: if (dow == DayOfWeek.SUNDAY) "đi bộ" else "–" } })
+            Line("Số hiệp × số cái. Làm từ dễ đến khó, nghỉ ${CamPlan.REST.first}–${CamPlan.REST.last} giây giữa hiệp:")
+            Table(listOf("Bài") + Stage.entries.map { it.label }, CamDrill.entries.map { drill -> listOf(drill.label) + drill.goals.map { it?.short ?: "–" } }, first = 0.37f)
+            Line("Thế nào là 1 cái, góc tính bằng độ:")
+            Table(listOf("Bài", "Tính 1 cái"), CamDrill.entries.map { listOf(it.label, if (it.timed) "${it.joint} từ ${it.open}° thì đồng hồ chạy" else "${it.openText.replaceFirstChar(Char::uppercase)}, tới ${it.deepText}, rồi về lại") }, first = 0.3f)
+            Line("Máy đo lệch vài độ nên mỗi mức được nới ${CamPlan.GIVE}°. Hít đất quay từ trước mặt nên không xét được lưng thẳng hay võng, tự giữ người thẳng.")
+            Line("Mỗi giai đoạn ${CamPlan.STAGE_WEEKS} tuần. Đủ từ ${CamPlan.PASS_PERCENT}% số buổi thì lên giai đoạn sau, chưa đủ thì tập thêm 1 tuần rồi xét lại.")
+            Line("Ốm, đau, chóng mặt thì buổi tập dời sang ngày trống kế tiếp, không tính lỗi. Sau ${clockText(Rules.PHYSICAL_LATEST)} không tập nữa.")
+            Line("Thoát giữa chừng thì số đã đếm giữ tới hết ngày. Hình từ camera chỉ xử lý trong máy, không lưu, không gửi đi đâu. Đếm bằng camera cần Android 9 trở lên, máy cũ hơn thì ghi tay.")
             Line("Chóng mặt, tim đập nhanh, khó thở thì dừng ngay và đi khám.")
         }
         Chapter("Điểm XP và chỉ số", Icon.STAR) {
@@ -107,7 +114,7 @@ fun RulesPage(model: AppModel) {
             Line("2. Nợ phạt của một loại chạm trần.")
             Line("3. Có bữa chính không ăn.")
             Line("4. Cả ngày không học chính, mà không hoãn, không có bài sắp nộp, không ốm.")
-            Line("Muốn về Ngày 1 thì bấm Reset trong Cài đặt. Mất XP, cấp, chỉ số, vật phẩm, trang bị, hình phạt. Giữ hồ sơ, mức ăn, mức tập, cân nặng, món quen, lịch, bạn bè.")
+            Line("Muốn về Ngày 1 thì bấm Reset trong Cài đặt. Mất XP, cấp, chỉ số, vật phẩm, trang bị, hình phạt. Lịch tập về tuần 1. Giữ hồ sơ, mức ăn, cân nặng, món quen, lịch, bạn bè.")
         }
         Chapter("Bảng xếp hạng", Icon.BOARD) {
             Line("8 người chơi ảo sống ở nhiều múi giờ, mỗi người có lịch học và tính cách riêng.")
@@ -152,7 +159,7 @@ private fun Table(head: List<String>, rows: List<List<String>>, first: Float = 0
         (listOf(head) + rows).forEachIndexed { i, row ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 row.forEachIndexed { k, cell ->
-                    val share = if (first > 0f) (if (k == 0) first else 1f - first) else if (k == 0) (if (head.size == 2) 2.4f else 1.4f) else 1f
+                    val share = if (first > 0f) (if (k == 0) first else (1f - first) / (row.size - 1)) else if (k == 0) (if (head.size == 2) 2.4f else 1.4f) else 1f
                     Txt(cell, if (i == 0) Type.SmallStrong else if (k == 0) Type.Body else Type.Strong, if (i == 0) Ink.Soft else Ink.Text, Modifier.weight(share))
                 }
             }

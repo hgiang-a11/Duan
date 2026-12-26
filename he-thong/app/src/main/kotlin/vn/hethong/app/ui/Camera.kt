@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,16 +80,19 @@ import vn.hethong.app.ui.craft.Type
 import vn.hethong.app.ui.craft.WoodInks
 import vn.hethong.app.ui.craft.planks
 import vn.hethong.app.ui.craft.slip
+import vn.hethong.core.CamDrill
 import vn.hethong.core.CamJob
 import vn.hethong.core.CamPause
 import vn.hethong.core.CamPhase
 import vn.hethong.core.CamStep
 import vn.hethong.core.CamTally
+import vn.hethong.core.Count
+import vn.hethong.core.Leg
 import vn.hethong.core.RepCounter
-import vn.hethong.core.Reply
 import vn.hethong.core.SetGoal
 import vn.hethong.core.camGoal
 import vn.hethong.core.camTally
+import vn.hethong.core.workouts
 
 /** Màu khung xương và lời nhắc trên nền tối: xanh là đang ở tư thế bắt đầu, cam là đang làm một cái. */
 private val Ready = Color(0xFF6FE07C)
@@ -97,7 +101,7 @@ private val Warn = Color(0xFFFFD75E)
 private val Idle = Color(0xFFE9E2D2)
 
 /** Số đo của bộ đếm, hiện khi bấm Số đo: thấy đếm sai thì chụp màn hình lại là biết sai ở đâu. */
-data class Gauge(val angle: Int? = null, val back: Int? = null, val lowest: Int? = null, val why: String? = null, val left: Boolean = false, val rate: Int = 0)
+data class Gauge(val angle: Int? = null, val extra: String? = null, val peak: Int? = null, val why: String? = null, val left: Boolean = false, val rate: Int = 0)
 
 /** Một lần mở màn camera. Đóng màn là bỏ hết, còn số cái đã đếm thì luật chơi giữ tới hết ngày. */
 @Stable
@@ -118,8 +122,8 @@ class CamRun(val job: CamJob) {
     var count by mutableIntStateOf(0)
         private set
 
-    /** Đủ bài: câu trả lời của luật chơi. */
-    var done: Reply? by mutableStateOf(null)
+    /** Đủ bài: việc vừa được xác nhận và bài kế tiếp. */
+    var done: CamStep.DrillDone? by mutableStateOf(null)
         private set
 
     /** Đang tập mà không được tập nữa, ví dụ quá giờ. */
@@ -142,6 +146,10 @@ class CamRun(val job: CamJob) {
     private var beats = 0
     private var rate = 0
 
+    /** Lời nhắc đổi chân, ở lại một lúc cho kịp đọc. */
+    private var swap: String? = null
+    private var swapUntil = 0L
+
     /** Camera vừa đưa một hình. */
     fun see(model: AppModel, next: CamShot) {
         if (over) return
@@ -149,23 +157,51 @@ class CamRun(val job: CamJob) {
         shot = next
         pace(next.body.ms)
         // Đang nghỉ thì không xem dáng người: đi lại, uống nước không bị nhắc và không bị đếm.
-        if (pause(model) == CamPause.REST) counter.restart() else if (counter.see(next.body)) counted(model)
+        if (pause(model) == CamPause.REST) counter.restart() else if (counter.see(next.body)) counted(model, next.body.ms)
         phase = counter.phase
-        hint = counter.hint
+        hint = swap?.takeIf { next.body.ms < swapUntil } ?: counter.hint
         count = counter.count
-        gauge = Gauge(counter.angle, counter.back, counter.lowest, counter.why, counter.left, rate)
+        gauge = Gauge(counter.angle, counter.extra, counter.peak, counter.why, counter.left, rate)
     }
 
-    private fun counted(model: AppModel) {
-        when (val step = model.countRep(job)) {
-            CamStep.Rep -> model.beep(Beep.REP)
+    private fun counted(model: AppModel, ms: Long) {
+        val leg = counter.leg
+        swapUntil = 0
+        when (val step = model.countRep(job, leg)) {
+            CamStep.Rep -> {
+                if (!job.drill.timed || loudSecond(model)) model.beep(Beep.REP)
+                if (leg != null && legFull(model, leg)) askSwap(leg, ms)
+            }
+            CamStep.Swap -> {
+                model.beep(Beep.GO)
+                if (leg != null) askSwap(leg, ms)
+            }
             CamStep.SetDone -> model.beep(Beep.SET)
-            is CamStep.AllDone -> {
+            is CamStep.DrillDone -> {
                 model.beep(Beep.SET)
-                done = step.reply
+                done = step
             }
             is CamStep.Stopped -> stopped = step.why
         }
+    }
+
+    private fun askSwap(from: Leg, ms: Long) {
+        swap = "Đổi sang ${Leg.entries.first { it != from }.label}"
+        swapUntil = ms + SWAP_MS
+    }
+
+    /** Chân này vừa đủ số cái của hiệp. */
+    private fun legFull(model: AppModel, leg: Leg): Boolean {
+        val goal = model.game.camGoal(job) ?: return false
+        val (left, right) = model.game.camTally(job, model.today).legs(goal)
+        return (if (leg == Leg.TRAI) left else right) >= goal.reps
+    }
+
+    /** Bài tính giờ: báo mỗi 10 giây và 3 giây cuối, không kêu từng giây. */
+    private fun loudSecond(model: AppModel): Boolean {
+        val goal = model.game.camGoal(job)
+        val now = if (goal == null) counter.count else model.game.camTally(job, model.today).inSet(goal)
+        return now % 10 == 0 || goal != null && now >= goal.perSet - 3
     }
 
     /** Giữa hai hiệp đang ở đoạn nào. */
@@ -196,6 +232,7 @@ class CamRun(val job: CamJob) {
     fun again() {
         counter = RepCounter(job.drill)
         count = 0
+        swapUntil = 0
     }
 
     fun retry() {
@@ -229,13 +266,13 @@ fun CamScreen(model: AppModel, run: CamRun) {
     val pause = run.pause(model)
     RestBell(model, pause)
     BoxWithConstraints(Modifier.fillMaxSize().planks().pointerInput(Unit) { detectTapGestures {} }.padding(safeArea()).padding(horizontal = 8.dp, vertical = 6.dp)) {
-        val reply = run.done
+        val done = run.done
         val why = run.stopped
         val high = maxHeight
         val side = (maxWidth * 0.4f).coerceIn(210.dp, 380.dp)
         when {
-            reply != null -> CamEnd(model, if (reply.accepted) Dye.GREEN else Dye.GREY, if (reply.accepted) Icon.CHECK else Icon.WARN, reply.title, reply.lines, "Xong")
-            why != null -> CamEnd(model, Dye.GREY, Icon.PAUSE, "Dừng tập", listOf(why), "Đóng")
+            done != null -> DrillEnd(model, run, done)
+            why != null -> CamEnd(model, Dye.GREY, Icon.PAUSE, "Dừng tập", listOf(why)) { Key("Đóng", model::closeCamera, Modifier.fillMaxWidth(), Finish.GOLD) }
             maxWidth > maxHeight -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
                 CamView(run, Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(side).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
@@ -295,7 +332,7 @@ private fun CamView(run: CamRun, modifier: Modifier) = Box(modifier, contentAlig
         Txt("Đang mở camera…", Type.Lead, WoodInks.soft)
         return@Box
     }
-    Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hình từ camera" }) { run.shot?.let { body(it, run.phase, run.gauge.left) } }
+    Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hình từ camera" }) { run.shot?.let { body(it, run.phase, run.gauge.left, both = run.job.drill.aim.front) } }
     if (run.numbers) Numbers(run, Modifier.align(Alignment.TopStart).padding(9.dp))
     Box(
         Modifier.align(Alignment.TopEnd).padding(9.dp).slip()
@@ -308,10 +345,11 @@ private fun CamView(run: CamRun, modifier: Modifier) = Box(modifier, contentAlig
 private fun Numbers(run: CamRun, modifier: Modifier) {
     val g = run.gauge
     fun Int?.degrees() = if (this == null) "–" else "$this°"
-    val back = if (run.job.drill.straight != null) "\nLưng: ${g.back.degrees()}" else ""
+    val drill = run.job.drill
     Column(modifier.widthIn(max = 210.dp).background(Color.Black.copy(alpha = 0.66f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp)) {
-        Txt("${run.job.drill.jointLabel}: ${g.angle.degrees()}$back\nThấp nhất: ${g.lowest.degrees()}", Type.Strong, WoodInks.bright)
-        Txt("Đo bên ${if (g.left) "trái" else "phải"}, ${g.rate} hình mỗi giây", Type.Small, WoodInks.text)
+        val lines = listOfNotNull("${drill.joint}: ${g.angle.degrees()}", g.extra, if (drill.timed) null else "Lần vừa rồi: ${g.peak.degrees()}")
+        Txt(lines.joinToString("\n"), Type.Strong, WoodInks.bright)
+        Txt("Đo ${if (drill.aim.front) "cả hai bên" else if (g.left) "bên trái" else "bên phải"}, ${g.rate} hình mỗi giây", Type.Small, WoodInks.text)
         g.why?.let { Txt("Không tính: $it", Type.SmallStrong, Warn) }
     }
 }
@@ -327,7 +365,7 @@ private fun CamWord(model: AppModel, run: CamRun, pause: CamPause, modifier: Mod
     val (text, color) = when {
         pause == CamPause.REST -> "Nghỉ" to WoodInks.bright
         hint != null -> hint to Warn
-        run.phase == CamPhase.MOVING -> "Đang làm" to Moving
+        run.phase == CamPhase.MOVING -> (if (run.job.drill.timed) "Đang giữ" else "Đang làm") to Moving
         run.phase == CamPhase.READY -> (enter ?: "Sẵn sàng") to Ready
         else -> (enter ?: "Vào tư thế") to WoodInks.bright
     }
@@ -338,6 +376,12 @@ private fun CamWord(model: AppModel, run: CamRun, pause: CamPause, modifier: Mod
         Label(text, Type.Strong.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp), color, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 2, align = TextAlign.Center)
     }
 }
+
+/** Một con số trong hàng số: chữ nhỏ [name] ở trên, số to [value], phần sau dấu gạch nhỏ hơn. */
+private class Figure(val value: String, val of: String = "", val name: String? = null, val part: Float = 1f)
+
+/** Bề ngang của một chữ số so với cỡ chữ. */
+private const val DIGIT = 0.6f
 
 /** Số hiệp và số cái, lúc nghỉ thì là đồng hồ đếm ngược. */
 @Composable
@@ -351,33 +395,53 @@ private fun CamCount(model: AppModel, run: CamRun, pause: CamPause, modifier: Mo
         pop.snapTo(1.16f)
         pop.animateTo(1f, tween(260))
     }
-    val big = minOf(maxWidth.value * 0.4f, maxHeight.value * 0.96f, 170f)
-    fun figure(part: Float): TextStyle = Type.Number.copy(fontSize = (big * part).sp, lineHeight = (big * part).sp)
+    val unit = if (run.job.drill.timed) "giây" else null
+    val figures = when {
+        goal == null -> listOf(Figure("$count", name = unit))
+        pause == CamPause.REST -> listOf(Figure(countdown(tally.restLeft(goal, model.tick)), part = 0.84f))
+        goal.count == Count.MOI_CHAN -> tally.legs(goal).let { (left, right) -> listOf(Figure("$left", "/${goal.reps}", "trái", 0.72f), Figure("$right", "/${goal.reps}", "phải", 0.72f)) }
+        else -> listOf(Figure("$count", "/${goal.reps}", unit))
+    }
+    val sets = goal?.let { "${tally.setNumber(it)}/${it.sets}" }
+    // Cộng bề ngang mọi con số để chọn cỡ lớn nhất còn nằm gọn trong hàng.
+    val span = figures.sumOf { ((it.value.length + it.of.length * OF) * DIGIT * it.part + GAP).toDouble() }.toFloat() + if (sets == null) 0f else sets.length * DIGIT * SETS
+    val big = minOf(maxWidth.value * 0.97f / span, maxHeight.value * if (figures.any { it.name != null }) 0.78f else 0.96f, 170f)
+    fun size(part: Float): TextStyle = Type.Number.copy(fontSize = (big * part).sp, lineHeight = (big * part).sp)
     CapFont(1f) {
         Row(
-            Modifier.clearAndSetSemantics { contentDescription = countText(goal, tally, count, pause, model) },
-            Arrangement.spacedBy((big * 0.24f).dp), Alignment.CenterVertically,
+            Modifier.clearAndSetSemantics { contentDescription = countText(run.job.drill, goal, tally, count, pause, model) },
+            Arrangement.spacedBy((big * GAP).dp), Alignment.CenterVertically,
         ) {
-            if (goal != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Label("hiệp", figure(0.21f), WoodInks.soft)
-                Digits("${tally.setNumber(goal)}/${goal.sets}", figure(0.38f), WoodInks.bright)
+            if (sets != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Label("hiệp", size(0.21f), WoodInks.soft)
+                Digits(sets, size(SETS), WoodInks.bright)
             }
-            if (goal != null && pause == CamPause.REST) {
-                Digits(countdown(tally.restLeft(goal, model.tick)), figure(0.84f), WoodInks.gold)
-            } else {
-                Row {
-                    Digits("$count", figure(1f), WoodInks.bright, Modifier.alignByBaseline().graphicsLayer { scaleX = pop.value; scaleY = pop.value })
-                    if (goal != null) Digits("/${goal.reps}", figure(0.42f), WoodInks.soft, Modifier.alignByBaseline())
+            figures.forEach { f ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    f.name?.let { Label(it, size(0.2f), WoodInks.soft) }
+                    Row {
+                        Digits(f.value, size(f.part), if (pause == CamPause.REST) WoodInks.gold else WoodInks.bright, Modifier.alignByBaseline().graphicsLayer { scaleX = pop.value; scaleY = pop.value })
+                        if (f.of.isNotEmpty()) Digits(f.of, size(f.part * OF), WoodInks.soft, Modifier.alignByBaseline())
+                    }
                 }
             }
         }
     }
 }
 
-private fun countText(goal: SetGoal?, tally: CamTally, count: Int, pause: CamPause, model: AppModel): String = when {
-    goal == null -> "Đếm thử được $count cái"
-    pause == CamPause.REST -> "Nghỉ còn ${countdown(tally.restLeft(goal, model.tick))}, sau đó vào hiệp ${tally.setNumber(goal)} trên ${goal.sets}"
-    else -> "Hiệp ${tally.setNumber(goal)} trên ${goal.sets}, $count trên ${goal.reps} cái"
+/** Trong hàng số: cỡ của số hiệp, của phần sau dấu gạch, và khoảng hở, so với con số to nhất. */
+private const val SETS = 0.38f
+private const val OF = 0.42f
+private const val GAP = 0.24f
+
+private fun countText(drill: CamDrill, goal: SetGoal?, tally: CamTally, count: Int, pause: CamPause, model: AppModel): String {
+    val unit = if (drill.timed) "giây" else "cái"
+    if (goal == null) return "Đếm thử được $count $unit"
+    val set = "${tally.setNumber(goal)} trên ${goal.sets}"
+    if (pause == CamPause.REST) return "Nghỉ còn ${countdown(tally.restLeft(goal, model.tick))}, sau đó vào hiệp $set"
+    if (goal.count != Count.MOI_CHAN) return "Hiệp $set, $count trên ${goal.reps} $unit"
+    val (left, right) = tally.legs(goal)
+    return "Hiệp $set, chân trái $left trên ${goal.reps} cái, chân phải $right trên ${goal.reps} cái"
 }
 
 @Composable
@@ -387,15 +451,34 @@ private fun CamKeys(model: AppModel, run: CamRun) = KeyRow(gap = 10.dp) {
     else Key("Không khỏe", { model.closeCamera(); model.sheet = Sheet.Sick }, finish = Finish.DARK, icon = Icon.SICK, compact = true)
 }
 
+/** Đủ một bài: báo việc vừa được xác nhận, hoặc còn mấy bài nữa mới đủ buổi. */
+@Composable
+private fun DrillEnd(model: AppModel, run: CamRun, done: CamStep.DrillDone) {
+    val reply = done.reply
+    val next = done.next
+    val left = model.game.workouts(model.today).firstOrNull { next in it.drills }?.let { "Còn ${it.drills.size - it.done.size} bài nữa là đủ buổi ${it.routine.label}." }
+    val good = reply?.accepted != false
+    CamEnd(
+        model, if (good) Dye.GREEN else Dye.GREY, if (good) Icon.CHECK else Icon.WARN, reply?.title ?: "Xong ${run.job.drill.label.lowercase()}",
+        reply?.lines.orEmpty() + listOfNotNull(left),
+    ) {
+        if (next == null) Key("Xong", model::closeCamera, Modifier.fillMaxWidth(), Finish.GOLD, Icon.CHECK)
+        else {
+            Key("Tới bài ${next.label}", { model.nextDrill(next) }, Modifier.fillMaxWidth(), Finish.GOLD, Icon.NEXT)
+            Key("Để sau", model::closeCamera, Modifier.fillMaxWidth(), compact = true)
+        }
+    }
+}
+
 /** Tập xong hoặc phải dừng: camera đã tắt, chỉ còn kết quả. */
 @Composable
-private fun CamEnd(model: AppModel, dye: Dye, icon: Icon, title: String, lines: List<String>, key: String) = Column(
+private fun CamEnd(model: AppModel, dye: Dye, icon: Icon, title: String, lines: List<String>, keys: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
 ) {
     BigSeal(dye, icon, drop = !model.device.calm)
     Heading(title, Type.Huge, maxLines = 3, align = TextAlign.Center)
     lines.forEach { Txt(it, Type.Lead, Ink.Text, align = TextAlign.Center) }
-    Key(key, model::closeCamera, Modifier.widthIn(max = 360.dp).fillMaxWidth(), Finish.GOLD, if (dye == Dye.GREEN) Icon.CHECK else null)
+    Column(Modifier.widthIn(max = 360.dp), Arrangement.spacedBy(12.dp), content = keys)
 }
 
 /** Hình hướng dẫn phóng to, chạm đâu cũng thu lại. */
@@ -408,7 +491,7 @@ private fun BigArt(run: CamRun) = BoxWithConstraints(
     val room = maxHeight - 92.dp
     Plate(Modifier.widthIn(max = 560.dp)) {
         CycleArt(run.job.drill, Modifier.heightIn(max = room).align(Alignment.CenterHorizontally))
-        Txt("Đi hết 1 vòng này tính 1 cái.", Type.Strong, Ink.Bright, Modifier.fillMaxWidth().padding(top = 6.dp), TextAlign.Center)
+        Txt(run.job.drill.loopText, Type.Strong, Ink.Bright, Modifier.fillMaxWidth().padding(top = 6.dp), TextAlign.Center)
     }
 }
 
@@ -420,8 +503,8 @@ private fun BigArt(run: CamRun) = BoxWithConstraints(
 private val SIDE = listOf(11 to 13, 13 to 15, 11 to 23, 23 to 25, 25 to 27, 27 to 31)
 private val ACROSS = listOf(11 to 12, 23 to 24)
 
-/** Vẽ trọn hình vào khung, camera trước thì soi gương. Bên đang đo vẽ đậm, bên kia vẽ mờ. */
-private fun DrawScope.body(shot: CamShot, phase: CamPhase, left: Boolean) {
+/** Vẽ trọn hình vào khung, camera trước thì soi gương. Bên đang đo vẽ đậm, bên kia vẽ mờ. [both] là đo cả hai bên. */
+private fun DrawScope.body(shot: CamShot, phase: CamPhase, left: Boolean, both: Boolean) {
     val k = minOf(size.width / shot.image.width, size.height / shot.image.height)
     val wide = shot.image.width * k
     val tall = shot.image.height * k
@@ -450,8 +533,8 @@ private fun DrawScope.body(shot: CamShot, phase: CamPhase, left: Boolean) {
                 }
                 bones.flatMap { listOf(it.first, it.second) }.toSet().forEach { i -> spot(i)?.let { drawCircle(ink, thick * 0.95f, it) } }
             }
-            draw(SIDE.map { (a, b) -> if (left) a + 1 to b + 1 else a to b }, near = false)
-            draw(ACROSS, near = false)
+            draw(SIDE.map { (a, b) -> if (left) a + 1 to b + 1 else a to b }, near = both)
+            draw(ACROSS, near = both)
             draw(SIDE.map { (a, b) -> if (left) a to b else a + 1 to b + 1 }, near = true)
         }
     }
@@ -462,3 +545,6 @@ private fun DrawScope.body(shot: CamShot, phase: CamPhase, left: Boolean) {
 
 /** Chờ hình đầu tiên lâu hơn mức này thì coi như camera không chạy. */
 private const val SLOW_MS = 9000L
+
+/** Lời nhắc đổi chân ở lại chừng này. */
+private const val SWAP_MS = 3500L

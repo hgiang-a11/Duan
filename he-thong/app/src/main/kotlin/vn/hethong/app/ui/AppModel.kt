@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
 import vn.hethong.core.AccountDesk
+import vn.hethong.core.CamDrill
 import vn.hethong.core.CamJob
 import vn.hethong.core.CamStep
 import vn.hethong.core.Friend
@@ -16,6 +17,7 @@ import vn.hethong.core.GameState
 import vn.hethong.core.Gear
 import vn.hethong.core.Go
 import vn.hethong.core.Item
+import vn.hethong.core.Leg
 import vn.hethong.core.Meal
 import vn.hethong.core.MissionId
 import vn.hethong.core.Moment
@@ -40,7 +42,6 @@ enum class Tab { BOARD, QUESTS, HOME, FRIENDS, BAG }
 sealed interface Page {
     data object Study : Page
     data object LessonResult : Page
-    data object Workout : Page
     data class PenaltyWork(val id: Int) : Page
     /** Hướng dẫn tư thế và chỗ đặt máy, xem trước khi mở camera để đếm. */
     data class CamGuide(val job: CamJob) : Page
@@ -119,7 +120,6 @@ class AppModel(
     val news = mutableStateListOf<News>()
     private var nextNews = 0
     val photos = mutableStateMapOf<String, List<Photo>>()
-    val workout = WorkoutRun()
     private val drafts = HashMap<String, MealDraft>()
 
     /** Cấp vừa đạt, để hiện màn lên cấp. */
@@ -150,7 +150,9 @@ class AppModel(
     fun wake() {
         now = clock()
         tick = now
-        if (state == null) return
+        val s = state ?: return
+        // Máy không đo được dáng người thì buổi tập phải ghi tay như cũ.
+        if (s.options.handTrain == device.canCount) options { it.copy(handTrain = !device.canCount) }
         settleQuietly()
     }
 
@@ -253,13 +255,13 @@ class AppModel(
         camera = CamRun(job)
     }
 
-    /** Camera vừa đếm được 1 cái. */
-    fun countRep(job: CamJob): CamStep {
+    /** Camera vừa đếm được 1 cái, [leg] là chân bước lên trước ở bài đếm theo từng chân. */
+    fun countRep(job: CamJob, leg: Leg? = null): CamStep {
         now = clock()
         tick = now
         val g = Game(game, now)
         g.settle()
-        val step = g.countRep(job)
+        val step = g.countRep(job, leg)
         commit(g)
         return step
     }
@@ -268,12 +270,23 @@ class AppModel(
         if (options.camSound) device.beep(kind)
     }
 
-    /** Đóng màn camera. Đã đủ bài thì đóng luôn khung hướng dẫn, về lại chỗ giao việc. */
+    /** Đóng màn camera. Đã đủ bài thì đóng luôn khung hướng dẫn, về lại chỗ giao việc. Buổi còn bài nữa thì về danh sách bài. */
     fun closeCamera() {
         val run = camera ?: return
         camera = null
-        if (run.done == null) return
-        if (run.job is CamJob.Train) closePages() else pages.removeAll { it is Page.CamGuide }
+        val done = run.done ?: return
+        if (run.job !is CamJob.Train) {
+            pages.removeAll { it is Page.CamGuide }
+            return
+        }
+        closePages()
+        if (done.next != null) sheet = Sheet.Move()
+    }
+
+    /** Sang bài kế tiếp của buổi. Mỗi bài đặt máy một kiểu nên phải qua khung hướng dẫn trước. */
+    fun nextDrill(drill: CamDrill) {
+        pages.removeAll { it is Page.CamGuide }
+        open(Page.CamGuide(CamJob.Train(drill)))
     }
 
     // --- điều hướng ----------------------------------------------------------
@@ -323,7 +336,6 @@ class AppModel(
             is Go.Carried -> if (game.studySession() != null) open(Page.Study) else sheet = Sheet.StartStudy(SessionKind.HOAN, to.mission)
             Go.English -> sheet = Sheet.English
             is Go.Move -> sheet = Sheet.Move(to.text)
-            Go.Workout -> open(Page.Workout)
             Go.Weigh -> sheet = Sheet.Weigh
             is Go.PenaltyInfo -> open(Page.PenaltyWork(to.id))
             Go.Night -> open(Page.Night)

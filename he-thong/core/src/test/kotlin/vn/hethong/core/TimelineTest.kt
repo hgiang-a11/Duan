@@ -16,7 +16,7 @@ class TimelineTest {
         val lines = cycleTwo().timeline(LocalDate.parse("2026-11-30")).map { "${it.timeText} ${it.title}" }
         assertEquals("5:15 Dậy", lines.first())
         assertEquals("22:45 Ngủ", lines.last())
-        val wanted = listOf("6:00–7:00 Ăn sáng", "10:40–10:55 Vận động", "11:00 Ăn trưa", "11:30–12:30 Học chính Triết", "12:30 Phụ 1", "18:00–19:00 Ăn tối", "19:00–21:00 Phụ 2", "22:00 Tổng kết cuối ngày")
+        val wanted = listOf("6:00–7:00 Ăn sáng", "11:00 Ăn trưa", "11:30–12:30 Học chính Triết", "12:30 Phụ 1", "18:00–19:00 Ăn tối", "19:00–21:00 Phụ 2", "21:40–22:10 Vận động", "22:15 Tổng kết cuối ngày")
         assertEquals(wanted, lines.filter { it in wanted })
     }
 
@@ -42,7 +42,8 @@ class TimelineTest {
         assertTrue("06:00 Ăn sáng" in list)
         assertTrue("11:00 Ăn trưa" in list)
         assertTrue("11:30 Học Triết 45 phút" in list)
-        assertTrue("22:00 Tổng kết cuối ngày" in list)
+        assertTrue("21:40 Tập buổi Đẩy" in list)
+        assertTrue("22:15 Tổng kết cuối ngày" in list)
         assertEquals("23:20 Còn 40 phút để tổng kết", list.last())
     }
 

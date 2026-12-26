@@ -386,7 +386,8 @@ private val NextUp.action: String
         MissionId.CAN -> "Ghi cân nặng"
         MissionId.CUOI_NGAY -> "Tổng kết ngày"
         MissionId.TIENG_ANH -> "Ghi Tiếng Anh"
-        else -> "Ghi ${mission?.meal?.spoken ?: "vận động"}"
+        MissionId.VAN_DONG -> if ((go as? Go.Move)?.train == true) "Vào tập" else "Ghi vận động"
+        else -> "Ghi ${mission?.meal?.spoken}"
     }
 
 @Composable

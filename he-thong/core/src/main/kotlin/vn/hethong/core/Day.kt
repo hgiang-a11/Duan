@@ -57,7 +57,7 @@ fun GameState.overdueMissions(date: LocalDate, minute: Int): Set<MissionId> {
             add(MissionId.HOC)
             if (day.english) add(MissionId.TIENG_ANH)
         }
-        if (minute > day.move.end) add(MissionId.VAN_DONG)
+        if (minute > moveSlot(date).end) add(MissionId.VAN_DONG)
         if (hasSide(date) && minute > day.side!!.end) add(MissionId.MON_PHU)
     }
 }
@@ -82,8 +82,10 @@ fun Game.openDay(): Reply {
     if (current !is Phase.Unopened) return blockedReply(current) ?: Reply(Tone.INFO, "Hôm nay đã mở hệ thống lúc ${clockText(rec.openedAt ?: now.minute)}")
     settle()
     syncKcal(today)
+    syncStage(today)
     val skipped = s.overdueMissions(today, now.minute)
-    edit(today) { it.copy(openedAt = now.minute, skipped = skipped, kcal = s.kcalPlan.current ?: it.kcal) }
+    val train = s.trainDue(today)
+    edit(today) { it.copy(openedAt = now.minute, skipped = skipped, kcal = s.kcalPlan.current ?: it.kcal, train = train) }
     refreshRace()
     val number = s.cycle.dayOf(today)
     val target = rec.kcalTarget
@@ -158,6 +160,7 @@ fun Game.answerGap(played: Boolean): Reply {
 fun Game.settle() {
     if (now.epochMs > s.lastSeenMs) s = s.copy(lastSeenMs = now.epochMs)
     if (s.playerId.isEmpty()) s = s.copy(playerId = FriendCode.newId())
+    adoptTraining()
     endChallengeIfOver()
     when (phase) {
         is Phase.CatchUp, is Phase.Gap, is Phase.Waiting -> return
