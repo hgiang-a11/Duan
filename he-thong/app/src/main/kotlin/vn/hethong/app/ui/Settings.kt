@@ -235,7 +235,8 @@ fun WeekPlanPage(model: AppModel) {
                     InkLine()
                     Label("Vận động nhẹ, hôm trống", Type.Label, Ink.Gold)
                 }
-                Field(day.hint, { v -> day { it.copy(moveHint = v.take(60)) } }, Modifier.fillMaxWidth(), "Gợi ý vận động")
+                // Lịch lưu từ bản cũ còn ghi buổi A, B, C: đã gõ gợi ý mới thì bỏ chữ cũ đó đi.
+                Field(day.hint, { v -> day { it.copy(moveHint = v.take(60), workout = null) } }, Modifier.fillMaxWidth(), "Gợi ý vận động")
                 SlotLines(day.move) { v -> day { it.copy(move = v) } }
             }
         }

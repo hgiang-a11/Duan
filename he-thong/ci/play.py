@@ -316,13 +316,17 @@ def nop_bai_toan():
 
 def pick():
     """Chạm ảnh đầu tiên trong trình chọn ảnh của Android."""
+    tries = 0
     for _ in range(12):
         for n in phone.dump():
             rid = n.get("resource-id", "")
             if n.get("content-desc", "").startswith("Photo taken") or "icon_thumbnail" in rid or rid.endswith("/icon_thumb") or "bai-lam" in phone.label(n):
-                phone.touch(*phone.center(n))
+                (phone.press if tries else phone.touch)(*phone.center(n))
                 time.sleep(2)
-                return
+                tries += 1
+                if tries == 3 or phone.in_front():
+                    return
+                break
         time.sleep(1)
     raise Missing("trình chọn ảnh không có ảnh nào: " + " | ".join(phone.texts())[:400])
 
@@ -517,7 +521,7 @@ def cac_man():
             phone.fail(f"màn chính vẫn cuộn được: {still} rồi {spots()}")
             break
     tab("Nhiệm vụ")
-    phone.tap("Phạt", exact=True)
+    phone.tap("Phạt")
     must("Không có hình phạt nào", "ngày hoàn hảo mà khung Phạt không trống")
     phone.shot("khung-phat")
     home()

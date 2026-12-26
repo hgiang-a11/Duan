@@ -138,6 +138,14 @@ class Phone:
     def touch(self, x, y):
         self.sh(f"input tap {x} {y}")
 
+    def press(self, x, y):
+        """Chạm qua màn cảm ứng của máy ảo như ngón tay thật. Trình chọn file của Android 11 bỏ qua cú chạm của lệnh input."""
+        wide, tall = re.findall(r"(\d+)x(\d+)", self.sh("wm size"))[0]
+        w, h = self.size()
+        for down in (1, 0):
+            self.adb("emu", "event", "mouse", str(x * int(wide) // w), str(y * int(tall) // h), "0", str(down))
+            time.sleep(0.1)
+
     @staticmethod
     def worked():
         """Chương trình máy ảo đã tính toán bao nhiêu giây, cộng mọi nhân của máy chủ."""
@@ -175,7 +183,7 @@ class Phone:
             raise Missing(f"không thấy \"{text}\"; đang có: {' | '.join(self.texts())[:900]}")
         for turn in range(3):
             node, seen = self.ready(text, node, exact, last, scroll)
-            self.touch(*self.center(node))
+            (self.press if turn == 2 else self.touch)(*self.center(node))
             self.note(f"chạm {text}" + (" lần nữa" if turn else ""))
             if not sure:
                 return
